@@ -1,0 +1,161 @@
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# False Discovery Rate (FDR) Control
+
+In high-dimensional settings (e.g., genomics, where we might test thousands of genes), testing multiple hypotheses simultaneously creates a massive multiple testing problem. 
+
+Suppose we test $p$ null hypotheses $H_{01}, H_{02}, \dots, H_{0p}$. Let's say we set our significance level at $\alpha = 0.05$. If all null hypotheses are actually true, we still expect to falsely reject $p \times 0.05$ hypotheses by pure random chance.
+
+## Mathematical Foundation
+
+We define the following quantities for $p$ hypothesis tests:
+* $V$: Number of false discoveries (Type I errors, where we reject $H_{0i}$ but $H_{0i}$ is true).
+* $S$: Number of true discoveries (where we reject $H_{0i}$ and $H_{0i}$ is false).
+* $R = V + S$: Total number of discoveries (rejections).
+
+| | Null Hypothesis is True | Null Hypothesis is False | Total |
+|---|---|---|---|
+| **Declared Significant** | $V$ | $S$ | $R$ |
+| **Declared Non-Significant** | $U$ | $T$ | $p-R$ |
+| **Total** | $p_0$ | $p - p_0$ | $p$ |
+
+### 1. FWER vs. FDR
+
+* **Family-Wise Error Rate (FWER)** is the probability of making at least one false discovery:
+  $$ \text{FWER} = P(V \ge 1) $$
+  The Bonferroni correction controls FWER at level $\alpha$ by setting the individual significance threshold to $\alpha/p$. While robust, it is highly conservative in high dimensions, leading to a high rate of Type II errors (loss of statistical power).
+* **False Discovery Rate (FDR)** is the expected proportion of false discoveries among all rejected hypotheses:
+  $$ \text{FDR} = \mathbb{E}\left[ \frac{V}{\max(R, 1)} \right] $$
+
+---
+
+### 2. Mathematical Proof of Benjamini-Hochberg (BH) FDR Control
+
+To control FDR at level $\alpha$, the Benjamini-Hochberg (BH) procedure (1995) works as follows:
+1. Sort the $p$-values: $P_{(1)} \le P_{(2)} \le \dots \le P_{(p)}$.
+2. Find the largest index $k$ such that:
+   $$ P_{(k)} \le \frac{k}{p} \alpha $$
+3. Reject all null hypotheses $H_{0(1)}, H_{0(2)}, \dots, H_{0(k)}$.
+
+**Theorem (BH, 1995):** Under the assumption that the $p$-values corresponding to the true null hypotheses are independent of each other and of the alternative $p$-values, the BH procedure controls the FDR at:
+$$ \text{FDR} \le \frac{p_0}{p} \alpha \le \alpha $$
+
+**Proof Outline:**
+Let $R$ be the number of rejections. The false discovery rate is:
+$$ \text{FDR} = \sum_{k=1}^p \mathbb{E}\left[ \frac{V}{k} \mathbb{I}(R = k) \right] $$
+By expanding $V = \sum_{i \in \mathcal{H}_0} \mathbb{I}(P_i \le P_{(R)})$, where $\mathcal{H}_0$ is the set of $p_0$ true null hypotheses:
+$$ \text{FDR} = \sum_{i \in \mathcal{H}_0} \sum_{k=1}^p \mathbb{E}\left[ \frac{1}{k} \mathbb{I}(P_i \le P_{(k)} \text{ and } R = k) \right] $$
+
+Under independence, we can rewrite the expectation. Since $P_i \sim \text{Uniform}(0, 1)$ for $i \in \mathcal{H}_0$, it can be shown that:
+$$ \sum_{k=1}^p \mathbb{E}\left[ \frac{1}{k} \mathbb{I}(P_i \le P_{(k)} \text{ and } R = k) \right] = \frac{\alpha}{p} $$
+Summing over all $p_0$ true null hypotheses yields:
+$$ \text{FDR} = p_0 \cdot \frac{\alpha}{p} = \frac{p_0}{p} \alpha \quad \blacksquare $$
+
+---
+
+### 3. Dependency Corrections: The Benjamini-Yekutieli (BY) Procedure
+
+If the test statistics are dependent (e.g., genes in the same pathway), the independence assumption fails. Benjamini and Yekutieli (2001) proved that under arbitrary dependency, the FDR is controlled at level $\alpha$ if the threshold is adjusted to:
+$$ P_{(k)} \le \frac{k}{p \cdot C_p} \alpha \quad \text{where } C_p = \sum_{j=1}^p \frac{1}{j} \approx \ln(p) + \gamma $$
+where $\gamma \approx 0.5772$ is the Euler-Mascheroni constant.
+* **Interpretation**: BY is more conservative than BH because it divides the threshold by $\approx \ln(p)$, but it guarantees FDR control under any possible correlation structure.
+
+---
+
+### 4. Storey's q-value and Adaptive FDR Control
+
+Storey (2002) proposed estimating the proportion of true null hypotheses $\pi_0 = p_0/p$ from the data to increase power.
+Since null $p$-values are Uniform(0,1), they are distributed evenly across the interval. We can estimate $\pi_0$ by counting how many $p$-values fall above a threshold $\lambda$ (e.g., $\lambda = 0.5$):
+$$ \hat{\pi}_0 = \frac{\sum_{i=1}^p \mathbb{I}(P_i > \lambda)}{p(1 - \lambda)} $$
+
+The **Adaptive BH procedure** uses the adjusted threshold:
+$$ P_{(k)} \le \frac{k}{p \cdot \hat{\pi}_0} \alpha $$
+This increases the number of discoveries because $\hat{\pi}_0 \le 1$. Storey's **$q$-value** is the FDR analog of the $p$-value: the minimum FDR level at which a specific hypothesis can be rejected.
+
+## Implementing FDR Control
+
+We simulate 1000 p-values (900 true nulls, 100 true alternatives) and compare unadjusted, Bonferroni, BH, and BY procedures.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+set.seed(42)
+
+p <- 1000
+# 900 true nulls, 100 true alternatives
+p_values <- c(runif(900, 0, 1), rbeta(100, 1, 10))
+
+# 1. Unadjusted (Naive alpha = 0.05)
+naive_rejections <- p_values |> (\(x) sum(x <= 0.05))()
+
+# 2. Bonferroni Adjustment (controls FWER)
+bonf_rejections <- p_values |> (\(x) sum(x <= (0.05 / p)))()
+
+# 3. Benjamini-Hochberg (controls FDR under independence)
+p_adjusted_bh <- p.adjust(p_values, method = "BH")
+bh_rejections <- p_adjusted_bh |> (\(x) sum(x <= 0.05))()
+
+# 4. Benjamini-Yekutieli (controls FDR under dependency)
+p_adjusted_by <- p.adjust(p_values, method = "BY")
+by_rejections <- p_adjusted_by |> (\(x) sum(x <= 0.05))()
+
+cat("Total True Alternatives: 100\n")
+cat("Naive Rejections (Lots of False Positives):", naive_rejections, "\n")
+cat("Bonferroni Rejections (Too Conservative)  :", bonf_rejections, "\n")
+cat("BH (FDR) Rejections (Balanced)            :", bh_rejections, "\n")
+cat("BY (FDR under Dependency) Rejections      :", by_rejections, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from statsmodels.stats.multitest import multipletests
+
+np.random.seed(42)
+
+p = 1000
+# 900 true nulls, 100 true alternatives
+p_null = np.random.uniform(0, 1, 900)
+p_alt = np.random.beta(1, 10, 100)
+p_values = np.concatenate([p_null, p_alt])
+
+# 1. Naive
+naive_rejections = np.sum(p_values <= 0.05)
+
+# 2. Bonferroni
+reject_bonf, _, _, _ = multipletests(p_values, alpha=0.05, method='bonferroni')
+bonf_rejections = np.sum(reject_bonf)
+
+# 3. Benjamini-Hochberg (FDR)
+reject_bh, _, _, _ = multipletests(p_values, alpha=0.05, method='fdr_bh')
+bh_rejections = np.sum(reject_bh)
+
+# 4. Benjamini-Yekutieli (FDR under dependency)
+reject_by, _, _, _ = multipletests(p_values, alpha=0.05, method='fdr_by')
+by_rejections = np.sum(reject_by)
+
+print("Total True Alternatives: 100")
+print(f"Naive Rejections                          : {naive_rejections}")
+print(f"Bonferroni Rejections                     : {bonf_rejections}")
+print(f"BH (FDR) Rejections                       : {bh_rejections}")
+print(f"BY (FDR under Dependency) Rejections      : {by_rejections}")
+```
+
+:::
+
+## References
+
+- Christophe Giraud. *Introduction to High-Dimensional Statistics*.
+- Yoav Benjamini, Yosef Hochberg. *Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing*. Journal of the Royal Statistical Society: Series B, 1995.
+- Yoav Benjamini, Daniel Yekutieli. *The control of the false discovery rate in multiple testing under dependency*. The Annals of Statistics, 2001.
+- John D. Storey. *A direct approach to false discovery rates*. Journal of the Royal Statistical Society: Series B, 2002.

@@ -1,0 +1,163 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Autoregressive Integrated Moving Average (ARIMA)
+
+ARIMA models are a cornerstone of traditional time series analysis. They combine three components: Autoregression (AR), Differencing (I), and Moving Average (MA) to model stationary and non-stationary processes.
+
+## Mathematical Foundation
+
+### 1. The Backshift Operator
+The **backshift operator** $B$ (also known as the lag operator $L$) shifts the index of a time series back by one period:
+$$ B Y_t = Y_{t-1} \quad \text{and} \quad B^k Y_t = Y_{t-k} $$
+Using $B$, the difference operator $\nabla^d$ for a series differenced $d$ times is written as:
+$$ \nabla^d Y_t = (1-B)^d Y_t $$
+- For $d=1$: $\nabla Y_t = (1-B) Y_t = Y_t - Y_{t-1}$
+- For $d=2$: $\nabla^2 Y_t = (1-B)^2 Y_t = Y_t - 2Y_{t-1} + Y_{t-2}$
+
+### 2. The General ARIMA($p, d, q$) Model
+An Autoregressive Integrated Moving Average model of orders $p$ (autoregressive order), $d$ (differencing order), and $q$ (moving average order) is expressed using backshift operators as:
+$$ \Phi(B) (1-B)^d Y_t = c + \Theta(B) \epsilon_t $$
+where:
+- $\epsilon_t \sim WN(0, \sigma^2)$ is white noise.
+- $c$ is a constant term.
+- $\Phi(B) = 1 - \phi_1 B - \phi_2 B^2 - \dots - \phi_p B^p$ is the Autoregressive (AR) operator polynomial.
+- $\Theta(B) = 1 + \theta_1 B + \theta_2 B^2 + \dots + \theta_q B^q$ is the Moving Average (MA) operator polynomial.
+
+### 3. Special Cases
+- **AR($p$):** ARIMA($p, 0, 0$), where $\Phi(B) Y_t = c + \epsilon_t$
+- **MA($q$):** ARIMA(0, 0, $q$), where $Y_t = c + \Theta(B) \epsilon_t$
+- **ARMA($p, q$):** ARIMA($p, 0, q$), where $\Phi(B) Y_t = c + \Theta(B) \epsilon_t$
+- **Random Walk:** ARIMA(0, 1, 0), where $(1-B) Y_t = \epsilon_t \implies Y_t = Y_{t-1} + \epsilon_t$
+
+---
+
+## The Box-Jenkins Methodology
+
+The Box-Jenkins approach consists of a three-stage iterative cycle to build time series models:
+
+1. **Model Identification:**
+   - **Stationarity Check:** Plot the series and run unit root tests (e.g., Augmented Dickey-Fuller). Apply differencing ($d$) if non-stationary.
+   - **Order Selection:** Exanimate sample ACF and PACF plots to identify initial values for $p$ and $q$.
+     - $\text{AR}(p)$: ACF decays, PACF cuts off after lag $p$.
+     - $\text{MA}(q)$: ACF cuts off after lag $q$, PACF decays.
+     - $\text{ARMA}(p, q)$: Both decay.
+
+2. **Parameter Estimation:**
+   - Estimate parameters $\phi$ and $\theta$ using Maximum Likelihood Estimation (MLE) or Non-Linear Least Squares (NLS) to minimize the sum of squared residuals.
+
+3. **Diagnostic Checking:**
+   - Check if residuals $\hat{\epsilon}_t$ behave like white noise (uncorrelated, constant variance).
+   - Use the **Ljung-Box Q Test** to evaluate joint significance of autocorrelations up to lag $m$:
+     $$ Q = n(n+2) \sum_{k=1}^m \frac{\hat{\rho}_e^2(k)}{n-k} $$
+     Under the null hypothesis of white noise residuals, $Q \sim \chi^2_{m - p - q}$ asymptotically. If the p-value is small, the model is inadequate, and we restart the cycle.
+
+---
+
+## Manual Step-by-Step Calculations
+
+Let's calculate point forecasts manually for an $\text{ARMA}(1,1)$ model (ARIMA($1, 0, 1$)):
+$$ Y_t = 10 + 0.6 Y_{t-1} + \epsilon_t + 0.4 \epsilon_{t-1} \quad \text{where } \epsilon_t \sim WN(0, 1) $$
+
+Assume we are at time $t=100$ and we have:
+- Observed value: $y_{100} = 22.0$
+- Estimated residual: $e_{100} = 1.5$
+- Future errors: $E(\epsilon_t \mid \mathcal{F}_{100}) = 0$ for $t > 100$.
+
+We want to calculate the point forecasts $\hat{y}_{100}(l) = E(Y_{100+l} \mid \mathcal{F}_{100})$ for lead times $l=1$, $l=2$, and $l=3$.
+
+## Step 1: Forecast at Lead Time $l=1$ (for $Y_{101}$)
+The model equation for $t=101$ is:
+$$ Y_{101} = 10 + 0.6 Y_{100} + \epsilon_{101} + 0.4 \epsilon_{100} $$
+Taking the expectation conditional on information up to $t=100$:
+$$ \begin{aligned}
+\hat{y}_{100}(1) &= E(10 + 0.6 Y_{100} + \epsilon_{101} + 0.4 \epsilon_{100} \mid \mathcal{F}_{100}) \\
+&= 10 + 0.6 y_{100} + E(\epsilon_{101} \mid \mathcal{F}_{100}) + 0.4 e_{100} \\
+&= 10 + 0.6(22.0) + 0 + 0.4(1.5) \\
+&= 10 + 13.2 + 0.6 = 23.80
+\end{aligned} $$
+
+## Step 2: Forecast at Lead Time $l=2$ (for $Y_{102}$)
+The model equation for $t=102$ is:
+$$ Y_{102} = 10 + 0.6 Y_{101} + \epsilon_{102} + 0.4 \epsilon_{101} $$
+Taking the expectation:
+$$ \begin{aligned}
+\hat{y}_{100}(2) &= E(10 + 0.6 Y_{101} + \epsilon_{102} + 0.4 \epsilon_{101} \mid \mathcal{F}_{100}) \\
+&= 10 + 0.6 \hat{y}_{100}(1) + 0 + 0 \\
+&= 10 + 0.6(23.80) \\
+&= 10 + 14.28 = 24.28
+\end{aligned} $$
+*(Note: Because the lead time is greater than $q=1$, the MA noise term has no further impact on the forecast)*.
+
+## Step 3: Forecast at Lead Time $l=3$ (for $Y_{103}$)
+Taking the expectation for $t=103$:
+$$ \begin{aligned}
+\hat{y}_{100}(3) &= E(10 + 0.6 Y_{102} + \epsilon_{103} + 0.4 \epsilon_{102} \mid \mathcal{F}_{100}) \\
+&= 10 + 0.6 \hat{y}_{100}(2) \\
+&= 10 + 0.6(24.28) \\
+&= 10 + 14.568 = 24.568
+\end{aligned} $$
+
+## Step 4: Long-run Behavior Analysis
+The process mean $\mu$ for a stationary ARMA model is:
+$$ \mu = \frac{c}{1 - \phi_1} = \frac{10}{1 - 0.6} = 25.00 $$
+Our forecasts $\hat{y}_{100}(1) = 23.80$, $\hat{y}_{100}(2) = 24.28$, $\hat{y}_{100}(3) = 24.568$ are transitioning smoothly toward the long-run mean of $25.00$.
+
+## Why Use ARIMA?
+
+## Practical Example: Simulating and Fitting an ARMA(1,1)
+
+Let's simulate an ARMA(1,1) series: $Y_t = 0.6 Y_{t-1} + \epsilon_t + 0.4 \epsilon_{t-1}$ and fit a model to it.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(42)
+# Simulate ARMA(1,1)
+arma_sim <- arima.sim(model = list(ar = 0.6, ma = 0.4), n = 200)
+
+# Fit ARIMA(1,0,1)
+fit_arma <- arima(arma_sim, order = c(1, 0, 1))
+print(fit_arma)
+
+plot(arma_sim, main="Simulated ARMA(1,1)", ylab="Value")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.arima_process import ArmaProcess
+from statsmodels.tsa.arima.model import ARIMA
+
+np.random.seed(42)
+# Simulate ARMA(1,1)
+# Note: in statsmodels, MA coefficients require a positive sign for positive correlation
+ar = np.array([1, -0.6])
+ma = np.array([1, 0.4])
+arma_process = ArmaProcess(ar, ma)
+arma_sim = arma_process.generate_sample(nsample=200)
+
+# Fit ARIMA(1,0,1)
+model = ARIMA(arma_sim, order=(1, 0, 1))
+fit_arma = model.fit()
+print(fit_arma.summary())
+
+plt.figure(figsize=(8, 4))
+plt.plot(arma_sim)
+plt.title("Simulated ARMA(1,1)")
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.

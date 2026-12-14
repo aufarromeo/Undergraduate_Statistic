@@ -1,0 +1,63 @@
+# Intro to Applied Multivariate Analysis
+
+## Overview
+
+Applied Multivariate Analysis extends the principles of univariate statistics to handle datasets where multiple variables are observed simultaneously on each unit. The main objectives are to explore the relationships between these variables, reduce dimensionality, and find meaningful structures or patterns.
+
+Consider a dataset represented as a matrix $\mathbf{X}$ of dimension $n \times p$:
+$$ \mathbf{X} = \begin{bmatrix} x_{11} & x_{12} & \cdots & x_{1p} \\ x_{21} & x_{22} & \cdots & x_{2p} \\ \vdots & \vdots & \ddots & \vdots \\ x_{n1} & x_{n2} & \cdots & x_{np} \end{bmatrix} $$
+where $n$ is the number of observations and $p$ is the number of variables.
+
+### Mean Vector and Covariance Matrix
+
+The sample mean vector is:
+$$ \bar{\mathbf{x}} = \frac{1}{n} \sum_{i=1}^n \mathbf{x}_i $$
+The sample covariance matrix $\mathbf{S}$ is given by:
+$$ \mathbf{S} = \frac{1}{n-1} \sum_{i=1}^n (\mathbf{x}_i - \bar{\mathbf{x}})(\mathbf{x}_i - \bar{\mathbf{x}})^T $$
+
+## Environment Setup and Basic Examples
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Generate a random multivariate dataset
+set.seed(42)
+n <- 100
+x1 <- rnorm(n, mean = 5, sd = 2)
+x2 <- 2 * x1 + rnorm(n, mean = 0, sd = 1)
+X <- cbind(x1, x2)
+
+# Calculate mean vector and covariance matrix
+colMeans(X)
+cov(X)
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+
+# Generate a random multivariate dataset
+np.random.seed(42)
+n = 100
+x1 = np.random.normal(loc=5, scale=2, size=n)
+x2 = 2 * x1 + np.random.normal(loc=0, scale=1, size=n)
+X = np.column_stack((x1, x2))
+
+# Calculate mean vector and covariance matrix
+print("Mean:", np.mean(X, axis=0))
+print("Covariance:\n", np.cov(X, rowvar=False))
+```
+:::
+
+## References
+
+- Richard A. Johnson, Dean W. Wichern. *Applied Multivariate Statistical Analysis, Sixth Edition*.

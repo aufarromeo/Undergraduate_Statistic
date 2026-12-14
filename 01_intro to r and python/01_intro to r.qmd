@@ -1,12 +1,33 @@
 # Intro to R and Python
 
-In this part of book we will learn the basic of using R. If you already proficient with R you can skip this part of book and continue to other parts. In this part we will learn the following subject.
+In this part of the book, we will cover the fundamentals of using both R and Python for statistical programming and data analysis. If you are already proficient in both languages, you can skip this part and proceed to the statistics chapters. 
+
+We will cover the following core programming concepts:
 
 1.  Data Operation
 2.  Data Manipulation
 3.  Data Import
-4.  Conditional Statement
-5.  Loop
-6.  Fucntion
+4.  Conditional Statements
+5.  Loops and Iteration
+6.  Functions
 
-Also there is other resource to help you learn R, ff you never use R, [Hands on Programming with R](https://rstudio-education.github.io/hopr/) is a good book to start. To download R you can go to CRAN (comprehensive R archive network) <https://cloud.r-project.org>. If you also have not download RStudio, you can download it from <https://posit.co/download/rstudio-desktop/>, Rstudio itself is an integrated development environment, or IDE for progamming with R. Other book that i reccomended is [R for Data Scienece 2nd Edition](https://r4ds.hadley.nz/), this book will teach you many other R skill.
+## Learning Resources
+
+### R Resources
+If you are new to R, the following resources are highly recommended:
+*   [Hands-on Programming with R](https://rstudio-education.github.io/hopr/): An excellent starting point for learning R syntax and programming logic.
+*   [R for Data Science (2nd Edition)](https://r4ds.hadley.nz/): The definitive guide to data manipulation and visualization using the Tidyverse.
+*   To install R, visit the Comprehensive R Archive Network (CRAN) at [https://cloud.r-project.org](https://cloud.r-project.org).
+*   For a modern development environment, download RStudio Desktop from [https://posit.co/download/rstudio-desktop/](https://posit.co/download/rstudio-desktop/).
+
+### Python Resources
+If you are new to Python, these resources will help you get started:
+*   [The Python Tutorial](https://docs.python.org/3/tutorial/): The official introduction to Python syntax and structures.
+*   [Python for Data Analysis (3rd Edition)](https://wesmckinney.com/book/): Written by Wes McKinney (the creator of Pandas), this is a comprehensive guide to data wrangling in Python.
+*   To install Python, it is recommended to use the Anaconda or Miniconda distribution from [https://docs.anaconda.com/free/miniconda/](https://docs.anaconda.com/free/miniconda/), which includes package management via conda.
+
+## References
+
+- R Core Team. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. URL: https://www.R-project.org/.
+- Van Rossum, G., & Drake, F. L. *Python 3 Reference Manual*. Python Software Foundation. URL: https://docs.python.org/3/.
+

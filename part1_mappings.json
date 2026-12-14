@@ -1,0 +1,257 @@
+{
+  "01": {
+    "title": "Intro to R and Python",
+    "subchapters": {
+      "01_01_data operation": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": ["vectors", "matrices", "data types", "list operations", "indexing"]
+      },
+      "01_02_data manipulation": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": ["filtering", "mutating", "grouping", "aggregating", "dplyr", "pandas"]
+      },
+      "01_03_data import": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": ["csv import", "excel import", "database connections", "web scraping basics"]
+      },
+      "01_04_conditional statement": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": ["if-else", "switch", "logical operators", "boolean logic"]
+      },
+      "01_05_loop": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": ["for loop", "while loop", "apply family", "list comprehensions"]
+      },
+      "01_06_function": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": ["function definition", "arguments", "return values", "anonymous functions", "lambda"]
+      }
+    }
+  },
+  "02": {
+    "title": "Intro to Statistic",
+    "subchapters": {
+      "02_01_descriptive statistics": {
+        "book": "all-of-statistics.pdf",
+        "pages": [87, 106],
+        "topics": ["empirical distribution function", "sample mean", "sample variance", "quantiles", "boxplots", "histograms"]
+      },
+      "02_02_mean test": {
+        "book": "all-of-statistics.pdf",
+        "pages": [149, 174],
+        "topics": ["one-sample t-test", "two-sample t-test", "paired t-test", "Wald test", "p-values"]
+      },
+      "02_03_variance test": {
+        "book": "all-of-statistics.pdf",
+        "pages": [149, 174],
+        "topics": ["F-test for equality of variance", "Levene's test", "Bartlett's test"]
+      },
+      "02_04_correlation": {
+        "book": "all-of-statistics.pdf",
+        "pages": [231, 238],
+        "topics": ["Pearson correlation coefficient", "Spearman rank correlation", "covariance matrix", "random vectors"]
+      },
+      "02_05_regression": {
+        "book": "all-of-statistics.pdf",
+        "pages": [209, 216],
+        "topics": ["simple linear regression", "least squares estimation", "residuals"]
+      },
+      "02_06_anova": {
+        "book": "all-of-statistics.pdf",
+        "pages": [209, 222],
+        "topics": ["one-way ANOVA", "two-way ANOVA", "F-test", "sum of squares decomposition"]
+      }
+    }
+  },
+  "03": {
+    "title": "Intro to Probability",
+    "subchapters": {
+      "03_01_discrete probability": {
+        "book": "Foundations of Modern Probability - Olav Kallenberg.pdf",
+        "pages": [22, 38],
+        "topics": ["probability spaces", "measurable functions", "discrete random variables", "PMF", "binomial", "Poisson", "geometric"]
+      },
+      "03_02_continuous probability": {
+        "book": "Foundations of Modern Probability - Olav Kallenberg.pdf",
+        "pages": [22, 38],
+        "topics": ["probability density function PDF", "cumulative distribution function CDF", "normal distribution", "exponential distribution", "gamma distribution"]
+      },
+      "03_03_moments and expectation": {
+        "book": "Foundations of Modern Probability - Olav Kallenberg.pdf",
+        "pages": [22, 38],
+        "topics": ["expectation", "variance", "moments", "Markov inequality", "Chebyshev inequality"]
+      },
+      "03_04_parameter estimation": {
+        "book": "Foundations of Modern Probability - Olav Kallenberg.pdf",
+        "pages": [22, 38],
+        "topics": ["sample moments", "method of moments estimation", "unbiasedness"]
+      },
+      "03_05_distribution relationships": {
+        "book": "Foundations of Modern Probability - Olav Kallenberg.pdf",
+        "pages": [60, 79],
+        "topics": ["characteristic functions", "central limit theorem", "law of large numbers", "convergence in distribution"]
+      }
+    }
+  },
+  "04": {
+    "title": "Numerical Analysis",
+    "subchapters": {
+      "04_01_root finding": {
+        "book": "mathematics of machine learning.pdf",
+        "pages": [130, 160],
+        "topics": ["bisection method", "Newton-Raphson method", "secant method", "convergence rates"]
+      },
+      "04_02_linear algebra": {
+        "book": "mathematics of machine learning.pdf",
+        "pages": [9, 50],
+        "topics": ["system of linear equations", "matrices", "Gaussian elimination", "matrix decomposition", "LU decomposition", "eigenvalues", "eigenvectors"]
+      },
+      "04_03_interpolation": {
+        "book": "mathematics of machine learning.pdf",
+        "pages": [130, 160],
+        "topics": ["Lagrange interpolation", "Newton divided differences", "spline interpolation"]
+      },
+      "04_04_integration and differentiation": {
+        "book": "mathematics of machine learning.pdf",
+        "pages": [130, 160],
+        "topics": ["trapezoidal rule", "Simpson's rule", "numerical differentiation", "finite difference methods"]
+      },
+      "04_05_differential equations": {
+        "book": "mathematics of machine learning.pdf",
+        "pages": [130, 160],
+        "topics": ["ordinary differential equations ODE", "Euler's method", "Runge-Kutta methods RK4"]
+      }
+    }
+  },
+  "05": {
+    "title": "Regression Analysis",
+    "subchapters": {
+      "05_01_simple linear regression": {
+        "book": "LinearModelsInStatistics.pdf",
+        "pages": [110, 135],
+        "topics": ["simple linear regression model", "least squares parameter estimation", "Gauss-Markov assumptions", "properties of OLS estimators"]
+      },
+      "05_02_multiple linear regression": {
+        "book": "LinearModelsInStatistics.pdf",
+        "pages": [136, 176],
+        "topics": ["multiple linear regression model in matrix form", "estimation of beta vector", "covariance matrix of beta", "hypothesis testing on beta coefficients"]
+      },
+      "05_03_dummy regression": {
+        "book": "LinearModelsInStatistics.pdf",
+        "pages": [177, 210],
+        "topics": ["categorical predictors", "dummy variables", "analysis of covariance ANCOVA", "parameterization and coding schemes"]
+      },
+      "05_04_heteroscedasticity": {
+        "book": "LinearModelsInStatistics.pdf",
+        "pages": [211, 235],
+        "topics": ["non-constant error variance", "weighted least squares WLS", "heteroscedasticity-robust standard errors", "Breusch-Pagan test", "White test"]
+      },
+      "05_05_multicollinearity": {
+        "book": "LinearModelsInStatistics.pdf",
+        "pages": [211, 235],
+        "topics": ["collinearity diagnostics", "variance inflation factor VIF", "eigenvalues of X'X", "ridge regression introduction"]
+      },
+      "05_06_non linear regression": {
+        "book": "LinearModelsInStatistics.pdf",
+        "pages": [280, 310],
+        "topics": ["nonlinear least squares NLS", "Gauss-Newton algorithm", "parameter estimation in nonlinear models"]
+      }
+    }
+  },
+  "06": {
+    "title": "Experimental Design",
+    "subchapters": {
+      "06_01_single factor experiments": {
+        "book": "all-of-statistics.pdf",
+        "pages": [209, 222],
+        "topics": ["completely randomized design CRD", "one-way ANOVA model", "F-test statistic", "multiple comparisons", "Tukey's HSD"]
+      },
+      "06_02_randomized block designs": {
+        "book": "all-of-statistics.pdf",
+        "pages": [209, 222],
+        "topics": ["randomized complete block design RCBD", "blocking factor", "two-way ANOVA without interaction", "relative efficiency of blocking"]
+      },
+      "06_03_factorial designs": {
+        "book": "all-of-statistics.pdf",
+        "pages": [209, 222],
+        "topics": ["factorial experiments", "main effects", "interaction effects", "two-way ANOVA with interaction"]
+      },
+      "06_04_fractional factorial designs": {
+        "book": "all-of-statistics.pdf",
+        "pages": [209, 222],
+        "topics": ["fractional factorials", "confounding", "aliasing structure", "design generators"]
+      },
+      "06_05_split plot designs": {
+        "book": "all-of-statistics.pdf",
+        "pages": [209, 222],
+        "topics": ["split-plot design", "whole-plot treatments", "subplot treatments", "random effects", "mixed ANOVA models"]
+      }
+    }
+  },
+  "07": {
+    "title": "Sampling and Survey",
+    "subchapters": {
+      "07_01_simple random sampling": {
+        "book": "E-book_SamplingTechniques by Cochran.pdf",
+        "pages": [18, 44],
+        "topics": ["simple random sampling SRS", "estimation of mean and total", "variance of estimators", "standard errors", "sample size determination"]
+      },
+      "07_02_stratified random sampling": {
+        "book": "E-book_SamplingTechniques by Cochran.pdf",
+        "pages": [89, 149],
+        "topics": ["stratification principles", "stratified mean estimation", "proportional allocation", "Neyman allocation", "optimum allocation", "variance reduction"]
+      },
+      "07_03_systematic sampling": {
+        "book": "E-book_SamplingTechniques by Cochran.pdf",
+        "pages": [205, 230],
+        "topics": ["systematic sampling design", "mean estimation", "variance estimation under systematic sampling", "comparison with SRS and stratified sampling"]
+      },
+      "07_04_cluster sampling": {
+        "book": "E-book_SamplingTechniques by Cochran.pdf",
+        "pages": [233, 290],
+        "topics": ["single-stage cluster sampling", "equal cluster sizes", "unequal cluster sizes", "intra-cluster correlation coefficient ICC", "design effect"]
+      },
+      "07_05_ratio and regression estimators": {
+        "book": "E-book_SamplingTechniques by Cochran.pdf",
+        "pages": [150, 204],
+        "topics": ["ratio estimator of mean and total", "bias of ratio estimator", "variance of ratio estimator", "regression estimator", "comparison of estimators"]
+      }
+    }
+  },
+  "08": {
+    "title": "Mathematical Statistic",
+    "subchapters": {
+      "08_01_order statistics": {
+        "book": "George-Casella--Roger-L.-Berger---Statistical-Inference-Cengage-Learning--2001-.pdf",
+        "pages": [224, 232],
+        "topics": ["distribution of order statistics", "joint distribution of order statistics", "sample range", "sample median"]
+      },
+      "08_02_data reduction": {
+        "book": "George-Casella--Roger-L.-Berger---Statistical-Inference-Cengage-Learning--2001-.pdf",
+        "pages": [272, 308],
+        "topics": ["sufficiency principle", "factorization theorem", "minimal sufficiency", "ancillary statistics", "completeness", "Basu's theorem"]
+      },
+      "08_03_point estimation theory": {
+        "book": "George-Casella--Roger-L.-Berger---Statistical-Inference-Cengage-Learning--2001-.pdf",
+        "pages": [311, 368],
+        "topics": ["method of moments", "maximum likelihood estimation MLE", "Cramer-Rao lower bound", "efficiency", "unbiasedness", "Rao-Blackwell theorem", "Lehmann-Scheffe theorem"]
+      },
+      "08_04_hypothesis testing theory": {
+        "book": "George-Casella--Roger-L.-Berger---Statistical-Inference-Cengage-Learning--2001-.pdf",
+        "pages": [373, 420],
+        "topics": ["Neyman-Pearson lemma", "uniformly most powerful UMP tests", "likelihood ratio tests LRT", "Wald test", "score test", "size and power of tests"]
+      },
+      "08_05_asymptotic theory": {
+        "book": "George-Casella--Roger-L.-Berger---Statistical-Inference-Cengage-Learning--2001-.pdf",
+        "pages": [467, 510],
+        "topics": ["consistency of estimators", "asymptotic efficiency", "asymptotic normality", "Slutsky's theorem", "asymptotic size of tests"]
+      }
+    }
+  }
+}

@@ -1,0 +1,158 @@
+# Log-Linear Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematical Foundation
+
+Log-linear models are used for analyzing cell counts in contingency tables without separating variables into dependent and independent types. The goal is to analyze the association structure among a set of categorical variables.
+
+### Modeling Expected Counts
+Let $n_{ij}$ be the observed count in cell $(i, j)$ of an $I \times J$ contingency table. We assume that the cell counts are independent Poisson random variables, $N_{ij} \sim \text{Poisson}(\mu_{ij})$, where $\mu_{ij} = E(N_{ij})$ is the expected cell frequency.
+
+Using the log link function, we model $\log \mu_{ij}$ as a linear function of parameters.
+
+### Two-Way Contingency Tables
+
+1. **Independence Model $(X, Y)$:**
+   Under independence, $\pi_{ij} = \pi_{i+} \pi_{+j}$, so the expected counts are $\mu_{ij} = n \pi_{i+} \pi_{+j}$. In log-linear form:
+   $$ \log(\mu_{ij}) = \lambda + \lambda_i^X + \lambda_j^Y $$
+   where:
+   - $\lambda$ represents the overall mean effect.
+   - $\lambda_i^X$ represents the main effect of row category $i$.
+   - $\lambda_j^Y$ represents the main effect of column category $j$.
+   To avoid overparameterization, constraints are applied: either sum-to-zero constraints ($\sum_i \lambda_i^X = \sum_j \lambda_j^Y = 0$) or corner-point constraints ($\lambda_1^X = \lambda_1^Y = 0$).
+
+2. **Saturated Model $(XY)$:**
+   This model allows for arbitrary association between $X$ and $Y$:
+   $$ \log(\mu_{ij}) = \lambda + \lambda_i^X + \lambda_j^Y + \lambda_{ij}^{XY} $$
+   where $\lambda_{ij}^{XY}$ is the two-factor interaction parameter representing the association. If $\lambda_{ij}^{XY} = 0$ for all $i, j$, the model simplifies to the independence model.
+
+### Connection to Odds Ratios
+For a $2 \times 2$ contingency table, the log odds ratio can be written as:
+$$ \log(\theta) = \log\left(\frac{\mu_{11}\mu_{22}}{\mu_{12}\mu_{21}}\right) = \log(\mu_{11}) + \log(\mu_{22}) - \log(\mu_{12}) - \log(\mu_{21}) $$
+Substituting the saturated model equation:
+$$ \begin{aligned}
+\log(\theta) &= (\lambda + \lambda_1^X + \lambda_1^Y + \lambda_{11}^{XY}) + (\lambda + \lambda_2^X + \lambda_2^Y + \lambda_{22}^{XY}) \\
+&\quad - (\lambda + \lambda_1^X + \lambda_2^Y + \lambda_{12}^{XY}) - (\lambda + \lambda_2^X + \lambda_1^Y + \lambda_{21}^{XY}) \\
+&= \lambda_{11}^{XY} + \lambda_{22}^{XY} - \lambda_{12}^{XY} - \lambda_{21}^{XY}
+\end{aligned} $$
+- Under corner-point constraints (setting level 2 as reference so that any parameter with index 2 is 0):
+  $$ \log(\theta) = \lambda_{11}^{XY} \implies \theta = \exp\left(\lambda_{11}^{XY}\right) $$
+- Under sum-to-zero constraints (where $\lambda_{11}^{XY} = \lambda_{22}^{XY} = -\lambda_{12}^{XY} = -\lambda_{21}^{XY} \equiv \lambda^{XY}$):
+  $$ \log(\theta) = 4 \lambda^{XY} \implies \theta = \exp\left(4 \lambda^{XY}\right) $$
+
+### Three-Way Contingency Tables
+For three categorical variables $X$ (level $i$), $Y$ (level $j$), and $Z$ (level $k$), we model expected counts $\mu_{ijk}$ as:
+1. **Mutual Independence Model $(X, Y, Z)$:** All three variables are pairwise independent.
+   $$ \log(\mu_{ijk}) = \lambda + \lambda_i^X + \lambda_j^Y + \lambda_k^Z $$
+2. **Joint Independence Model $(XY, Z)$:** $Z$ is independent of the joint variable $(X, Y)$.
+   $$ \log(\mu_{ijk}) = \lambda + \lambda_i^X + \lambda_j^Y + \lambda_k^Z + \lambda_{ij}^{XY} $$
+3. **Conditional Independence Model $(XZ, YZ)$:** $X$ and $Y$ are independent given $Z$.
+   $$ \log(\mu_{ijk}) = \lambda + \lambda_i^X + \lambda_j^Y + \lambda_k^Z + \lambda_{ik}^{XZ} + \lambda_{jk}^{YZ} $$
+4. **Homogeneous Association Model $(XY, XZ, YZ)$:** Pairwise associations exist, but they do not depend on the level of the third variable (no three-way interaction).
+   $$ \log(\mu_{ijk}) = \lambda + \lambda_i^X + \lambda_j^Y + \lambda_k^Z + \lambda_{ij}^{XY} + \lambda_{ik}^{XZ} + \lambda_{jk}^{YZ} $$
+5. **Saturated Model $(XYZ)$:** Includes all three-way interaction parameters $\lambda_{ijk}^{XYZ}$, perfectly fitting the data.
+
+## Manual Step-by-Step Calculations
+
+Let's fit a saturated log-linear model manually to a $2 \times 2$ table with observed counts:
+$$\begin{array}{ccc}
+& Y=1 & Y=2 \\
+X=1 & 40 & 10 \\
+X=2 & 20 & 30
+\end{array}$$
+
+For a saturated model, the expected counts equal the observed counts: $\mu_{11}=40, \mu_{12}=10, \mu_{21}=20, \mu_{22}=30$.
+
+We use **corner-point constraints** with index $2$ as the reference category, meaning:
+$$ \lambda_2^X = 0, \quad \lambda_2^Y = 0, \quad \lambda_{12}^{XY} = \lambda_{21}^{XY} = \lambda_{22}^{XY} = 0 $$
+
+### Step 1: Calculate the Intercept $\lambda$
+For cell $(2,2)$, the model is:
+$$ \log(\mu_{22}) = \lambda + \lambda_2^X + \lambda_2^Y + \lambda_{22}^{XY} \implies \log(30) = \lambda + 0 + 0 + 0 $$
+$$ \lambda = \log(30) \approx 3.4012 $$
+
+### Step 2: Calculate Row Main Effect $\lambda_1^X$
+For cell $(1,2)$, the model is:
+$$ \log(\mu_{12}) = \lambda + \lambda_1^X + \lambda_2^Y + \lambda_{12}^{XY} \implies \log(10) = \lambda + \lambda_1^X + 0 + 0 $$
+$$ \lambda_1^X = \log(10) - \lambda = \log(10) - \log(30) = \log\left(\frac{1}{3}\right) \approx -1.0986 $$
+
+### Step 3: Calculate Column Main Effect $\lambda_1^Y$
+For cell $(2,1)$, the model is:
+$$ \log(\mu_{21}) = \lambda + \lambda_2^X + \lambda_1^Y + \lambda_{21}^{XY} \implies \log(20) = \lambda + 0 + \lambda_1^Y + 0 $$
+$$ \lambda_1^Y = \log(20) - \lambda = \log(20) - \log(30) = \log\left(\frac{2}{3}\right) \approx -0.4055 $$
+
+### Step 4: Calculate the Interaction Effect $\lambda_{11}^{XY}$
+For cell $(1,1)$, the model is:
+$$ \log(\mu_{11}) = \lambda + \lambda_1^X + \lambda_1^Y + \lambda_{11}^{XY} $$
+$$ \log(40) = 3.4012 + (-1.0986) + (-0.4055) + \lambda_{11}^{XY} $$
+$$ 3.6889 = 1.8971 + \lambda_{11}^{XY} \implies \lambda_{11}^{XY} = 3.6889 - 1.8971 \approx 1.7918 $$
+*(Notice that $\log(6) \approx 1.7918$)*.
+
+### Step 5: Check Odds Ratio Connection
+$$ \theta = \exp\left(\lambda_{11}^{XY}\right) = \exp(1.7918) = 6.00 $$
+This exactly matches the sample odds ratio calculated as $\frac{40 \times 30}{10 \times 20} = 6.00$.
+
+## Model Fitting and Deviance
+
+## Examples in R and Python
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Create data for a 2x2 table as a data frame of counts
+df_counts <- data.frame(
+  X = factor(rep(c("A", "B"), each = 2)),
+  Y = factor(rep(c("Yes", "No"), times = 2)),
+  Count = c(40, 10, 20, 30)
+)
+
+print(df_counts)
+
+# Fit Independence Model (no interaction)
+mod_indep <- glm(Count ~ X + Y, data = df_counts, family = poisson)
+summary(mod_indep)
+
+# Fit Saturated Model (with interaction)
+mod_sat <- glm(Count ~ X * Y, data = df_counts, family = poisson)
+summary(mod_sat)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+
+df_counts = pd.DataFrame({
+    'X': ['A', 'A', 'B', 'B'],
+    'Y': ['Yes', 'No', 'Yes', 'No'],
+    'Count': [40, 10, 20, 30]
+})
+
+print(df_counts)
+
+# Fit Independence Model (no interaction)
+mod_indep = smf.glm("Count ~ X + Y", data=df_counts, family=sm.families.Poisson()).fit()
+print("\n--- Independence Model ---")
+print(mod_indep.summary())
+
+# Fit Saturated Model (with interaction)
+mod_sat = smf.glm("Count ~ X * Y", data=df_counts, family=sm.families.Poisson()).fit()
+print("\n--- Saturated Model ---")
+print(mod_sat.summary())
+```
+:::
+
+## References
+
+- Alan Agresti. *Categorical Data Analysis (Second Edition)*.
+- Ronald Christensen. *Log-Linear Models and Logistic Regression (Second Edition)*.

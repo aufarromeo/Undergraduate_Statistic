@@ -1,0 +1,208 @@
+# Resampling Methods
+
+Resampling methods involve repeatedly drawing samples from a training dataset and refitting a model of interest on each sample. This process provides crucial information about the model's properties, such as the variance of its parameters, which might be difficult or impossible to evaluate analytically. The two most prominent resampling methods are the Bootstrap and Cross-Validation.
+
+## Theoretical Intuition and Mathematics
+
+We discuss three main resampling methods: the Bootstrap, the Jackknife, and Cross-Validation.
+
+### 1. The Bootstrap
+Let $Z = (z_1, z_2, \dots, z_n)$ be a dataset. We want to estimate the standard error of a statistic $\hat{\alpha} = S(Z)$. The bootstrap technique draws samples *with replacement* from $Z$ to create $B$ bootstrap datasets, $Z^{*1}, Z^{*2}, \dots, Z^{*B}$, each of size $n$.
+For each bootstrap dataset, we compute the statistic:
+$$\hat{\alpha}^{*b} = S(Z^{*b}) \quad \text{for } b = 1, \dots, B$$
+The bootstrap standard error is:
+$$\text{SE}_{B}(\hat{\alpha}) = \sqrt{ \frac{1}{B-1} \sum_{b=1}^B \left( \hat{\alpha}^{*b} - \bar{\hat{\alpha}}^* \right)^2 } \quad \text{where} \quad \bar{\hat{\alpha}}^* = \frac{1}{B} \sum_{b=1}^B \hat{\alpha}^{*b}$$
+
+---
+
+### 2. The Jackknife
+The Jackknife is a leave-one-out resampling method. Let $Z_{(-i)}$ denote the dataset with the $i$-th observation $z_i$ omitted. We compute the statistic on this reduced dataset:
+$$\hat{\theta}_{(-i)} = S(Z_{(-i)}) \quad \text{for } i = 1, 2, \dots, n$$
+The average of these estimates is $\bar{\hat{\theta}}_{(\cdot)} = \frac{1}{n} \sum_{i=1}^n \hat{\theta}_{(-i)}$.
+
+*   **Jackknife Bias Estimator:**
+    $$\text{Bias}_{\text{jack}}(\hat{\theta}) = (n - 1)\left( \bar{\hat{\theta}}_{(\cdot)} - \hat{\theta} \right)$$
+*   **Jackknife Variance Estimator:**
+    $$\text{Var}_{\text{jack}}(\hat{\theta}) = \frac{n-1}{n} \sum_{i=1}^n \left( \hat{\theta}_{(-i)} - \bar{\hat{\theta}}_{(\cdot)} \right)^2$$
+    *Note:* The multiplier $\frac{n-1}{n}$ corrects for the heavy overlap (correlation) between the jackknife samples, as each sample shares $n-2$ data points.
+
+#### Mathematical Proof: Sample Mean Jackknife Variance
+Let $X_1, X_2, \dots, X_n$ be i.i.d. random variables with variance $\sigma^2$. Let the statistic be the sample mean $\hat{\theta} = \bar{X} = \frac{1}{n} \sum X_j$.
+The leave-one-out mean is:
+$$\bar{X}_{(-i)} = \frac{1}{n-1} \sum_{j \neq i} X_j = \frac{n\bar{X} - X_i}{n-1}$$
+The average of these jackknife estimates is:
+$$\bar{X}_{(\cdot)} = \frac{1}{n} \sum_{i=1}^n \frac{n\bar{X} - X_i}{n-1} = \frac{n^2\bar{X} - n\bar{X}}{n(n-1)} = \bar{X}$$
+Now we compute the deviation of each jackknife estimate from the average:
+$$\bar{X}_{(-i)} - \bar{X}_{(\cdot)} = \frac{n\bar{X} - X_i}{n-1} - \bar{X} = \frac{n\bar{X} - X_i - (n-1)\bar{X}}{n-1} = \frac{\bar{X} - X_i}{n-1}$$
+Squaring and summing these deviations:
+$$\sum_{i=1}^n \left( \bar{X}_{(-i)} - \bar{X}_{(\cdot)} \right)^2 = \frac{1}{(n-1)^2} \sum_{i=1}^n (X_i - \bar{X})^2 = \frac{n-1}{(n-1)^2} S^2 = \frac{S^2}{n-1}$$
+where $S^2$ is the sample variance. Substitute this into the jackknife variance formula:
+$$\text{Var}_{\text{jack}}(\bar{X}) = \frac{n-1}{n} \left[ \frac{S^2}{n-1} \right] = \frac{S^2}{n}$$
+This matches the exact classical variance of the sample mean $\text{Var}(\bar{X}) = \frac{\sigma^2}{n}$. $\blacksquare$
+
+---
+
+### 3. Cross-Validation (CV)
+Cross-validation estimates the prediction error of a model. In $K$-fold cross-validation, the data is partitioned into $K$ equal-sized folds $C_1, \dots, C_K$. The model is trained on all folds except $C_k$, and evaluated on $C_k$. The cross-validation error is:
+$$\text{CV}_{(K)} = \frac{1}{n} \sum_{i=1}^n L\left( y_i, \hat{f}^{-\kappa(i)}(x_i) \right)$$
+where $\kappa(i)$ is the fold containing index $i$, and $L$ is the loss function.
+
+For Leave-One-Out Cross-Validation (LOOCV), $K = n$. For linear regression under OLS, we can compute the LOOCV error without refitting the model $n$ times using the **Hat Matrix Shortcut Formula**:
+$$\text{CV}_{(n)} = \frac{1}{n} \sum_{i=1}^n \left( \frac{y_i - \hat{y}_i}{1 - h_{ii}} \right)^2$$
+where $\hat{y}_i$ is the prediction from the model trained on the full dataset, and $h_{ii}$ is the leverage (the $i$-th diagonal element of the hat matrix $\mathbf{H} = \mathbf{X}(\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'$).
+
+#### Algebraic Proof of the Hat Matrix Shortcut:
+Let $\hat{\boldsymbol{\beta}}^{(-i)}$ be the OLS coefficient vector estimated on the dataset omitting the $i$-th observation. We minimize $\sum_{j \neq i} (y_j - \mathbf{x}_j' \boldsymbol{\beta})^2$. A standard result in matrix algebra gives:
+$$\hat{\boldsymbol{\beta}}^{(-i)} = \hat{\boldsymbol{\beta}} - \frac{y_i - \hat{y}_i}{1 - h_{ii}} (\mathbf{X}'\mathbf{X})^{-1}\mathbf{x}_i$$
+Multiplying by $\mathbf{x}_i'$ to get the predicted value $\hat{y}_i^{(-i)}$:
+$$\hat{y}_i^{(-i)} = \mathbf{x}_i' \hat{\boldsymbol{\beta}}^{(-i)} = \mathbf{x}_i' \hat{\boldsymbol{\beta}} - \frac{y_i - \hat{y}_i}{1 - h_{ii}} \mathbf{x}_i' (\mathbf{X}'\mathbf{X})^{-1}\mathbf{x}_i$$
+Since $h_{ii} = \mathbf{x}_i' (\mathbf{X}'\mathbf{X})^{-1}\mathbf{x}_i$, we substitute it:
+$$\hat{y}_i^{(-i)} = \hat{y}_i - \frac{y_i - \hat{y}_i}{1 - h_{ii}} h_{ii}$$
+The leave-one-out residual is:
+$$y_i - \hat{y}_i^{(-i)} = y_i - \hat{y}_i + \frac{y_i - \hat{y}_i}{1 - h_{ii}} h_{ii} = (y_i - \hat{y}_i) \left[ 1 + \frac{h_{ii}}{1 - h_{ii}} \right] = \frac{y_i - \hat{y}_i}{1 - h_{ii}}$$
+Squaring and averaging over $n$ yields the shortcut formula. $\blacksquare$
+
+---
+
+### Step-by-Step Manual Calculations
+
+#### 1. Jackknife Estimation
+Let $Z = (2, 4, 6)$ (so $n = 3$, mean $\bar{x} = 4$). We estimate the bias and variance of the sample variance $S^2$:
+$$S^2 = \frac{(2-4)^2 + (4-4)^2 + (6-4)^2}{2} = 4.0$$
+
+*   **Step 1: Compute Jackknife Estimates $\hat{\theta}_{(-i)}$:**
+    *   Omitting $z_1 = 2$: $Z_{(-1)} = (4, 6) \implies S^2_{(-1)} = \frac{(4-5)^2 + (6-5)^2}{1} = 2.0$
+    *   Omitting $z_2 = 4$: $Z_{(-2)} = (2, 6) \implies S^2_{(-2)} = \frac{(2-4)^2 + (6-4)^2}{1} = 8.0$
+    *   Omitting $z_3 = 6$: $Z_{(-3)} = (2, 4) \implies S^2_{(-3)} = \frac{(2-3)^2 + (4-3)^2}{1} = 2.0$
+*   **Step 2: Compute Average Jackknife Estimate $\bar{\theta}_{(\cdot)}$:**
+    $$\bar{\theta}_{(\cdot)} = \frac{2.0 + 8.0 + 2.0}{3} = 4.0$$
+*   **Step 3: Estimate Bias:**
+    $$\text{Bias}_{\text{jack}}(S^2) = (3 - 1)(4.0 - 4.0) = 0.0$$
+*   **Step 4: Estimate Variance:**
+    $$\text{Var}_{\text{jack}}(S^2) = \frac{2}{3} \left[ (2.0 - 4.0)^2 + (8.0 - 4.0)^2 + (2.0 - 4.0)^2 \right] = \frac{2}{3} [4 + 16 + 4] = 16.0$$
+
+#### 2. LOOCV Estimation (Hat Matrix Shortcut)
+Consider $n = 3$ points: $(1, 2)$, $(2, 3)$, and $(3, 5)$. We fit a linear regression $y = \beta_0 + \beta_1 x$.
+*   **Step 1: Build the Design Matrix $\mathbf{X}$ and compute $(\mathbf{X}'\mathbf{X})^{-1}$:**
+    $$\mathbf{X} = \begin{pmatrix} 1 & 1 \\ 1 & 2 \\ 1 & 3 \end{pmatrix} \implies \mathbf{X}'\mathbf{X} = \begin{pmatrix} 3 & 6 \\ 6 & 14 \end{pmatrix} \implies (\mathbf{X}'\mathbf{X})^{-1} = \begin{pmatrix} 7/3 & -1 \\ -1 & 1/2 \end{pmatrix}$$
+*   **Step 2: Compute Leverages $h_{ii}$ (Diagonal of $\mathbf{H} = \mathbf{X}(\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'$):**
+    $$h_{11} = \begin{pmatrix} 1 & 1 \end{pmatrix} \begin{pmatrix} 7/3 & -1 \\ -1 & 1/2 \end{pmatrix} \begin{pmatrix} 1 \\ 1 \end{pmatrix} = 5/6 \approx 0.8333$$
+    $$h_{22} = \begin{pmatrix} 1 & 2 \end{pmatrix} \begin{pmatrix} 7/3 & -1 \\ -1 & 1/2 \end{pmatrix} \begin{pmatrix} 1 \\ 2 \end{pmatrix} = 1/3 \approx 0.3333$$
+    $$h_{33} = \begin{pmatrix} 1 & 3 \end{pmatrix} \begin{pmatrix} 7/3 & -1 \\ -1 & 1/2 \end{pmatrix} \begin{pmatrix} 1 \\ 3 \end{pmatrix} = 5/6 \approx 0.8333$$
+*   **Step 3: Fit OLS and compute fitted values $\hat{y}_i$ and residuals $e_i$:**
+    $$\hat{\boldsymbol{\beta}} = \begin{pmatrix} 1/3 \\ 1.5 \end{pmatrix} \implies \hat{y} = \frac{1}{3} + 1.5x$$
+    $$\hat{y}_1 = 11/6 \approx 1.8333, \quad \hat{y}_2 = 10/3 \approx 3.3333, \quad \hat{y}_3 = 29/6 \approx 4.8333$$
+    $$e_1 = 2 - 11/6 = 1/6, \quad e_2 = 3 - 10/3 = -1/3, \quad e_3 = 5 - 29/6 = 1/6$$
+*   **Step 4: Compute LOOCV Residuals:**
+    $$e_1^{(-1)} = \frac{1/6}{1 - 5/6} = 1.0, \quad e_2^{(-2)} = \frac{-1/3}{1 - 1/3} = -0.5, \quad e_3^{(-3)} = \frac{1/6}{1 - 5/6} = 1.0$$
+*   **Step 5: Compute LOOCV Mean Squared Error:**
+    $$\text{MSE}_{\text{LOOCV}} = \frac{1.0^2 + (-0.5)^2 + 1.0^2}{3} = 0.75$$
+
+---
+
+## Implementations
+
+We demonstrate three key resampling techniques: standard Bootstrap (to estimate the standard error of the sample median), Jackknife (to estimate the standard error of the sample variance), and OLS Leave-One-Out Cross-Validation (LOOCV) using the leverage shortcut formula.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+set.seed(99)
+n <- 100
+original_data <- rnorm(n, mean = 5, sd = 2)
+
+# 1. Bootstrap for Median Standard Error
+B <- 1000
+bootstrap_medians <- numeric(B)
+for (b in 1:B) {
+  boot_sample <- sample(original_data, size = n, replace = TRUE)
+  bootstrap_medians[b] <- median(boot_sample)
+}
+boot_se <- sd(bootstrap_medians)
+
+# 2. Jackknife for Sample Variance Standard Error
+jack_variances <- numeric(n)
+for (i in 1:n) {
+  jack_variances[i] <- var(original_data[-i])
+}
+jack_mean <- mean(jack_variances)
+jack_var_est <- ((n - 1) / n) * sum((jack_variances - jack_mean)^2)
+jack_se <- sqrt(jack_var_est)
+
+# 3. LOOCV for Linear Regression (via Hat Matrix Shortcut)
+x <- runif(n, 0, 10)
+y <- 2 + 1.5 * x + rnorm(n, sd = 2)
+df <- data.frame(x = x, y = y)
+
+model <- lm(y ~ x, data = df)
+hat_diag <- hatvalues(model)
+model_resids <- residuals(model)
+loocv_resids <- model_resids / (1 - hat_diag)
+loocv_mse <- mean(loocv_resids^2)
+
+cat(sprintf("Original Median: %.5f | Bootstrap SE: %.5f\n", median(original_data), boot_se))
+cat(sprintf("Original Variance: %.5f | Jackknife SE: %.5f\n", var(original_data), jack_se))
+cat(sprintf("LOOCV MSE (Shortcut): %.5f\n", loocv_mse))
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(99)
+n = 100
+original_data = np.random.normal(loc=5, scale=2, size=n)
+
+# 1. Bootstrap for Median Standard Error
+B = 1000
+bootstrap_medians = np.zeros(B)
+for b in range(B):
+    boot_sample = np.random.choice(original_data, size=n, replace=True)
+    bootstrap_medians[b] = np.median(boot_sample)
+boot_se = np.std(bootstrap_medians, ddof=1)
+
+# 2. Jackknife for Sample Variance Standard Error
+jack_variances = np.zeros(n)
+for i in range(n):
+    jack_sample = np.delete(original_data, i)
+    jack_variances[i] = np.var(jack_sample, ddof=1)
+jack_mean = np.mean(jack_variances)
+jack_var_est = ((n - 1) / n) * np.sum((jack_variances - jack_mean)**2)
+jack_se = np.sqrt(jack_var_est)
+
+# 3. LOOCV for Linear Regression (via Hat Matrix Shortcut)
+x = np.random.uniform(0, 10, n)
+y = 2 + 1.5 * x + np.random.normal(loc=0, scale=2, size=n)
+
+# Design matrix X (with column of ones for intercept)
+X = np.vstack([np.ones(n), x]).T
+beta = np.linalg.inv(X.T @ X) @ X.T @ y
+y_pred = X @ beta
+model_resids = y - y_pred
+
+# Leverage values (diagonal of hat matrix H)
+H = X @ np.linalg.inv(X.T @ X) @ X.T
+hat_diag = np.diagonal(H)
+
+loocv_resids = model_resids / (1 - hat_diag)
+loocv_mse = np.mean(loocv_resids**2)
+
+print(f"Original Median: {np.median(original_data):.5f} | Bootstrap SE: {boot_se:.5f}")
+print(f"Original Variance: {np.var(original_data, ddof=1):.5f} | Jackknife SE: {jack_se:.5f}")
+print(f"LOOCV MSE (Shortcut): {loocv_mse:.5f}")
+```
+:::
+
+This framework can easily be extended to compute confidence intervals, offering a powerful non-parametric way to assess the accuracy of complex models.
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

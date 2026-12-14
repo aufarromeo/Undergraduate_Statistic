@@ -1,0 +1,123 @@
+# Advanced Visualization
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Advanced visualization goes beyond standard bar charts and scatter plots to reveal complex patterns in high-dimensional or hierarchical data. Effective visualization is critical in data mining for both exploratory analysis and communicating modeling results.
+
+## Theoretical Intuition and Mathematics
+
+Effective visualization maps high-dimensional datasets $\mathbf{X} \in \mathbb{R}^p$ to a lower-dimensional space, typically $\mathbb{R}^2$ or $\mathbb{R}^3$, to identify structures, clusters, and anomalies.
+
+### 1. Multi-panel Conditioning (Trellis Plots)
+Conditioning plots (or Trellis plots), pioneered by William S. Cleveland, present subsets of data across a grid of panels. The data is partitioned based on the values of one or more conditioning variables (typically categorical or binned continuous variables). This allows for isolating interactions and observing conditional relationships:
+$$f(Y \mid X, Z = z)$$
+where the relationship between $Y$ and $X$ is visualized for discrete levels or slices $z$ of the conditioning variable $Z$.
+
+### 2. Parallel Coordinates Plotting
+Parallel Coordinates, introduced by Alon Inselberg, visualize high-dimensional geometry without dimensionality reduction. 
+
+To visualize a point $\mathbf{x} = (x_1, x_2, \dots, x_p)' \in \mathbb{R}^p$, we construct $p$ parallel, equally spaced vertical axes in the Cartesian plane. The point $\mathbf{x}$ is plotted as a polyline connecting the points $(i, x_i)$ for $i = 1, 2, \dots, p$.
+
+#### Mathematical Duality (Point-Line Duality)
+A fundamental property of parallel coordinates is the duality between the Cartesian coordinate system and the parallel coordinate system.
+
+> **Point-Line Duality Theorem:** A point in Cartesian coordinates corresponds to a line in parallel coordinates. Conversely, a set of points lying on a straight line in Cartesian coordinates corresponds to a single intersection point in parallel coordinates.
+
+##### Proof of Duality:
+Let the two parallel axes representing the variables $x$ and $y$ be located at $u = 0$ and $u = 1$ in the $(u, v)$ plane of parallel coordinates.
+
+Consider a point $(x_0, y_0)$ in the standard Cartesian plane. In parallel coordinates, this point is represented by the line connecting $(0, x_0)$ and $(1, y_0)$. The equation of the line in the $(u, v)$ plane is:
+$$v = (y_0 - x_0) u + x_0$$
+
+Now, consider a line in the Cartesian plane:
+$$y = m x + b$$
+Any point $(x_i, y_i)$ lying on this Cartesian line is represented in the parallel coordinates plane by the line:
+$$v = (y_i - x_i) u + x_i$$
+Since $y_i = m x_i + b$, we substitute this into the equation:
+$$v = (m x_i + b - x_i) u + x_i = x_i \left[ (m - 1) u + 1 \right] + b u$$
+
+For all such lines (representing points on the Cartesian line) to intersect at a unique point $(u^*, v^*)$ in the parallel coordinates plane, the term containing $x_i$ must be zero:
+$$(m - 1) u^* + 1 = 0 \implies u^* = \frac{1}{1 - m}$$
+Substituting $u^*$ back into the equation yields the $v$-coordinate of the intersection point:
+$$v^* = b u^* = \frac{b}{1 - m}$$
+
+Thus, the Cartesian line $y = mx + b$ maps to a single point $\left(\frac{1}{1-m}, \frac{b}{1-m}\right)$ in parallel coordinates. $\blacksquare$
+
+---
+
+## Implementations
+
+We demonstrate advanced visualizations using two techniques: multi-panel Trellis (Facet) plots to visualize conditional relationships, and Parallel Coordinates plots to visualize high-dimensional data directly.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Load libraries
+library(ggplot2)
+library(GGally)
+
+# 1. Trellis / Faceted Plot using ggplot2
+set.seed(42)
+diamonds_sample <- diamonds[sample(nrow(diamonds), 1000), ]
+
+p_trellis <- ggplot(diamonds_sample, aes(x = carat, y = price, color = cut)) +
+  geom_point(alpha = 0.6) +
+  facet_wrap(~ clarity, ncol = 4) +
+  scale_y_log10() +
+  theme_minimal() +
+  labs(title = "Diamond Price vs Carat by Clarity (Trellis Plot)",
+       x = "Carat", y = "Price (log10)")
+
+print(p_trellis)
+
+# 2. Parallel Coordinates Plot using GGally
+p_parallel <- ggparcoord(iris, columns = 1:4, groupColumn = 5,
+                        showPoints = TRUE, 
+                        title = "Parallel Coordinates Plot (Iris Data)",
+                        alphaLines = 0.3) +
+  theme_minimal()
+
+print(p_parallel)
+```
+
+## Python
+
+```{python}
+import seaborn as sns
+import matplotlib.pyplot as plt
+import pandas as pd
+from pandas.plotting import parallel_coordinates
+
+# 1. Trellis / Faceted Plot using seaborn
+diamonds = sns.load_dataset('diamonds')
+diamonds_sample = diamonds.sample(1000, random_state=42)
+
+g = sns.FacetGrid(diamonds_sample, col="clarity", col_wrap=4, hue="cut", palette="Set1")
+g.map(sns.scatterplot, "carat", "price", alpha=0.6)
+g.set(yscale="log")
+g.add_legend()
+g.fig.suptitle("Diamond Price vs Carat by Clarity (Trellis Plot)", y=1.02)
+plt.show()
+
+# 2. Parallel Coordinates Plot using pandas
+iris = sns.load_dataset('iris')
+plt.figure(figsize=(10, 6))
+parallel_coordinates(iris, 'species', colormap='Set1', alpha=0.5)
+plt.title("Parallel Coordinates Plot (Iris Data)")
+plt.grid(True)
+plt.show()
+```
+
+:::
+
+## References
+
+- Max Kuhn, Kjell Johnson. *Applied Predictive Modeling*.

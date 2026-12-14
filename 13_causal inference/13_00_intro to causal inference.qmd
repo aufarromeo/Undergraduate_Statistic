@@ -1,0 +1,106 @@
+# Introduction to Causal Inference
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Causal inference is the process of drawing a conclusion about a causal connection based on the conditions of the occurrence of an effect. Unlike standard statistical association, causal inference analyzes the response of the dependent variable when the treatment variable is actively manipulated.
+
+## Mathematical Foundation
+
+### 1. Potential Outcomes Framework (Rubin Causal Model)
+Let $D_i \in \{0, 1\}$ denote the binary treatment status for individual $i$:
+- $D_i = 1$ if individual $i$ receives the treatment.
+- $D_i = 0$ if individual $i$ receives the control.
+
+We define two potential outcomes for each individual:
+- $Y_i(1)$: the outcome that would be observed if $i$ were treated.
+- $Y_i(0)$: the outcome that would be observed if $i$ were under control.
+
+The **Individual Treatment Effect (ITE)** for individual $i$ is:
+$$ \tau_i = Y_i(1) - Y_i(0) $$
+
+**The Fundamental Problem of Causal Inference**: For any individual $i$, we only observe one realized outcome $Y_i$, determined by:
+$$ Y_i = D_i Y_i(1) + (1 - D_i) Y_i(0) $$
+This means we can never observe both $Y_i(1)$ and $Y_i(0)$ for the same individual, making $\tau_i$ unobservable. Consequently, causal inference focuses on estimating average causal effects over a population.
+
+---
+
+### 2. Key Treatment Effects
+1. **Average Treatment Effect (ATE)**: The expected causal effect of treatment across the entire population:
+   $$ \text{ATE} = \mathbb{E}[Y_i(1) - Y_i(0)] $$
+2. **Average Treatment Effect on the Treated (ATT)**: The expected causal effect for those who actually received the treatment:
+   $$ \text{ATT} = \mathbb{E}[Y_i(1) - Y_i(0) | D_i = 1] $$
+3. **Average Treatment Effect on the Untreated (ATU)**: The expected causal effect for those in the control group:
+   $$ \text{ATU} = \mathbb{E}[Y_i(1) - Y_i(0) | D_i = 0] $$
+
+**Relationship between ATE, ATT, and ATU**:
+Let $\pi = \mathbb{P}(D_i = 1)$ denote the probability of treatment assignment in the population. Using the law of iterated expectations:
+$$ \text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU} $$
+
+---
+
+### 3. Selection Bias Derivation
+Consider the difference in average outcomes between the treated and control groups that is observed in data:
+$$ \Delta = \mathbb{E}[Y_i | D_i = 1] - \mathbb{E}[Y_i | D_i = 0] $$
+Since $Y_i = Y_i(1)$ when $D_i=1$, and $Y_i = Y_i(0)$ when $D_i=0$, we rewrite:
+$$ \Delta = \mathbb{E}[Y_i(1) | D_i = 1] - \mathbb{E}[Y_i(0) | D_i = 0] $$
+Now, we add and subtract $\mathbb{E}[Y_i(0) | D_i = 1]$:
+$$ \Delta = \mathbb{E}[Y_i(1) | D_i = 1] - \mathbb{E}[Y_i(0) | D_i = 1] + \mathbb{E}[Y_i(0) | D_i = 1] - \mathbb{E}[Y_i(0) | D_i = 0] $$
+Grouping the terms:
+$$ \Delta = \underbrace{\mathbb{E}[Y_i(1) - Y_i(0) | D_i = 1]}_{\text{ATT}} + \underbrace{\left( \mathbb{E}[Y_i(0) | D_i = 1] - \mathbb{E}[Y_i(0) | D_i = 0] \right)}_{\text{Selection Bias}} $$
+
+* **Selection Bias**: This represents the difference in the expected baseline control outcomes between the treated and untreated groups. If individuals with higher baseline outcomes $Y_i(0)$ select into treatment (e.g., highly motivated people entering training programs), then $\mathbb{E}[Y_i(0) | D_i = 1] > \mathbb{E}[Y_i(0) | D_i = 0]$, making selection bias positive. Thus, a naive comparison overstates the treatment effect.
+* To eliminate selection bias, we require **Unconfoundedness** (Conditional Independence Assumption):
+  $$ \{Y_i(0), Y_i(1)\} \perp \!\! \perp D_i | X_i $$
+  and **Overlap** (Positivity):
+  $$ 0 < \mathbb{P}(D_i = 1 | X_i) < 1 $$
+  where $X_i$ is a vector of observed covariates. Under these assumptions, conditioning on $X_i$ allows us to identify the causal effects.
+
+---
+
+## Implementations
+
+Here is a simple demonstration of estimating the ATE in a randomized setting where selection bias is zero.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(42)
+n <- 1000
+D <- rbinom(n, 1, 0.5)
+Y0 <- rnorm(n, 5, 2)
+Y1 <- Y0 + 3 # True ATE is 3
+Y <- D * Y1 + (1 - D) * Y0
+
+ate_est <- mean(Y[D == 1]) - mean(Y[D == 0])
+print(paste("Estimated ATE:", round(ate_est, 3)))
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+np.random.seed(42)
+n = 1000
+D = np.random.binomial(1, 0.5, n)
+Y0 = np.random.normal(5, 2, n)
+Y1 = Y0 + 3 # True ATE is 3
+Y = D * Y1 + (1 - D) * Y0
+
+ate_est = np.mean(Y[D == 1]) - np.mean(Y[D == 0])
+print(f"Estimated ATE: {ate_est:.3f}")
+```
+:::
+
+## References
+
+- Scott Cunningham. *Causal Inference: The Mixtape*.
+- Victor Chernozhukov, Christian Hansen, Nathan Kallus, Martin Spindler, Vasilis Syrgkanis. *Applied Causal Inference Powered by ML and AI*.
+- Stefan Wager. *Causal Inference: A Statistical Learning Approach*.

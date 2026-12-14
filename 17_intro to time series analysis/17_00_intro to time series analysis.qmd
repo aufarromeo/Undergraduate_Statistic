@@ -1,0 +1,75 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Introduction to Time Series
+
+A time series is a sequence of data points indexed (or listed or graphed) in time order. Most commonly, a time series is a sequence taken at successive equally spaced points in time. Thus it is a sequence of discrete-time data.
+
+## Mathematical Foundation
+
+Let $Y_t$ be the observation of a process at time $t$. A time series model generally specifies the joint distribution of the sequence $\{Y_t\}_{t \in \mathbb{T}}$.
+
+The fundamental assumption in many time series models is **stationarity**. A time series is strictly stationary if the joint distribution of $(Y_{t_1}, \dots, Y_{t_k})$ is identical to that of $(Y_{t_1+\tau}, \dots, Y_{t_k+\tau})$ for all $t_1, \dots, t_k, \tau \in \mathbb{Z}$.
+
+A weaker, more commonly used form is **covariance (or weak) stationarity**, which requires:
+1. $E[Y_t] = \mu$ (constant mean over time)
+2. $\text{Var}(Y_t) = \sigma^2 < \infty$ (constant, finite variance)
+3. $\text{Cov}(Y_t, Y_{t-k}) = \gamma_k$ (autocovariance depends only on the lag $k$, not on time $t$)
+
+## Why Do We Care About Time Series?
+
+Traditional regression models assume that observations are independent. In a time series, $Y_t$ is almost certainly correlated with its past values ($Y_{t-1}, Y_{t-2}, \dots$). Time series analysis methods are designed to handle this temporal dependence explicitly. By understanding the underlying mechanics (like trend, seasonality, and cycles), we can build models to forecast future points in the series.
+
+## Simulating a Simple Time Series
+
+Let's simulate a simple white noise series, $W_t \sim N(0, \sigma^2)$, which is the building block of more complex models.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(42)
+t <- 1:100
+# Simulate White Noise
+W_t <- rnorm(100, mean = 0, sd = 1)
+# Simulate Random Walk: Y_t = Y_{t-1} + W_t
+Y_t <- cumsum(W_t)
+
+plot(t, Y_t, type="l", col="blue", main="Simulated Random Walk", ylab="Value", xlab="Time")
+lines(t, W_t, col="gray", lty=2)
+legend("topleft", legend=c("Random Walk", "White Noise"), col=c("blue", "gray"), lty=c(1,2))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+np.random.seed(42)
+t = np.arange(1, 101)
+# Simulate White Noise
+W_t = np.random.normal(0, 1, 100)
+# Simulate Random Walk: Y_t = Y_{t-1} + W_t
+Y_t = np.cumsum(W_t)
+
+plt.figure(figsize=(8, 4))
+plt.plot(t, Y_t, color='blue', label='Random Walk')
+plt.plot(t, W_t, color='gray', linestyle='--', label='White Noise')
+plt.title('Simulated Random Walk')
+plt.xlabel('Time')
+plt.ylabel('Value')
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.

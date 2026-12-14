@@ -1,0 +1,149 @@
+# Cox Proportional Hazards
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+The Cox Proportional Hazards (PH) model is a semi-parametric model widely used in survival analysis to investigate the effect of several variables on the time a specified event takes to happen.
+
+## Mathematical Foundation
+
+Unlike the Kaplan-Meier estimator, the Cox model allows us to evaluate the impact of covariates on survival. 
+
+The hazard function for an individual with covariate vector $X = (X_1, X_2, \dots, X_p)$ is modeled as:
+$$ h(t \mid X) = h_0(t) \exp(\beta_1 X_1 + \beta_2 X_2 + \dots + \beta_p X_p) $$
+
+Where:
+- $h_0(t)$ is the **baseline hazard function**, the hazard when all covariates are zero. It is left unspecified, making the model semi-parametric.
+- $\beta = (\beta_1, \dots, \beta_p)$ are the coefficients to be estimated.
+- $\exp(\beta_i)$ is the **hazard ratio** (HR) associated with a one-unit increase in $X_i$.
+
+### Proportional Hazards Assumption
+
+The key assumption of the model is that the hazard ratio between two individuals is constant over time. For individuals with covariates $X$ and $X^*$, the hazard ratio is:
+$$ \frac{h(t \mid X)}{h(t \mid X^*)} = \frac{h_0(t) \exp(\beta^T X)}{h_0(t) \exp(\beta^T X^*)} = \exp(\beta^T (X - X^*)) $$
+Since $h_0(t)$ cancels out, the ratio does not depend on time $t$. 
+
+### Partial Likelihood Estimation
+
+The parameter vector $\mathbf{\beta}$ is estimated by maximizing Cox's **partial likelihood**. The likelihood is termed "partial" because it depends only on the order of events and the covariate values, completely bypassing the unspecified baseline hazard $h_0(t)$.
+
+#### Derivation of the Partial Likelihood
+Suppose $k$ distinct event times occur, ordered as $t_1 < t_2 < \dots < t_k$. Let $R(t_j)$ be the risk set just prior to time $t_j$ (the set of all individuals alive and uncensored at $t_j$).
+
+Conditioning on the fact that an event occurs at time $t_j$, the probability that the event occurs to the specific individual $i$ who failed at $t_j$ is:
+$$ P(\text{Individual } i \text{ fails} \mid \text{one event occurs in } R(t_j) \text{ at } t_j) = \frac{h(t_j \mid \mathbf{x}_i)}{\sum_{l \in R(t_j)} h(t_j \mid \mathbf{x}_l)} $$
+
+Substituting the proportional hazards model formula $h(t \mid \mathbf{x}) = h_0(t) \exp(\mathbf{\beta}^T \mathbf{x})$:
+$$ \begin{aligned}
+P(\text{Individual } i \text{ fails} \mid \text{one event occurs in } R(t_j) \text{ at } t_j) &= \frac{h_0(t_j) \exp(\mathbf{\beta}^T \mathbf{x}_i)}{\sum_{l \in R(t_j)} h_0(t_j) \exp(\mathbf{\beta}^T \mathbf{x}_l)} \\
+&= \frac{\exp(\mathbf{\beta}^T \mathbf{x}_i)}{\sum_{l \in R(t_j)} \exp(\mathbf{\beta}^T \mathbf{x}_l)}
+\end{aligned} $$
+
+Since $h_0(t_j)$ cancels out, this conditional probability depends only on $\mathbf{\beta}$. Taking the product of these conditional probabilities over all $k$ event times yields the **partial likelihood function**:
+$$ L_p(\mathbf{\beta}) = \prod_{j=1}^k \frac{\exp(\mathbf{\beta}^T \mathbf{x}_{(j)})}{\sum_{l \in R(t_j)} \exp(\mathbf{\beta}^T \mathbf{x}_l)} $$
+where $\mathbf{x}_{(j)}$ is the covariate vector of the individual who experienced the event at $t_j$.
+
+#### Log-Partial Likelihood and Score Equation
+The log-partial likelihood is:
+$$ \ell_p(\mathbf{\beta}) = \sum_{j=1}^k \left[ \mathbf{\beta}^T \mathbf{x}_{(j)} - \log\left( \sum_{l \in R(t_j)} \exp(\mathbf{\beta}^T \mathbf{x}_l) \right) \right] $$
+
+Taking the derivative with respect to $\mathbf{\beta}$ yields the gradient (or **score vector**) $\mathbf{U}(\mathbf{\beta})$:
+$$ \mathbf{U}(\mathbf{\beta}) = \frac{\partial \ell_p(\mathbf{\beta})}{\partial \mathbf{\beta}} = \sum_{j=1}^k \left[ \mathbf{x}_{(j)} - \bar{\mathbf{x}}_j(\mathbf{\beta}) \right] $$
+where $\bar{\mathbf{x}}_j(\mathbf{\beta}) = \frac{\sum_{l \in R(t_j)} \mathbf{x}_l \exp(\mathbf{\beta}^T \mathbf{x}_l)}{\sum_{l \in R(t_j)} \exp(\mathbf{\beta}^T \mathbf{x}_l)}$ is the weighted average of covariates in the risk set $R(t_j)$ at time $t_j$.
+
+## Manual Step-by-Step Calculations
+
+Let's compute the partial likelihood manually for a simple sample of $n=3$ subjects with a single predictor $X$:
+- Subject 1: $X_1 = 1$, event at $t = 4$ months
+- Subject 2: $X_2 = 0$, event at $t = 10$ months
+- Subject 3: $X_3 = 2$, censored at $C = 8$ months
+
+We want to evaluate the partial likelihood $L_p(\beta)$, the log-partial likelihood $\ell_p(\beta)$, and the score $U(\beta)$ at $\beta = 0.5$.
+
+The ordered event times are $t_1 = 4$ and $t_2 = 10$.
+
+### 1. Contribution at $t_1 = 4$
+- **Risk set $R(t_1)$:** Just before $t = 4$, all three subjects are alive and uncensored, so $R(4) = \{1, 2, 3\}$.
+- **Event subject:** Subject 1 experienced the event.
+- **Likelihood contribution $L_1(\beta)$:**
+  $$ L_1(\beta) = \frac{\exp(\beta X_1)}{\exp(\beta X_1) + \exp(\beta X_2) + \exp(\beta X_3)} = \frac{e^{\beta(1)}}{e^{\beta(1)} + e^{\beta(0)} + e^{\beta(2)}} = \frac{e^{\beta}}{e^{\beta} + 1 + e^{2\beta}} $$
+- **At $\beta = 0.5$:**
+  $$ L_1(0.5) = \frac{e^{0.5}}{e^{0.5} + 1 + e^{1.0}} \approx \frac{1.6487}{1.6487 + 1 + 2.7183} = \frac{1.6487}{5.3670} \approx 0.3072 $$
+
+### 2. Time interval between $4$ and $10$
+Subject 3 is censored at $8$ months. Thus, at the next event time $t_2 = 10$, Subject 3 is no longer in the risk set.
+
+### 3. Contribution at $t_2 = 10$
+- **Risk set $R(t_2)$:** Subject 1 has already experienced the event, and Subject 3 was censored. Thus, $R(10) = \{2\}$.
+- **Event subject:** Subject 2 experienced the event.
+- **Likelihood contribution $L_2(\beta)$:**
+  $$ L_2(\beta) = \frac{\exp(\beta X_2)}{\exp(\beta X_2)} = 1.0000 $$
+
+### 4. Total Partial Likelihood and Log-Likelihood
+- **Partial Likelihood:**
+  $$ L_p(0.5) = L_1(0.5) \times L_2(0.5) \approx 0.3072 \times 1.0 = 0.3072 $$
+- **Log-Partial Likelihood:**
+  $$ \ell_p(0.5) = \log(0.3072) \approx -1.1802 $$
+
+### 5. Score Function $U(0.5)$
+- **For $t_1 = 4$:**
+  $$ \bar{x}_1(0.5) = \frac{1(e^{0.5}) + 0(1) + 2(e^{1.0})}{e^{0.5} + 1 + e^{1.0}} \approx \frac{1(1.6487) + 2(2.7183)}{5.3670} = \frac{7.0853}{5.3670} \approx 1.3202 $$
+  Score component 1: $X_1 - \bar{x}_1(0.5) = 1 - 1.3202 = -0.3202$.
+- **For $t_2 = 10$:**
+  $$ \bar{x}_2(0.5) = \frac{0(e^0)}{e^0} = 0 $$
+  Score component 2: $X_2 - \bar{x}_2(0.5) = 0 - 0 = 0$.
+- **Total Score at $\beta = 0.5$:**
+  $$ U(0.5) = -0.3202 + 0 = -0.3202 $$
+  *(Since $U(0.5) < 0$, the maximum likelihood estimate $\hat{\beta}$ lies to the left of $0.5$)*.
+
+## Implementation
+
+We will analyze the veteran lung cancer dataset using the Cox model.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+library(survival)
+
+# Load dataset
+data(veteran)
+
+# Fit Cox PH model
+cox_fit <- coxph(Surv(time, status) ~ trt + celltype + karno + diagtime + age + prior, data = veteran)
+
+# Summary of the model
+summary(cox_fit)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+from lifelines import CoxPHFitter
+from lifelines.datasets import load_veterans_disease
+
+# Load dataset
+df = load_veterans_disease()
+# One-hot encode categorical variable 'celltype'
+df = pd.get_dummies(df, columns=['celltype'], drop_first=True)
+
+# Fit Cox PH model
+cph = CoxPHFitter()
+cph.fit(df, duration_col='time', event_col='status')
+
+# Summary of the model
+cph.print_summary()
+```
+
+:::
+
+## References
+
+- David G. Kleinbaum, Mitchel Klein. *Survival Analysis: A Self-Learning Text, Third Edition*.

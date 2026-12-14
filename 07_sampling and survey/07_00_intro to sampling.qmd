@@ -1,0 +1,34 @@
+# Introduction to Sampling and Survey
+
+In statistics, we rarely have access to an entire population due to constraints in time, budget, or logistics. Instead, we select a **sample** from the population and use it to make inferences about the whole. Sampling theory provides the mathematical foundation for selecting this sample and estimating population parameters (like the mean $\mu$ or total $\tau$).
+
+## Key Definitions
+
+- **Population**: The complete set of elements (individuals, items, or units) that we want to study.
+- **Target Population**: The specific population about which information is desired.
+- **Sampled Population**: The population from which the sample is actually drawn.
+- **Sampling Frame**: A list or other representation of the elements in the population from which the sample is selected (e.g., a phone book, a voter registry).
+- **Sampling Unit**: Nonoverlapping collections of elements from the population that cover the entire population.
+
+## Probability vs. Non-Probability Sampling
+
+- **Probability Sampling**: Every element in the population has a known, non-zero probability of being selected. This allows us to calculate the margin of error and construct confidence intervals. Techniques include Simple Random Sampling, Stratified Sampling, and Cluster Sampling.
+- **Non-Probability Sampling**: Elements are selected based on convenience or subjective judgment (e.g., convenience sampling, quota sampling). While cheaper and faster, we cannot statistically evaluate the precision of the sample estimates.
+
+## Sources of Error
+
+When conducting a survey, the total error in an estimate is the sum of two components:
+1. **Sampling Error**: The natural variation that occurs because we are looking at a sample rather than the whole population. This error decreases as sample size increases.
+2. **Non-Sampling Error (Bias)**: Errors arising from the survey process itself. Examples include:
+    - **Selection Bias**: The sampling frame does not cover the target population.
+    - **Non-response Bias**: Individuals who choose not to respond differ significantly from those who do.
+    - **Measurement Error**: Poorly worded questions or faulty measuring instruments.
+
+Non-sampling errors are insidious because they *do not decrease* with larger sample sizes. A massive sample with severe selection bias will just give you a very precise, entirely wrong answer.
+
+## References
+
+- Cochran, W. G. *Sampling Techniques (Third Edition)*.
+- Scheaffer, R. L., Mendenhall III, W., Ott, R. L., & Gerow, K. *Elementary Survey Sampling (Seventh Edition)*.
+- Cowles, E. L., & Nelson, E. *An Introduction to Survey Research, Volume I*.
+- Latpate, R., Kshirsagar, J., Gupta, V. K., & Chandra, G. *Advanced Sampling Methods*.

@@ -1,0 +1,130 @@
+
+# Intro to Spatial Statistic
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+**Note on Structure**: Advanced spatial and spatio-temporal modeling,
+including INLA and SPDE approaches, have been moved to Chapter 35. This
+chapter will focus on foundational spatial statistics, including spatial
+point patterns, geostatistics, areal data and disease mapping (CAR/SAR
+conditional models), and spatial regression models (Global SAR/SEM).
+
+## Theoretical Intuition and Mathematics
+
+Spatial statistics deals with data that are spatially correlated. The
+fundamental principle of spatial statistics is Tobler's First Law of
+Geography: "Everything is related to everything else, but near things
+are more related than distant things." This implies that data collected
+in physical space often violate the standard statistical assumption of
+independent observations.
+
+If we let $s \in \mathbb{R}^d$ denote a spatial location (usually $d=2$
+for a 2-dimensional plane), a spatial process can be defined as a
+collection of random variables: $$ \{ Z(s) : s \in D \} $$ where $D$ is
+the spatial domain, and $Z(s)$ is the random variable at location $s$.
+
+Spatial data are typically classified into three types:
+
+1. **Spatial
+Point Patterns**: The domain $D$ itself is random. The data are the
+locations of events (e.g., locations of trees in a forest). 2.
+**Geostatistical Data**: $D$ is a continuous fixed domain. $Z(s)$ can be
+observed at any location $s \in D$, but is only measured at a finite set
+of locations (e.g., temperature measurements at weather stations). 3.
+**Areal / Lattice Data**: $D$ is partitioned into a finite number of
+discrete areas or polygons. $Z(s)$ represents an aggregate value over an
+area (e.g., crime rate per zip code).
+
+### Spatial Autocorrelation
+
+To measure how similar observations are across space, we often use
+Moran's I for areal data or point values:
+
+$$ I = \frac{N}{\sum_{i=1}^N \sum_{j=1}^N w_{ij}} \frac{\sum_{i=1}^N \sum_{j=1}^N w_{ij} (x_i - \bar{x})(x_j - \bar{x})}{\sum_{i=1}^N (x_i - \bar{x})^2} $$
+where $N$ is the number of spatial units, $x_i$ is the variable of
+interest, $\bar{x}$ is the mean, and $w_{ij}$ is the spatial weight
+between units $i$ and $j$.
+
+If $I > 0$, there is positive spatial autocorrelation (similar values
+cluster together). If $I < 0$, negative spatial autocorrelation
+(dissimilar values are adjacent). $I \approx 0$ indicates spatial
+randomness.
+
+### Step-by-Step Manual Calculation of Moran's I
+
+Consider 3 regions with values $x_1 = 2$, $x_2 = 4$, $x_3 = 6$. The mean
+is $\bar{x} = 4$. Deviations from mean: $z_1 = -2, z_2 = 0, z_3 = 2$.
+Denominator: $\sum z_i^2 = (-2)^2 + 0^2 + 2^2 = 8$.
+
+Assume regions 1 and 2 are neighbors ($w_{12}=w_{21}=1$), and 2 and 3
+are neighbors ($w_{23}=w_{32}=1$). Other weights are 0.
+$\sum \sum w_{ij} = 4$.
+
+Numerator sum:
+$w_{12}z_1 z_2 + w_{21}z_2 z_1 + w_{23}z_2 z_3 + w_{32}z_3 z_2$
+$= 1(-2)(0) + 1(0)(-2) + 1(0)(2) + 1(2)(0) = 0$.
+
+Thus, Moran's I in this simple setup is
+$I = \frac{3}{4} \times \frac{0}{8} = 0$.
+
+## Implementation
+
+Let's compute Moran's I for a simulated spatial dataset to demonstrate
+the practical application.
+
+::: {.panel-tabset group="language"}
+## R
+
+``` {r}
+library(spdep)
+
+# Simulate 10 regions
+set.seed(123)
+coords <- cbind(runif(10), runif(10))
+# Create k-nearest neighbor weights (k=2)
+nb <- knn2nb(knearneigh(coords, k=2))
+listw <- nb2listw(nb, style="W")
+
+# Simulate spatially autocorrelated variable
+x <- rnorm(10)
+
+# Calculate Moran's I
+moran.test(x, listw)
+```
+
+## Python
+
+``` {python}
+import numpy as np
+import libpysal
+from esda.moran import Moran
+
+np.random.seed(123)
+# Simulate 10 regions
+coords = np.column_stack((np.random.rand(10), np.random.rand(10)))
+# Create k-nearest neighbor weights (k=2)
+w = libpysal.weights.KNN.from_array(coords, k=2)
+w.transform = 'r'
+
+# Simulate variable
+x = np.random.randn(10)
+
+# Calculate Moran's I
+mi = Moran(x, w)
+print(f"Moran's I: {mi.I}, p-value: {mi.p_norm}")
+```
+:::
+
+## References
+
+-   Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns:
+    Methodology and Applications with R*.
+-   Robert Haining. *Spatial Data Analysis: Theory and Practice*.
+-   A. Stewart Fotheringham, Chris Brunsdon, Martin Charlton.
+    *Geographically Weighted Regression*.

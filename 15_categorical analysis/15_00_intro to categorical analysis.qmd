@@ -1,0 +1,80 @@
+# Introduction to Categorical Analysis
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematical Foundation
+
+Categorical data consist of observations whose values fall into distinct categories rather than quantitative values. These categories can be:
+- **Nominal:** Categories with no intrinsic ordering (e.g., blood type, hair color).
+- **Ordinal:** Categories with a natural ordering but no fixed interval between them (e.g., patient satisfaction ratings: Low, Medium, High).
+
+The core mathematical foundation of categorical data relies on probability distributions of discrete variables, primarily the **Binomial** and **Multinomial** distributions.
+
+### Binomial Distribution
+When a categorical variable has exactly two categories (binary), it is often modeled as a series of Bernoulli trials. Let $Y$ represent a binary outcome (Success = 1, Failure = 0) with probability of success $\pi = P(Y=1)$. For $n$ independent trials, the total number of successes $y$ follows a binomial distribution:
+
+$$ P(Y = y) = \binom{n}{y} \pi^y (1-\pi)^{n-y}, \quad y = 0, 1, \dots, n $$
+
+The expected value is $E(Y) = n\pi$ and the variance is $Var(Y) = n\pi(1-\pi)$.
+
+### Multinomial Distribution
+When a categorical variable has $J > 2$ categories, the multinomial distribution generalizes the binomial. Let $y = (y_1, y_2, \dots, y_J)$ be the counts in each of the $J$ categories over $n$ independent trials, with corresponding probabilities $\pi = (\pi_1, \dots, \pi_J)$ such that $\sum_{j=1}^J \pi_j = 1$. The joint probability function is:
+
+$$ P(Y_1 = y_1, \dots, Y_J = y_J) = \frac{n!}{y_1! y_2! \dots y_J!} \pi_1^{y_1} \pi_2^{y_2} \dots \pi_J^{y_J} $$
+
+where $\sum y_j = n$. The expected count for category $j$ is $E(Y_j) = n\pi_j$, and the covariance between counts is $Cov(Y_j, Y_k) = -n\pi_j\pi_k$ for $j \neq k$.
+
+## Base Probabilities Example
+
+Let's simulate and calculate basic probabilities for categorical data to demonstrate the concept.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Simulating a binomial variable
+set.seed(123)
+n_trials <- 100
+prob_success <- 0.6
+sim_binomial <- rbinom(1, size = n_trials, prob = prob_success)
+
+cat("Simulated successes out of", n_trials, ":", sim_binomial, "\n")
+
+# Simulating a multinomial variable
+probs_multi <- c(0.2, 0.5, 0.3)
+sim_multi <- rmultinom(1, size = n_trials, prob = probs_multi)
+
+cat("Simulated counts for categories A, B, C:\n")
+print(sim_multi)
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+np.random.seed(123)
+n_trials = 100
+prob_success = 0.6
+
+# Simulating a binomial variable
+sim_binomial = np.random.binomial(n=n_trials, p=prob_success)
+print(f"Simulated successes out of {n_trials} : {sim_binomial}")
+
+# Simulating a multinomial variable
+probs_multi = [0.2, 0.5, 0.3]
+sim_multi = np.random.multinomial(n=n_trials, pvals=probs_multi)
+print(f"Simulated counts for categories A, B, C: {sim_multi}")
+```
+:::
+
+## References
+
+- Alan Agresti. *Categorical Data Analysis (Second Edition)*.
+- Ronald Christensen. *Log-Linear Models and Logistic Regression (Second Edition)*.

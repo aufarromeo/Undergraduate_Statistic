@@ -1,0 +1,340 @@
+# Recommender Systems
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Recommender systems are algorithms designed to suggest relevant items to users (e.g., movies to watch, products to buy). They are a cornerstone of modern e-commerce and media platforms.
+
+## Theoretical Intuition and Mathematics
+
+There are two primary approaches to recommender systems: Content-Based Filtering and Collaborative Filtering.
+
+### 1. Collaborative Filtering (CF)
+Collaborative Filtering predicts user preferences by analyzing the history of interactions (e.g., ratings) across all users.
+
+#### User-Based Collaborative Filtering
+Let $\mathbf{R}$ be the user-item rating matrix where $r_{ui}$ is the rating given by user $u$ to item $i$. The prediction $\hat{r}_{ui}$ is computed as:
+$$\hat{r}_{ui} = \bar{r}_u + \frac{\sum_{v \in N(u)} \text{sim}(u, v) (r_{vi} - \bar{r}_v)}{\sum_{v \in N(u)} |\text{sim}(u, v)|}$$
+where $\bar{r}_u$ is the mean rating of user $u$, $N(u)$ is the set of similar users (neighbors) who have rated item $i$, and $\text{sim}(u, v)$ is the similarity metric (such as Cosine similarity or Pearson correlation).
+
+---
+
+### 2. Matrix Factorization and Funk SVD
+
+Singular Value Decomposition (SVD) decomposes the rating matrix $\mathbf{R}$ of size $m \times n$ into user latent factors $\mathbf{P} \in \mathbb{R}^{m \times k}$ and item latent factors $\mathbf{Q} \in \mathbb{R}^{n \times k}$, where $k \ll \min(m, n)$ is the number of latent dimensions.
+
+In practice, the matrix $\mathbf{R}$ is highly sparse. Funk SVD (popularized during the Netflix Prize) resolves this by only optimizing over the observed entries.
+
+#### Rating Prediction Formula
+The predicted rating $\hat{r}_{ui}$ is modeled as:
+$$\hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u \mathbf{q}_i'$$
+where:
+*   $\mu$ is the global average rating.
+*   $b_u$ is the bias of user $u$.
+*   $b_i$ is the bias of item $i$.
+*   $\mathbf{p}_u$ is the $k$-dimensional latent feature vector for user $u$.
+*   $\mathbf{q}_i$ is the $k$-dimensional latent feature vector for item $i$.
+
+#### Objective Function
+We learn the parameters by minimizing the squared error of observed ratings with an $L_2$ regularization penalty to prevent overfitting:
+$$\min_{\mathbf{p}, \mathbf{q}, b} \sum_{(u,i) \in \mathcal{K}} \left( r_{ui} - \mu - b_u - b_i - \mathbf{p}_u \mathbf{q}_i' \right)^2 + \lambda \left( b_u^2 + b_i^2 + \|\mathbf{p}_u\|_2^2 + \|\mathbf{q}_i\|_2^2 \right)$$
+where $\mathcal{K}$ is the set of user-item pairs for which $r_{ui}$ is observed, and $\lambda$ is the regularization parameter.
+
+#### Stochastic Gradient Descent (SGD) Parameter Update Derivation
+Let the prediction error for pair $(u, i)$ be:
+$$e_{ui} = r_{ui} - \hat{r}_{ui}$$
+The objective function term for a single pair is:
+$$E_{ui} = e_{ui}^2 + \lambda \left( b_u^2 + b_i^2 + \|\mathbf{p}_u\|_2^2 + \|\mathbf{q}_i\|_2^2 \right)$$
+
+To update the parameters using gradient descent, we take the partial derivatives of $E_{ui}$ with respect to each variable:
+*   $$\frac{\partial E_{ui}}{\partial b_u} = 2e_{ui}\frac{\partial e_{ui}}{\partial b_u} + 2\lambda b_u = -2e_{ui} + 2\lambda b_u$$
+*   $$\frac{\partial E_{ui}}{\partial b_i} = -2e_{ui} + 2\lambda b_i$$
+*   $$\frac{\partial E_{ui}}{\partial \mathbf{p}_u} = 2e_{ui}\frac{\partial e_{ui}}{\partial \mathbf{p}_u} + 2\lambda \mathbf{p}_u = -2e_{ui}\mathbf{q}_i + 2\lambda \mathbf{p}_u$$
+*   $$\frac{\partial E_{ui}}{\partial \mathbf{q}_i} = 2e_{ui}\frac{\partial e_{ui}}{\partial \mathbf{q}_i} + 2\lambda \mathbf{q}_i = -2e_{ui}\mathbf{p}_u + 2\lambda \mathbf{q}_i$$
+
+Adjusting by a learning rate $\gamma$ (incorporating the factor of 2 into $\gamma$), the gradient descent update steps are:
+$$b_u \leftarrow b_u + \gamma (e_{ui} - \lambda b_u)$$
+$$b_i \leftarrow b_i + \gamma (e_{ui} - \lambda b_i)$$
+$$\mathbf{p}_u \leftarrow \mathbf{p}_u + \gamma (e_{ui} \mathbf{q}_i - \lambda \mathbf{p}_u)$$
+$$\mathbf{q}_i \leftarrow \mathbf{q}_i + \gamma (e_{ui} \mathbf{p}_u - \lambda \mathbf{q}_i)$$
+
+---
+
+### Step-by-Step Manual Calculation
+
+Let's compute a single rating prediction and perform one SGD update step.
+
+#### Initial Parameters:
+*   Global mean $\mu = 3.5$, Regularization $\lambda = 0.05$, Learning rate $\gamma = 0.10$
+*   User $u$: Bias $b_u = 0.50$, Latent vector $\mathbf{p}_u = \begin{pmatrix} 0.10 & 0.80 \end{pmatrix}$
+*   Item $i$: Bias $b_i = -0.20$, Latent vector $\mathbf{q}_i = \begin{pmatrix} 0.50 & 0.40 \end{pmatrix}$
+*   Observed Rating $r_{ui} = 5.0$
+
+#### Step 1: Predict Rating $\hat{r}_{ui}$
+$$\hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u \mathbf{q}_i' = 3.5 + 0.50 + (-0.20) + (0.10 \times 0.50 + 0.80 \times 0.40)$$
+$$\hat{r}_{ui} = 3.80 + (0.05 + 0.32) = 3.80 + 0.37 = 4.17$$
+
+#### Step 2: Compute Prediction Error $e_{ui}$
+$$e_{ui} = r_{ui} - \hat{r}_{ui} = 5.0 - 4.17 = 0.83$$
+
+#### Step 3: Perform SGD Parameter Updates
+*   **User Bias:**
+    $$b_u \leftarrow 0.50 + 0.10 \times (0.83 - 0.05 \times 0.50) = 0.50 + 0.10 \times (0.83 - 0.025) = 0.5805$$
+*   **Item Bias:**
+    $$b_i \leftarrow -0.20 + 0.10 \times (0.83 - 0.05 \times (-0.20)) = -0.20 + 0.10 \times (0.83 + 0.01) = -0.1160$$
+*   **User Latent Vector:**
+    $$\mathbf{p}_u \leftarrow \begin{pmatrix} 0.10 & 0.80 \end{pmatrix} + 0.10 \times \left[ 0.83 \times \begin{pmatrix} 0.50 & 0.40 \end{pmatrix} - 0.05 \times \begin{pmatrix} 0.10 & 0.80 \end{pmatrix} \right]$$
+    $$\mathbf{p}_u \leftarrow \begin{pmatrix} 0.10 & 0.80 \end{pmatrix} + 0.10 \times \left[ \begin{pmatrix} 0.415 & 0.332 \end{pmatrix} - \begin{pmatrix} 0.005 & 0.040 \end{pmatrix} \right]$$
+    $$\mathbf{p}_u \leftarrow \begin{pmatrix} 0.10 & 0.80 \end{pmatrix} + 0.10 \times \begin{pmatrix} 0.410 & 0.292 \end{pmatrix} = \begin{pmatrix} 0.141 & 0.8292 \end{pmatrix}$$
+*   **Item Latent Vector:**
+    $$\mathbf{q}_i \leftarrow \begin{pmatrix} 0.50 & 0.40 \end{pmatrix} + 0.10 \times \left[ 0.83 \times \begin{pmatrix} 0.10 & 0.80 \end{pmatrix} - 0.05 \times \begin{pmatrix} 0.50 & 0.40 \end{pmatrix} \right]$$
+    $$\mathbf{q}_i \leftarrow \begin{pmatrix} 0.50 & 0.40 \end{pmatrix} + 0.10 \times \left[ \begin{pmatrix} 0.083 & 0.664 \end{pmatrix} - \begin{pmatrix} 0.025 & 0.020 \end{pmatrix} \right]$$
+    $$\mathbf{q}_i \leftarrow \begin{pmatrix} 0.50 & 0.40 \end{pmatrix} + 0.10 \times \begin{pmatrix} 0.058 & 0.644 \end{pmatrix} = \begin{pmatrix} 0.5058 & 0.4644 \end{pmatrix}$$
+
+---
+
+## Implementations
+
+We will implement a simple Item-Based Collaborative Filtering approach using a user-item matrix to calculate item similarities and predict ratings.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Load necessary libraries
+# install.packages("recommenderlab") # uncomment to install
+library(recommenderlab)
+
+# Create a simple rating matrix (users x items)
+rating_matrix <- matrix(c(
+  5, 4, NA, 1,
+  NA, 5, 4, 2,
+  4, NA, 5, NA,
+  1, 2, NA, 5,
+  NA, 1, 2, 4
+), nrow = 5, byrow = TRUE)
+rownames(rating_matrix) <- paste0("User", 1:5)
+colnames(rating_matrix) <- paste0("Item", 1:4)
+
+# Convert to realRatingMatrix format
+r <- as(rating_matrix, "realRatingMatrix")
+
+# Create User-Based Collaborative Filtering model
+rec_model <- Recommender(r, method = "UBCF")
+
+# Predict missing ratings for all users
+predictions <- predict(rec_model, r, type = "ratings")
+as(predictions, "matrix")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.metrics.pairwise import cosine_similarity
+
+# Create a simple rating matrix
+data = np.array([
+    [5, 4, np.nan, 1],
+    [np.nan, 5, 4, 2],
+    [4, np.nan, 5, np.nan],
+    [1, 2, np.nan, 5],
+    [np.nan, 1, 2, 4]
+])
+df = pd.DataFrame(data, index=[f"User{i+1}" for i in range(5)], columns=[f"Item{i+1}" for i in range(4)])
+
+# Fill NaNs with user mean for similarity calculation
+df_filled = df.apply(lambda row: row.fillna(row.mean()), axis=1)
+
+# Compute User Similarity
+user_sim = cosine_similarity(df_filled)
+user_sim_df = pd.DataFrame(user_sim, index=df.index, columns=df.index)
+
+# Predict missing rating for User1 on Item3
+# Using weighted average of other users' ratings for Item3
+user = "User1"
+item = "Item3"
+
+# Get similar users who rated Item3
+sim_users = df[df[item].notna()].index
+weights = user_sim_df.loc[user, sim_users]
+ratings = df.loc[sim_users, item]
+
+prediction = np.dot(weights, ratings) / weights.sum()
+print(f"Predicted rating for {user} on {item}: {prediction:.2f}")
+```
+
+:::
+
+## Implementations
+
+### User-Based Collaborative Filtering (UBCF) and Custom Funk SVD
+
+Below are implementations of collaborative filtering techniques. We demonstrate the classical User-Based Collaborative Filtering (UBCF) approach and construct a custom Stochastic Gradient Descent (SGD) algorithm to solve Funk SVD matrix factorization.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Load necessary libraries
+library(recommenderlab)
+
+# Create a simple rating matrix (users x items)
+rating_matrix <- matrix(c(
+  5, 4, NA, 1,
+  NA, 5, 4, 2,
+  4, NA, 5, NA,
+  1, 2, NA, 5,
+  NA, 1, 2, 4
+), nrow = 5, byrow = TRUE)
+rownames(rating_matrix) <- paste0("User", 1:5)
+colnames(rating_matrix) <- paste0("Item", 1:4)
+
+# 1. Classical UBCF using recommenderlab
+r <- as(rating_matrix, "realRatingMatrix")
+rec_model <- Recommender(r, method = "UBCF")
+predictions <- predict(rec_model, r, type = "ratings")
+cat("UBCF Predicted Ratings Matrix:\n")
+print(as(predictions, "matrix"))
+
+# 2. Custom Funk SVD Matrix Factorization via SGD
+set.seed(42)
+funk_svd <- function(R, n_factors = 2, lr = 0.05, reg = 0.02, epochs = 150) {
+  mu <- mean(R, na.rm = TRUE)
+  m <- nrow(R)
+  n <- ncol(R)
+  
+  # Initialize biases and latent vectors
+  bu <- rep(0, m)
+  bi <- rep(0, n)
+  P <- matrix(rnorm(m * n_factors, mean = 0, sd = 0.1), nrow = m)
+  Q <- matrix(rnorm(n * n_factors, mean = 0, sd = 0.1), nrow = n)
+  
+  for (epoch in 1:epochs) {
+    for (u in 1:m) {
+      for (i in 1:n) {
+        if (!is.na(R[u, i])) {
+          pred <- mu + bu[u] + bi[i] + sum(P[u, ] * Q[i, ])
+          err <- R[u, i] - pred
+          
+          # Gradient updates
+          bu[u] <- bu[u] + lr * (err - reg * bu[u])
+          bi[i] <- bi[i] + lr * (err - reg * bi[i])
+          
+          p_temp <- P[u, ]
+          P[u, ] <- P[u, ] + lr * (err * Q[i, ] - reg * P[u, ])
+          Q[i, ] <- Q[i, ] + lr * (err * p_temp - reg * Q[i, ])
+        }
+      }
+    }
+  }
+  
+  # Reconstruct prediction matrix
+  R_hat <- matrix(0, nrow = m, ncol = n)
+  for (u in 1:m) {
+    for (i in 1:n) {
+      R_hat[u, i] <- mu + bu[u] + bi[i] + sum(P[u, ] * Q[i, ])
+    }
+  }
+  dimnames(R_hat) <- dimnames(R)
+  return(R_hat)
+}
+
+cat("\nFunk SVD Reconstructed Matrix:\n")
+print(funk_svd(rating_matrix))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.metrics.pairwise import cosine_similarity
+
+# Create a simple rating matrix
+data = np.array([
+    [5, 4, np.nan, 1],
+    [np.nan, 5, 4, 2],
+    [4, np.nan, 5, np.nan],
+    [1, 2, np.nan, 5],
+    [np.nan, 1, 2, 4]
+])
+df = pd.DataFrame(data, index=[f"User{i+1}" for i in range(5)], columns=[f"Item{i+1}" for i in range(4)])
+
+# 1. Classical UBCF using cosine similarity
+df_filled = df.apply(lambda row: row.fillna(row.mean()), axis=1)
+user_sim = cosine_similarity(df_filled)
+user_sim_df = pd.DataFrame(user_sim, index=df.index, columns=df.index)
+
+# Predict missing rating for User1 on Item3
+user = "User1"
+item = "Item3"
+sim_users = df[df[item].notna()].index
+weights = user_sim_df.loc[user, sim_users]
+ratings = df.loc[sim_users, item]
+prediction = np.dot(weights, ratings) / weights.sum()
+print(f"UBCF predicted rating for {user} on {item}: {prediction:.2f}\n")
+
+# 2. Custom Funk SVD Matrix Factorization via SGD
+class FunkSVD:
+    def __init__(self, n_factors=2, lr=0.05, reg=0.02, epochs=150):
+        self.n_factors = n_factors
+        self.lr = lr
+        self.reg = reg
+        self.epochs = epochs
+
+    def fit(self, R):
+        mask = ~np.isnan(R)
+        self.mu = np.nanmean(R)
+        m, n = R.shape
+        self.bu = np.zeros(m)
+        self.bi = np.zeros(n)
+        
+        np.random.seed(42)
+        self.P = np.random.normal(scale=0.1, size=(m, self.n_factors))
+        self.Q = np.random.normal(scale=0.1, size=(n, self.n_factors))
+
+        users, items = np.nonzero(mask)
+        for epoch in range(self.epochs):
+            for u, i in zip(users, items):
+                pred = self.mu + self.bu[u] + self.bi[i] + np.dot(self.P[u], self.Q[i])
+                err = R[u, i] - pred
+                
+                # Gradient updates
+                self.bu[u] += self.lr * (err - self.reg * self.bu[u])
+                self.bi[i] += self.lr * (err - self.reg * self.bi[i])
+                
+                p_temp = self.P[u].copy()
+                self.P[u] += self.lr * (err * self.Q[i] - self.reg * self.P[u])
+                self.Q[i] += self.lr * (err * p_temp - self.reg * self.Q[i])
+                
+    def predict(self):
+        m, n = self.P.shape[0], self.Q.shape[0]
+        R_hat = np.zeros((m, n))
+        for u in range(m):
+            for i in range(n):
+                R_hat[u, i] = self.mu + self.bu[u] + self.bi[i] + np.dot(self.P[u], self.Q[i])
+        return R_hat
+
+svd = FunkSVD()
+svd.fit(data)
+R_hat = svd.predict()
+svd_df = pd.DataFrame(R_hat, index=df.index, columns=df.columns)
+print("Funk SVD Reconstructed Matrix:")
+print(svd_df.round(2))
+```
+
+:::
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.
+- Kevin P. Murphy. *Machine Learning: A Probabilistic Perspective*.

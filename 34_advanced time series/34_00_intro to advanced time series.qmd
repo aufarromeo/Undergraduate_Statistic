@@ -1,0 +1,46 @@
+# Intro to Advanced Time Series
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Introduction
+
+Advanced time series analysis extends traditional models like ARIMA and Exponential Smoothing to handle complex data structures. Real-world data often exhibits multivariate relationships, hierarchical structures, nonlinear dynamics, and unobserved latent states. Traditional linear methods often fall short when capturing these complexities.
+
+In this chapter, we will explore:
+1.  **Multivariate Time Series (VAR, VECM)**: Modeling interconnected systems where multiple series influence each other.
+2.  **Hierarchical Forecasting**: Reconciling forecasts across different aggregation levels (e.g., country, state, city).
+3.  **Frequency Domain Analysis**: Analyzing periodicities and spectral densities using Fourier transforms.
+4.  **Anomaly Detection**: Identifying structural breaks and outliers in sequential data.
+5.  **Bayesian Approaches**: Incorporating prior distributions and handling uncertainty via posterior estimation.
+6.  **Time Series Classification and Clustering**: Machine learning extensions for grouping or classifying entire trajectories.
+7.  **State Space Models and Dynamic Linear Models**: Flexible frameworks for latent state estimation (e.g., Kalman Filter).
+8.  **Nonlinear and Threshold Models**: Capturing regime-switching behavior (e.g., TAR, STAR) and asymmetric shocks (ARCH/GARCH).
+
+## Mathematical Foundation
+
+A standard univariate time series $y_t$ is often represented by a linear data-generating process:
+$$ y_t = \mu + \sum_{i=1}^p \phi_i y_{t-i} + \sum_{j=1}^q \theta_j \epsilon_{t-j} + \epsilon_t $$
+where $\epsilon_t \sim WN(0, \sigma^2)$ is white noise.
+
+Advanced techniques generalize this. For instance, in multivariate time series (Vector Autoregression, VAR), $y_t$ becomes a vector $\mathbf{y}_t \in \mathbb{R}^k$:
+$$ \mathbf{y}_t = \mathbf{c} + \mathbf{\Phi}_1 \mathbf{y}_{t-1} + \dots + \mathbf{\Phi}_p \mathbf{y}_{t-p} + \mathbf{\epsilon}_t $$
+where $\mathbf{\Phi}_i$ are $k \times k$ coefficient matrices.
+
+In State Space Models, we separate the observed data $\mathbf{y}_t$ from an unobserved latent state $\mathbf{x}_t$:
+$$ \mathbf{x}_t = \mathbf{A} \mathbf{x}_{t-1} + \mathbf{w}_t \quad \text{(State Equation)} $$
+$$ \mathbf{y}_t = \mathbf{C} \mathbf{x}_t + \mathbf{v}_t \quad \text{(Observation Equation)} $$
+This formulation allows for dynamic structural modeling, missing data interpolation, and optimal filtering via the Kalman filter.
+
+Nonlinear threshold models assume the parameters $\phi_i$ are not constant but depend on a state variable $s_t$:
+$$ y_t = \phi_0^{(j)} + \sum_{i=1}^p \phi_i^{(j)} y_{t-i} + \epsilon_t^{(j)} \quad \text{for } s_t = j $$
+where $j$ defines the current regime (e.g., economic expansion vs. recession).
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.

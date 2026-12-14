@@ -1,0 +1,231 @@
+
+# Control Charts for Variables
+
+Variable control charts are used when the quality characteristic of interest can be measured on a continuous scale, such as length, weight, or temperature. The most widely used variable control charts are the $\bar{X}$ (X-bar) chart and the $R$ (Range) chart, or the $\bar{X}$ and $S$ (Standard Deviation) chart.
+
+## Theoretical Intuition and Mathematics
+
+### Estimation of Process Parameters ($\sigma$)
+
+In variable control charts, we assume that the quality characteristic of interest $X$ is normally distributed with mean $\mu$ and variance $\sigma^2$. To construct control charts, we must estimate these parameters.
+
+#### 1. Range Method (Estimation via $\bar{R}$)
+The range of a sample is defined as $R = X_{\max} - X_{\min}$. If we have $m$ independent samples (subgroups), each of size $n$, we compute the sample range for each subgroup $R_1, R_2, \dots, R_m$. The average range is:
+$$\bar{R} = \frac{1}{m} \sum_{i=1}^m R_i$$
+
+From probability theory, if $X_i \sim N(\mu, \sigma^2)$, the expected value of the relative range $W = R/\sigma$ is a constant $d_2$ that depends only on the sample size $n$:
+$$E\left[\frac{R}{\sigma}\right] = d_2 \implies E[R] = d_2 \sigma$$
+Thus, an unbiased estimator of $\sigma$ is:
+$$\hat{\sigma} = \frac{\bar{R}}{d_2}$$
+
+Furthermore, the standard deviation of $W = R/\sigma$ is denoted by $d_3$:
+$$\text{SD}\left(\frac{R}{\sigma}\right) = d_3 \implies \text{SD}(R) = d_3 \sigma$$
+This allows us to construct the control limits for the range chart.
+
+#### 2. Standard Deviation Method (Estimation via $\bar{S}$)
+The sample standard deviation for a subgroup of size $n$ is:
+$$S = \sqrt{\frac{1}{n-1} \sum_{j=1}^n (X_j - \bar{X})^2}$$
+The average sample standard deviation across $m$ subgroups is:
+$$\bar{S} = \frac{1}{m} \sum_{i=1}^m S_i$$
+
+Since $S$ is a biased estimator of $\sigma$, we define a correction factor $c_4$. Recall that $\frac{(n-1)S^2}{\sigma^2} \sim \chi^2_{n-1}$. Using the expectation of the square root of a $\chi^2$ variable:
+$$E[S] = c_4 \sigma \quad \text{where} \quad c_4 = \sqrt{\frac{2}{n-1}} \frac{\Gamma(n/2)}{\Gamma((n-1)/2)}$$
+Thus, an unbiased estimator of $\sigma$ using sample standard deviations is:
+$$\hat{\sigma} = \frac{\bar{S}}{c_4}$$
+The standard deviation of $S$ is given by:
+$$\text{SD}(S) = \sigma \sqrt{1 - c_4^2}$$
+
+---
+
+### Derivation of Control Limits
+
+#### 1. The $\bar{X}$ Chart (Mean Chart)
+The sample mean is $\bar{X} \sim N(\mu, \sigma^2/n)$. The 3-sigma control limits are:
+$$\text{UCL}_{\bar{X}}, \text{LCL}_{\bar{X}} = \mu \pm 3 \frac{\sigma}{\sqrt{n}}$$
+
+*   **Using the Range Estimator ($\hat{\sigma} = \bar{R}/d_2$):**
+    $$\text{CL}_{\bar{X}} = \bar{\bar{X}}$$
+    $$\text{UCL}_{\bar{X}} = \bar{\bar{X}} + 3 \frac{\bar{R}}{d_2 \sqrt{n}} = \bar{\bar{X}} + A_2 \bar{R}$$
+    $$\text{LCL}_{\bar{X}} = \bar{\bar{X}} - 3 \frac{\bar{R}}{d_2 \sqrt{n}} = \bar{\bar{X}} - A_2 \bar{R}$$
+    where $A_2 = \frac{3}{d_2 \sqrt{n}}$ is a tabulated constant.
+
+*   **Using the Standard Deviation Estimator ($\hat{\sigma} = \bar{S}/c_4$):**
+    $$\text{CL}_{\bar{X}} = \bar{\bar{X}}$$
+    $$\text{UCL}_{\bar{X}} = \bar{\bar{X}} + 3 \frac{\bar{S}}{c_4 \sqrt{n}} = \bar{\bar{X}} + A_3 \bar{S}$$
+    $$\text{LCL}_{\bar{X}} = \bar{\bar{X}} - 3 \frac{\bar{S}}{c_4 \sqrt{n}} = \bar{\bar{X}} - A_3 \bar{S}$$
+    where $A_3 = \frac{3}{c_4 \sqrt{n}}$ is a tabulated constant.
+
+#### 2. The $R$ Chart (Range Chart)
+The center line is $\text{CL}_R = \bar{R}$. The 3-sigma limits are:
+$$\text{UCL}_R, \text{LCL}_R = E[R] \pm 3 \text{SD}(R) = \bar{R} \pm 3 d_3 \hat{\sigma} = \bar{R} \pm 3 \frac{d_3}{d_2} \bar{R}$$
+$$\text{UCL}_R = \bar{R} \left(1 + 3 \frac{d_3}{d_2}\right) = D_4 \bar{R}$$
+$$\text{LCL}_R = \bar{R} \max\left(0, 1 - 3 \frac{d_3}{d_2}\right) = D_3 \bar{R}$$
+where $D_3 = \max(0, 1 - 3\frac{d_3}{d_2})$ and $D_4 = 1 + 3\frac{d_3}{d_2}$.
+
+#### 3. The $S$ Chart (Standard Deviation Chart)
+The center line is $\text{CL}_S = \bar{S}$. The 3-sigma limits are:
+$$\text{UCL}_S, \text{LCL}_S = E[S] \pm 3 \text{SD}(S) = \bar{S} \pm 3 \hat{\sigma} \sqrt{1 - c_4^2} = \bar{S} \pm 3 \frac{\bar{S}}{c_4} \sqrt{1-c_4^2}$$
+$$\text{UCL}_S = \bar{S} \left(1 + \frac{3}{c_4}\sqrt{1 - c_4^2}\right) = B_4 \bar{S}$$
+$$\text{LCL}_S = \bar{S} \max\left(0, 1 - \frac{3}{c_4}\sqrt{1 - c_4^2}\right) = B_3 \bar{S}$$
+where $B_3 = \max(0, 1 - \frac{3}{c_4}\sqrt{1 - c_4^2})$ and $B_4 = 1 + \frac{3}{c_4}\sqrt{1 - c_4^2}$.
+
+---
+
+### Step-by-Step Manual Calculation
+
+Consider the following process data with $m = 5$ subgroups of size $n = 4$:
+
+| Subgroup ($i$) | $x_{i,1}$ | $x_{i,2}$ | $x_{i,3}$ | $x_{i,4}$ | Mean ($\bar{x}_i$) | Range ($R_i$) | Std Dev ($S_i$) |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| 1 | 12.0 | 11.5 | 12.5 | 12.0 | 12.00 | 1.0 | 0.408 |
+| 2 | 11.0 | 12.0 | 11.5 | 11.5 | 11.50 | 1.0 | 0.408 |
+| 3 | 12.5 | 13.0 | 12.0 | 12.5 | 12.50 | 1.0 | 0.408 |
+| 4 | 11.5 | 11.0 | 12.0 | 11.5 | 11.50 | 1.0 | 0.408 |
+| 5 | 12.0 | 12.5 | 11.5 | 12.0 | 12.00 | 1.0 | 0.408 |
+
+#### Step 1: Calculate Grand Averages
+*   **Grand Mean:**
+    $$\bar{\bar{x}} = \frac{12.00 + 11.50 + 12.50 + 11.50 + 12.00}{5} = 11.90$$
+*   **Average Range:**
+    $$\bar{R} = \frac{1.0 + 1.0 + 1.0 + 1.0 + 1.0}{5} = 1.0$$
+*   **Average Std Dev:**
+    $$\bar{S} = \frac{0.408 + 0.408 + 0.408 + 0.408 + 0.408}{5} = 0.408$$
+
+#### Step 2: Look up Tabulated Constants (for $n = 4$)
+From standard SQC tables:
+*   For $R$ chart: $d_2 = 2.059$, $d_3 = 0.880$, $A_2 = 0.729$, $D_3 = 0$, $D_4 = 2.282$
+*   For $S$ chart: $c_4 = 0.9213$, $A_3 = 1.628$, $B_3 = 0$, $B_4 = 2.266$
+
+#### Step 3: Compute Control Limits
+*   **$\bar{X}$ Chart (using $R$):**
+    $$\text{CL} = 11.90$$
+    $$\text{UCL} = 11.90 + (0.729 \times 1.0) = 12.629$$
+    $$\text{LCL} = 11.90 - (0.729 \times 1.0) = 11.171$$
+*   **$R$ Chart:**
+    $$\text{CL} = 1.0$$
+    $$\text{UCL} = 2.282 \times 1.0 = 2.282$$
+    $$\text{LCL} = 0 \times 1.0 = 0$$
+*   **$\bar{X}$ Chart (using $S$):**
+    $$\text{CL} = 11.90$$
+    $$\text{UCL} = 11.90 + (1.628 \times 0.408) = 12.564$$
+    $$\text{LCL} = 11.90 - (1.628 \times 0.408) = 11.236$$
+*   **$S$ Chart:**
+    $$\text{CL} = 0.408$$
+    $$\text{UCL} = 2.266 \times 0.408 = 0.925$$
+    $$\text{LCL} = 0 \times 0.408 = 0$$
+
+---
+
+## Implementation
+
+We will simulate a manufacturing process with $m=20$ samples, each of size $n=5$, and create an $\bar{X}$ and $R$ chart.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+```{r}
+library(qcc)
+
+set.seed(123)
+m <- 20
+n <- 5
+# Simulate data: subgroups as rows
+process_data <- matrix(rnorm(m * n, mean = 100, sd = 2), ncol = n)
+
+# 1. X-bar and R Charts
+xbar_r_chart <- qcc(process_data, type = "xbar", title = "X-bar Chart (via Range)")
+r_chart <- qcc(process_data, type = "R", title = "R Chart")
+
+# 2. X-bar and S Charts
+xbar_s_chart <- qcc(process_data, type = "xbar", std.dev = "S", title = "X-bar Chart (via Std Dev)")
+s_chart <- qcc(process_data, type = "S", title = "S Chart")
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+np.random.seed(123)
+m, n = 20, 5
+process_data = np.random.normal(loc=100, scale=2, size=(m, n))
+
+# Calculate subgroup statistics
+x_bar = np.mean(process_data, axis=1)
+R = np.ptp(process_data, axis=1)
+S = np.std(process_data, axis=1, ddof=1)
+
+x_bar_bar = np.mean(x_bar)
+R_bar = np.mean(R)
+S_bar = np.mean(S)
+
+# Tabulated constants for n = 5
+A2 = 0.577
+D3 = 0.0
+D4 = 2.114
+A3 = 1.427
+B3 = 0.0
+B4 = 2.089
+
+# --- X-bar & R Limits ---
+UCL_x_r = x_bar_bar + A2 * R_bar
+LCL_x_r = x_bar_bar - A2 * R_bar
+UCL_r = D4 * R_bar
+LCL_r = D3 * R_bar
+
+# --- X-bar & S Limits ---
+UCL_x_s = x_bar_bar + A3 * S_bar
+LCL_x_s = x_bar_bar - A3 * S_bar
+UCL_s = B4 * S_bar
+LCL_s = B3 * S_bar
+
+# Plotting
+fig, axs = plt.subplots(2, 2, figsize=(14, 10))
+
+# X-bar Chart (Range)
+axs[0, 0].plot(x_bar, marker='o', color='blue')
+axs[0, 0].axhline(y=x_bar_bar, color='green', label='CL')
+axs[0, 0].axhline(y=UCL_x_r, color='red', linestyle='--', label='UCL')
+axs[0, 0].axhline(y=LCL_x_r, color='red', linestyle='--', label='LCL')
+axs[0, 0].set_title("X-bar Chart (via Range)")
+axs[0, 0].legend()
+
+# R Chart
+axs[1, 0].plot(R, marker='o', color='blue')
+axs[1, 0].axhline(y=R_bar, color='green', label='CL')
+axs[1, 0].axhline(y=UCL_r, color='red', linestyle='--', label='UCL')
+axs[1, 0].axhline(y=LCL_r, color='red', linestyle='--', label='LCL')
+axs[1, 0].set_title("R Chart")
+axs[1, 0].legend()
+
+# X-bar Chart (Std Dev)
+axs[0, 1].plot(x_bar, marker='o', color='purple')
+axs[0, 1].axhline(y=x_bar_bar, color='green', label='CL')
+axs[0, 1].axhline(y=UCL_x_s, color='red', linestyle='--', label='UCL')
+axs[0, 1].axhline(y=LCL_x_s, color='red', linestyle='--', label='LCL')
+axs[0, 1].set_title("X-bar Chart (via Std Dev)")
+axs[0, 1].legend()
+
+# S Chart
+axs[1, 1].plot(S, marker='o', color='purple')
+axs[1, 1].axhline(y=S_bar, color='green', label='CL')
+axs[1, 1].axhline(y=UCL_s, color='red', linestyle='--', label='UCL')
+axs[1, 1].axhline(y=LCL_s, color='red', linestyle='--', label='LCL')
+axs[1, 1].set_title("S Chart")
+axs[1, 1].legend()
+
+plt.tight_layout()
+plt.show()
+```
+:::
+
+## References
+
+- Douglas C. Montgomery. *Introduction to Statistical Quality Control (Eighth Edition)*.

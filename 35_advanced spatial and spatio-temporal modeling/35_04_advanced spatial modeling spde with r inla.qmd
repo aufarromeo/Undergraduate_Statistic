@@ -1,0 +1,120 @@
+# Advanced Spatial Modeling: SPDE with R-INLA
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematics
+
+Bayesian hierarchical spatial modeling allows for the inclusion of complex spatial dependencies while accounting for parameter uncertainty. Integrated Nested Laplace Approximations (INLA) provides a computationally efficient alternative to MCMC for latent Gaussian models.
+
+When dealing with continuous spatial fields (Geostatistics) in a Bayesian framework, we typically use a Gaussian Random Field (GRF). However, performing exact inference on GRFs scales poorly, $O(n^3)$ with the number of locations.
+
+The Stochastic Partial Differential Equation (SPDE) approach, introduced by Lindgren et al. (2011), establishes a link between continuously indexed GRFs with Matérn covariance functions and discretely indexed Gaussian Markov Random Fields (GMRFs). Because GMRFs have sparse precision matrices, computations scale as $O(n^{3/2})$ for spatial problems.
+
+### The SPDE Link
+
+A GRF $X(s)$ with a Matérn covariance function is the stationary solution to the fractional SPDE:
+$$ (\kappa^2 - \Delta)^{\alpha/2} (\tau X(s)) = W(s) $$
+where:
+- $\Delta$ is the Laplacian operator $\sum_{i=1}^d \frac{\partial^2}{\partial s_i^2}$
+- $W(s)$ is spatial white noise
+- $\kappa$ controls the spatial scale (range)
+- $\tau$ controls the variance
+- $\alpha = \nu + d/2$ controls the smoothness of the field.
+
+By approximating the solution on a triangulated mesh using finite element methods (FEM):
+$$ X(s) \approx \sum_{i=1}^m \psi_i(s) w_i $$
+where $\psi_i(s)$ are piecewise linear basis functions defined on the mesh nodes, and $w_i \sim N(0, Q^{-1})$ are the weights. $Q$ is a highly sparse precision matrix determined by the SPDE parameters.
+
+### Step-by-Step Mesh Construction Intuition
+
+1. **Define the domain**: Form a boundary around the spatial observation points.
+2. **Triangulation**: Divide the continuous domain into non-overlapping triangles (a Delaunay triangulation).
+3. **Basis Functions**: For each vertex $i$, define a function $\psi_i(s)$ that is 1 at vertex $i$, 0 at all other vertices, and linearly interpolates between 1 and 0 on the triangles connected to vertex $i$.
+4. **Projection**: Any point $s$ within a triangle is represented as a convex combination of the values at the triangle's vertices.
+
+## Implementation
+
+We will demonstrate how to construct an SPDE model using R-INLA for a simulated dataset. For Python, `inlabru` or PyMC can handle spatial processes, though exact INLA-SPDE is natively in R. We will use a Gaussian Process approximation in Python to illustrate the equivalent problem.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Note: INLA must be installed via: 
+# install.packages("INLA",repos=c(getOption("repos"),INLA="https://inla.r-inla-download.org/R/stable"), dep=TRUE)
+library(INLA)
+
+# 1. Simulate data
+set.seed(123)
+n <- 100
+coords <- matrix(runif(n * 2), n, 2)
+# True spatial field (simplified)
+spatial_effect <- sin(coords[,1]*5) * cos(coords[,2]*5)
+y <- 1 + spatial_effect + rnorm(n, sd = 0.5)
+
+# 2. Create mesh
+mesh <- inla.mesh.2d(loc = coords, max.edge = c(0.1, 0.5))
+
+# 3. Define SPDE model
+spde <- inla.spde2.pcmatern(mesh = mesh, 
+                            prior.range = c(0.5, 0.5), # P(Range < 0.5) = 0.5
+                            prior.sigma = c(1, 0.01))  # P(Sigma > 1) = 0.01
+
+# 4. Create A-matrix (projects from mesh to observation points)
+A <- inla.spde.make.A(mesh = mesh, loc = coords)
+
+# 5. Define stack
+stk <- inla.stack(data = list(y = y),
+                  A = list(A, 1),
+                  effects = list(s = 1:spde$n.spde, 
+                                 Intercept = rep(1, n)),
+                  tag = "est")
+
+# 6. Fit INLA model
+formula <- y ~ -1 + Intercept + f(s, model = spde)
+res <- inla(formula, 
+            data = inla.stack.data(stk),
+            control.predictor = list(A = inla.stack.A(stk), compute = TRUE))
+
+summary(res)
+```
+
+## Python
+
+```{python}
+import numpy as np
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import Matern, ConstantKernel as C
+
+np.random.seed(123)
+n = 100
+# Simulate data
+coords = np.random.rand(n, 2)
+spatial_effect = np.sin(coords[:, 0]*5) * np.cos(coords[:, 1]*5)
+y = 1 + spatial_effect + np.random.normal(0, 0.5, n)
+
+# In Python, we use Gaussian Process Regression as a continuous analog 
+# to the Matérn GRF solved by INLA SPDE.
+# Define a Matérn kernel
+kernel = C(1.0, (1e-3, 1e3)) * Matern(length_scale=0.5, length_scale_bounds=(1e-2, 1e2), nu=1.5)
+
+gp = GaussianProcessRegressor(kernel=kernel, alpha=0.5**2, n_restarts_optimizer=10)
+
+# Fit GP
+gp.fit(coords, y)
+
+print("Learned kernel:", gp.kernel_)
+```
+:::
+
+## References
+
+- Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns: Methodology and Applications with R*.
+- Robert Haining. *Spatial Data Analysis: Theory and Practice*.
+- A. Stewart Fotheringham, Chris Brunsdon, Martin Charlton. *Geographically Weighted Regression*.

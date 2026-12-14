@@ -1,0 +1,179 @@
+# Numerical Integration and Differentiation
+
+Calculus is fundamentally about continuous rates of change (differentiation) and continuous accumulation (integration). When functions are too complex to integrate analytically, or when we only have discrete data points, numerical calculus is required.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+from scipy import integrate
+```
+
+## Numerical Differentiation (Finite Differences)
+
+Numerical differentiation formulas are derived directly from the Taylor series expansions of $f(x+h)$ and $f(x-h)$ around $x$:
+$$f(x+h) = f(x) + hf'(x) + \frac{h^2}{2}f''(x) + \frac{h^3}{6}f'''(c_1)$$
+$$f(x-h) = f(x) - hf'(x) + \frac{h^2}{2}f''(x) - \frac{h^3}{6}f'''(c_2)$$
+
+### Derivations
+1. **Forward Difference:** Solving the expansion for $f(x+h)$ for $f'(x)$ gives:
+   $$f'(x) = \frac{f(x+h) - f(x)}{h} - \frac{h}{2}f''(c_1) = \frac{f(x+h) - f(x)}{h} + O(h)$$
+2. **Backward Difference:** Solving the expansion for $f(x-h)$ for $f'(x)$ gives:
+   $$f'(x) = \frac{f(x) - f(x-h)}{h} + \frac{h}{2}f''(c_2) = \frac{f(x) - f(x-h)}{h} + O(h)$$
+3. **Central Difference:** Subtracting the second expansion from the first:
+   $$f(x+h) - f(x-h) = 2hf'(x) + \frac{h^3}{6}[f'''(c_1) + f'''(c_2)]$$
+   Dividing by $2h$ yields:
+   $$f'(x) = \frac{f(x+h) - f(x-h)}{2h} - \frac{h^2}{12}[f'''(c_1) + f'''(c_2)] = \frac{f(x+h) - f(x-h)}{2h} + O(h^2)$$
+
+The central difference method cancels the first-order error terms, resulting in second-order accuracy $O(h^2)$, making it substantially more accurate than forward/backward differences for small $h$.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+f <- function(x) { sin(x) }
+# True derivative of sin(x) is cos(x)
+
+x_val <- pi / 4
+h <- 0.01
+
+forward_diff <- (f(x_val + h) - f(x_val)) / h
+backward_diff <- (f(x_val) - f(x_val - h)) / h
+central_diff <- (f(x_val + h) - f(x_val - h)) / (2 * h)
+
+print(paste("True Derivative (cos(pi/4)): ", cos(x_val)))
+print(paste("Forward Difference: ", forward_diff))
+print(paste("Backward Difference: ", backward_diff))
+print(paste("Central Difference: ", central_diff))
+```
+
+## Python
+```{python}
+import numpy as np
+
+def f(x):
+    return np.sin(x)
+
+x_val = np.pi / 4
+h = 0.01
+
+forward_diff = (f(x_val + h) - f(x_val)) / h
+backward_diff = (f(x_val) - f(x_val - h)) / h
+central_diff = (f(x_val + h) - f(x_val - h)) / (2 * h)
+
+print(f"True Derivative (cos(pi/4)): {np.cos(x_val)}")
+print(f"Forward Difference: {forward_diff}")
+print(f"Backward Difference: {backward_diff}")
+print(f"Central Difference: {central_diff}")
+```
+:::
+
+---
+
+## Numerical Integration
+
+Numerical integration (quadrature) approximates the area under a curve $\int_a^b f(x) dx$ using discrete evaluations of $f(x)$.
+
+### Trapezoidal Rule: Derivation
+The Trapezoidal Rule approximates the function locally by a straight line. On a single interval $[x_i, x_{i+1}]$ of width $h$, the area is:
+$$I_i \approx \frac{h}{2}[f(x_i) + f(x_{i+1})]$$
+
+Summing over $n$ equal segments on $[a, b]$, where $h = \frac{b-a}{n}$ and $x_i = a + ih$:
+$$I \approx \sum_{i=0}^{n-1} \frac{h}{2}[f(x_i) + f(x_{i+1})] = \frac{h}{2} \left[ f(a) + 2\sum_{i=1}^{n-1}f(x_i) + f(b) \right]$$
+
+The global error of the composite trapezoidal rule is $O(h^2)$.
+
+### Simpson's 1/3 Rule: Derivation
+Simpson's Rule approximates the function locally using quadratic polynomials (parabolas). On a double interval $[x_{i-1}, x_{i+1}]$ of width $2h$, the area under the unique interpolating parabola is:
+$$\int_{x_{i-1}}^{x_{i+1}} f(x) dx \approx \frac{h}{3}[f(x_{i-1}) + 4f(x_i) + f(x_{i+1})]$$
+
+Summing over $n$ segments (where $n$ must be an even integer):
+$$I \approx \frac{h}{3} \left[ f(a) + 4\sum_{i=1,3,5}^{n-1}f(x_i) + 2\sum_{j=2,4,6}^{n-2}f(x_j) + f(b) \right]$$
+
+The global error of the composite Simpson's 1/3 rule is $O(h^4)$, which converges much faster than the Trapezoidal rule.
+
+### Implementation: Manual vs Built-in
+
+Let's integrate $f(x) = e^{-x^2}$ from $x=0$ to $x=1$ (the error function integrand, which has no analytical anti-derivative).
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+f_int <- function(x) { exp(-x^2) }
+
+# Manual Trapezoidal Rule
+trapezoidal <- function(f, a, b, n) {
+  h <- (b - a) / n
+  x <- seq(a, b, by = h)
+  y <- f(x)
+  integral <- h/2 * (y[1] + 2 * sum(y[2:n]) + y[n+1])
+  return(integral)
+}
+
+# Manual Composite Simpson's 1/3 Rule
+simpsons <- function(f, a, b, n) {
+  if (n %% 2 != 0) stop("n must be even for Simpson's rule.")
+  h <- (b - a) / n
+  x <- seq(a, b, by = h)
+  y <- f(x)
+  
+  sum_odd <- sum(y[seq(2, n, by = 2)])
+  sum_even <- sum(y[seq(3, n-1, by = 2)])
+  
+  integral <- h/3 * (y[1] + 4 * sum_odd + 2 * sum_even + y[n+1])
+  return(integral)
+}
+
+# Built-in adaptive integration
+built_in <- integrate(f_int, lower = 0, upper = 1)$value
+
+print(paste("Built-in integration:", built_in))
+print(paste("Manual Trapezoidal (n=100):", trapezoidal(f_int, 0, 1, 100)))
+print(paste("Manual Simpson's (n=100):", simpsons(f_int, 0, 1, 100)))
+```
+
+## Python
+```{python}
+from scipy import integrate
+
+def f_int(x):
+    return np.exp(-x**2)
+
+# Manual Trapezoidal Rule
+def trapezoidal(f, a, b, n):
+    h = (b - a) / n
+    x = np.linspace(a, b, n + 1)
+    y = f(x)
+    return (h / 2.0) * (y[0] + 2.0 * np.sum(y[1:-1]) + y[-1])
+
+# Manual Composite Simpson's 1/3 Rule
+def simpsons(f, a, b, n):
+    if n % 2 != 0:
+        raise ValueError("n must be even for Simpson's rule.")
+    h = (b - a) / n
+    x = np.linspace(a, b, n + 1)
+    y = f(x)
+    return (h / 3.0) * (y[0] + 4.0 * np.sum(y[1:-1:2]) + 2.0 * np.sum(y[2:-1:2]) + y[-1])
+
+n_segments = 100
+
+print(f"Manual Trapezoidal (n=100): {trapezoidal(f_int, 0, 1, n_segments)}")
+print(f"Manual Simpson's (n=100): {simpsons(f_int, 0, 1, n_segments)}")
+
+# Built-in adaptive quadrature
+quad_res, _ = integrate.quad(f_int, 0, 1)
+print(f"Adaptive Quadrature (scipy.integrate.quad): {quad_res}")
+```
+:::
+
+## References
+
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.

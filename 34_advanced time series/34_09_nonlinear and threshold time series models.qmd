@@ -1,0 +1,185 @@
+# Nonlinear and Threshold Time Series Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Traditional time series models like ARIMA assume the relationship between past and present values is strictly linear and constant over time. However, many real-world systems exhibit nonlinear dynamics—for example, economic cycles where expansions behave differently from recessions, or financial markets that display asymmetric volatility clustering.
+
+Nonlinear time series models relax the linearity assumption. A prominent class of nonlinear models is **Threshold Autoregressive (TAR)** models. These models assume that the data-generating process is linear within certain regimes, but the regime changes when a threshold variable crosses a certain value. Another key class of nonlinear models addresses volatility, such as **Autoregressive Conditional Heteroskedasticity (ARCH)** and **Generalized ARCH (GARCH)** models, which govern nonlinearity in the variance.
+
+---
+
+## Theoretical Foundations
+
+### Threshold Autoregressive (TAR) Models
+A two-regime TAR model of order $p$, denoted TAR(2; $p_1, p_2$), is defined as:
+$$ y_t = 
+\begin{cases} 
+\phi_0^{(1)} + \sum_{i=1}^{p_1} \phi_i^{(1)} y_{t-i} + \epsilon_t^{(1)}, & \text{if } s_{t-d} \le r \\
+\phi_0^{(2)} + \sum_{i=1}^{p_2} \phi_i^{(2)} y_{t-i} + \epsilon_t^{(2)}, & \text{if } s_{t-d} > r
+\end{cases} $$
+where $s_{t-d}$ is the state-determining variable (often a lagged value of the series itself, $y_{t-d}$, yielding a Self-Exciting TAR or SETAR), $r$ is the threshold value, $d$ is the delay parameter, and $\epsilon_t^{(j)}$ is the white noise specific to regime $j$.
+
+### Volatility Models
+
+#### 1. ARCH(p) Model
+The ARCH($p$) model proposed by Engle (1982) assumes that the conditional variance of the shock $\epsilon_t$ depends on its past squared values:
+$$ \epsilon_t = \sigma_t z_t, \quad z_t \sim \text{i.i.d. } \mathcal{N}(0, 1) $$
+$$ \sigma_t^2 = \omega + \sum_{i=1}^p \alpha_i \epsilon_{t-i}^2 $$
+where $\omega > 0$ and $\alpha_i \ge 0$ for all $i = 1, \dots, p$ to guarantee $\sigma_t^2 > 0$.
+
+#### 2. GARCH(p, q) Model
+Bollerslev (1986) generalized ARCH by allowing the conditional variance to depend on its own lags as well:
+$$ \sigma_t^2 = \omega + \sum_{i=1}^p \alpha_i \epsilon_{t-i}^2 + \sum_{j=1}^q \beta_j \sigma_{t-j}^2 $$
+where $\omega > 0, \alpha_i \ge 0, \beta_j \ge 0$. For the GARCH($p,q$) process to be covariance stationary, we require $\sum_{i=1}^p \alpha_i + \sum_{j=1}^q \beta_j < 1$. Under stationarity, the unconditional variance is:
+$$ \sigma^2 = \frac{\omega}{1 - \sum_{i=1}^p \alpha_i - \sum_{j=1}^q \beta_j} $$
+
+#### 3. Log-Likelihood Estimation
+Assuming conditionally Gaussian innovations $z_t \sim \mathcal{N}(0,1)$, the conditional log-likelihood function to be maximized with respect to the parameter vector $\boldsymbol{\theta} = (\omega, \alpha_1, \dots, \alpha_p, \beta_1, \dots, \beta_q)^T$ is:
+$$ \ln \mathcal{L}(\boldsymbol{\theta}) = -\frac{1}{2} \sum_{t=1}^T \left( \ln(2\pi) + \ln(\sigma_t^2) + \frac{\epsilon_t^2}{\sigma_t^2} \right) $$
+
+#### 4. Asymmetric Volatility Models
+Standard GARCH assumes that positive and negative shocks of the same magnitude have the identical impact on volatility. Financial markets, however, typically exhibit a **leverage effect** where negative shocks (bad news) trigger higher volatility than positive shocks (good news).
+
+*   **GJR-GARCH(1,1):**
+    Introduced by Glosten, Jagannathan, and Runkle (1993), it incorporates an indicator function $I_{t-1}$:
+    $$ \sigma_t^2 = \omega + \left( \alpha_1 + \gamma_1 I_{t-1} \right) \epsilon_{t-1}^2 + \beta_1 \sigma_{t-1}^2 $$
+    $$ I_{t-1} = \begin{cases} 1 & \text{if } \epsilon_{t-1} < 0 \\ 0 & \text{if } \epsilon_{t-1} \ge 0 \end{cases} $$
+    Here, a positive $\gamma_1$ captures the leverage effect.
+
+*   **EGARCH(1,1) (Exponential GARCH):**
+    Developed by Nelson (1991), EGARCH models the logarithm of the conditional variance, which eliminates the need to impose non-negativity constraints on parameters:
+    $$ \ln(\sigma_t^2) = \omega + \alpha_1 \left( \left| z_{t-1} \right| - \mathbb{E}[|z_{t-1}|] \right) + \gamma_1 z_{t-1} + \beta_1 \ln(\sigma_{t-1}^2) $$
+    where $z_t = \epsilon_t / \sigma_t$. For standard normal innovations, $\mathbb{E}[|z_t|] = \sqrt{2/\pi}$. The parameter $\gamma_1$ captures asymmetric leverage effects.
+
+---
+
+## Manual Step-by-Step Volatility Calculation
+
+Suppose we have a stationary GARCH(1,1) model with the parameters:
+$$ \omega = 0.05, \quad \alpha_1 = 0.15, \quad \beta_1 = 0.80 $$
+
+1.  **Unconditional Variance calculation:**
+    $$ \sigma^2 = \frac{\omega}{1 - \alpha_1 - \beta_1} = \frac{0.05}{1 - 0.15 - 0.80} = \frac{0.05}{0.05} = 1.0 $$
+
+2.  **Conditional Variance Update:**
+    Suppose at time $t-1$, we have:
+    - Standardized innovation: $z_{t-1} = -1.2$
+    - Conditional variance: $\sigma_{t-1}^2 = 0.8$
+    
+    First, find the shock value $\epsilon_{t-1}$:
+    $$ \epsilon_{t-1} = z_{t-1} \sigma_{t-1} = -1.2 \times \sqrt{0.8} \approx -1.0733 $$
+    $$ \epsilon_{t-1}^2 = z_{t-1}^2 \sigma_{t-1}^2 = (-1.2)^2 \times 0.8 = 1.44 \times 0.8 = 1.152 $$
+    
+    Second, calculate the next period's conditional variance $\sigma_t^2$:
+    $$ \begin{aligned}
+    \sigma_t^2 &= \omega + \alpha_1 \epsilon_{t-1}^2 + \beta_1 \sigma_{t-1}^2 \\
+    &= 0.05 + 0.15(1.152) + 0.80(0.8) \\
+    &= 0.05 + 0.1728 + 0.64 = 0.8628
+    \end{aligned} $$
+
+---
+
+## Practical Implementation
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(tsDyn)
+library(rugarch)
+set.seed(42)
+
+# --- Part 1: SETAR Estimation ---
+# Simulate a SETAR model
+n <- 200
+y <- numeric(n)
+y[1] <- 0
+for (t in 2:n) {
+  if (y[t-1] <= 0) {
+    y[t] <- 0.5 * y[t-1] + rnorm(1)
+  } else {
+    y[t] <- -1.5 * y[t-1] + rnorm(1)
+  }
+}
+
+# Estimate SETAR model
+tar_model <- setar(y, m = 1, d = 1, thDelay = 0)
+print(summary(tar_model))
+
+# --- Part 2: GARCH and EGARCH Estimation ---
+# Simulate returns with volatility clustering
+returns <- rnorm(n, mean = 0, sd = 1) * sqrt(cumprod(c(1, 1 + 0.1 * rnorm(n - 1)^2)))
+
+# Fit GARCH(1,1)
+spec_garch <- ugarchspec(
+  variance.model = list(model = "sGARCH", garchOrder = c(1, 1)),
+  mean.model = list(armaOrder = c(0, 0), include.mean = TRUE)
+)
+fit_garch <- ugarchfit(spec_garch, data = returns)
+print(fit_garch)
+
+# Fit EGARCH(1,1)
+spec_egarch <- ugarchspec(
+  variance.model = list(model = "eGARCH", garchOrder = c(1, 1)),
+  mean.model = list(armaOrder = c(0, 0), include.mean = TRUE)
+)
+fit_egarch <- ugarchfit(spec_egarch, data = returns)
+print(fit_egarch)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import statsmodels.api as sm
+from arch import arch_model
+
+np.random.seed(42)
+
+# --- Part 1: Nonlinear Mean Model ---
+n = 200
+y = np.zeros(n)
+for t in range(1, n):
+    if y[t-1] <= 0:
+        y[t] = 0.5 * y[t-1] + np.random.normal(0, 1)
+    else:
+        y[t] = -1.5 * y[t-1] + np.random.normal(0, 1)
+
+# Fit Markov Autoregression as a regime-switching alternative
+model_switching = sm.tsa.MarkovAutoregression(y, k_regimes=2, order=1, switching_ar=True)
+res_switching = model_switching.fit()
+print(res_switching.summary())
+
+# --- Part 2: GARCH and EGARCH Estimation ---
+# Simulate returns with volatility clustering
+returns = np.random.normal(0, 1, n)
+for t in range(1, n):
+    vol = np.sqrt(0.05 + 0.15 * returns[t-1]**2 + 0.80 * (returns[t-1]**2)) # simple proxy
+    returns[t] = np.random.normal(0, vol)
+
+# Fit GARCH(1,1)
+model_garch = arch_model(returns, vol='Garch', p=1, q=1, mean='Constant')
+res_garch = model_garch.fit(disp='off')
+print(res_garch.summary())
+
+# Fit EGARCH(1,1)
+model_egarch = arch_model(returns, vol='EGARCH', p=1, q=1, mean='Constant')
+res_egarch = model_egarch.fit(disp='off')
+print(res_egarch.summary())
+```
+:::
+
+## References
+
+- Engle, R. F. (1982). Autoregressive Conditional Heteroskedasticity with Estimates of the Variance of United Kingdom Inflation. *Econometrica*, 50(4), 987-1007.
+- Bollerslev, T. (1986). Generalized Autoregressive Conditional Heteroskedasticity. *Journal of Econometrics*, 31(3), 307-327.
+- Nelson, D. B. (1991). Conditional Heteroskedasticity in Asset Returns: A New Approach. *Econometrica*, 59(2), 347-370.
+- Glosten, L. R., Jagannathan, R., & Runkle, D. E. (1993). On the Relation between the Expected Value and the Volatility of the Nominal Excess Return on Stocks. *Journal of Finance*, 48(5), 1779-1801.
+- Shumway, R. H., & Stoffer, D. S. (2011). *Time Series Analysis and Its Applications: With R Examples* (3rd ed.). Springer.
+

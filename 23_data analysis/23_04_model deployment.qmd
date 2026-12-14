@@ -1,0 +1,183 @@
+# Model Deployment
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## The Mathematics of Deployment
+
+Deploying a model means exposing the learned predictive function $f(\mathbf{x})$ to external clients, typically as a REST API (Application Programming Interface). 
+
+If a model is trained as $f_{\boldsymbol{\theta}}(\mathbf{x})$, where $\boldsymbol{\theta}$ represents the vector of frozen, pre-computed model parameters (such as the weights and biases of a neural network or the split coefficients of a regression tree), the deployment phase freezes these parameters. The API receives an arbitrary input feature vector $\mathbf{x}_{\text{new}}$, evaluates the mapping:
+$$
+\hat{y} = f_{\boldsymbol{\theta}}(\mathbf{x}_{\text{new}})
+$$
+and returns the prediction $\hat{y}$ back to the client over a standard network protocol (typically HTTP).
+
+### Latency Decomposition
+
+In high-throughput production environments, reducing the total latency $L_{\text{total}}$ of a prediction request is paramount. The total latency is decomposed as:
+$$
+L_{\text{total}} = L_{\text{network}} + L_{\text{deserialize}} + L_{\text{inference}} + L_{\text{serialize}}
+$$
+where:
+- $L_{\text{network}}$ is the network transmission round-trip time (RTT) between the client and the API server.
+- $L_{\text{deserialize}}$ is the computational time required to parse the serialized request payload (e.g., JSON string) into a structured numerical vector or matrix.
+- $L_{\text{inference}}$ is the actual execution time of the forward-pass algorithm $f_{\boldsymbol{\theta}}(\mathbf{x}_{\text{new}})$ inside the memory of the runtime environment.
+- $L_{\text{serialize}}$ is the computational time required to format the output scalar or vector $\hat{y}$ back into a standard transmission format (e.g., JSON string).
+
+---
+
+### Serialization Formats
+
+To deploy a model without retraining, its state $f_{\boldsymbol{\theta}}$ must be written to disk. The choice of format depends on read/write speed, memory overhead, and language compatibility.
+
+#### R Serialization Formats
+- **RDS (`.rds`):** The default binary serialization format in R. It writes single R objects to disk using `saveRDS()` and retrieves them with `readRDS()`. While highly reliable, it is single-threaded and can be slow for large ensemble models.
+- **QS (`.qs`):** A modern alternative from the `qs` package (Quick Serialization). It is multithreaded and uses advanced compression algorithms to achieve dramatically lower $L_{\text{deserialize}}$ compared to RDS.
+
+#### Python Serialization Formats
+- **Pickle (`.pkl`):** The standard Python module for serializing objects. It is simple to use but vulnerable to arbitrary code execution if loading untrusted files.
+- **Joblib (`.joblib`):** Part of the Scikit-Learn utility stack. Joblib is optimized for models containing large numerical numpy arrays, using disk-mapping and compression strategies to minimize memory fragmentation during load time.
+
+---
+
+## Creating a REST API
+
+Below are side-by-side implementations of API servers in R and Python that load a mock serialized regression model and expose a `/predict` endpoint.
+
+::: {.panel-tabset group="language"}
+## R (Plumber)
+
+```{r}
+library(plumber)
+library(jsonlite)
+
+# Mock model object containing frozen coefficients
+# In production, load this from disk: model <- readRDS("model.rds")
+model_coef <- list(intercept = 10.5, slope = 2.5)
+
+#* @apiTitle Predictive Model API
+#* @apiDescription Exposes a simple linear regression model for low-latency inference.
+
+#* Predict the target variable given an input feature x
+#* @param x:numeric The feature value
+#* @post /predict
+#* @serializer json
+function(x) {
+  # Parse input values
+  input_val <- as.numeric(x)
+  
+  if (is.na(input_val)) {
+    return(list(error = "Invalid numerical input 'x'"))
+  }
+  
+  # Compute prediction: y_hat = beta_0 + beta_1 * x
+  y_hat <- model_coef$intercept + (model_coef$slope * input_val)
+  
+  # Return response structure
+  return(list(
+    prediction = y_hat,
+    status = "success"
+  ))
+}
+
+# Programmatic launcher (saved as run_api.R)
+# pr <- plumber::pr("app.R")
+# plumber::pr_run(pr, host = "0.0.0.0", port = 8000)
+```
+
+## Python (FastAPI)
+
+```{python}
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+import numpy as np
+
+# Mock model class containing frozen coefficients
+# In production, load this using joblib: model = joblib.load("model.joblib")
+class MockModel:
+    def __init__(self):
+        self.intercept = 10.5
+        self.slope = 2.5
+    
+    def predict(self, x: float) -> float:
+        return self.intercept + (self.slope * x)
+
+# Initialize API and model
+app = FastAPI(title="Predictive Model API", description="Low-latency inference engine")
+model = MockModel()
+
+# Define validation schema for input payload
+class InferenceRequest(BaseModel):
+    x: float
+
+# Define validation schema for output payload
+class InferenceResponse(BaseModel):
+    prediction: float
+    status: str
+
+@app.post("/predict", response_model=InferenceResponse)
+def predict(request: InferenceRequest):
+    try:
+        y_hat = model.predict(request.x)
+        return {
+            "prediction": y_hat,
+            "status": "success"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Launch with: uvicorn app:app --host 0.0.0.0 --port 8000
+```
+:::
+
+---
+
+## Containerization with Docker
+
+To prevent environment drift (the "it works on my machine" problem), models should be packaged inside containers. Docker isolates the operating system, language runtime, system libraries, and application packages.
+
+Here is a production-grade `Dockerfile` configuration for the Python FastAPI application.
+
+```dockerfile
+# Step 1: Use a lightweight official Python base image
+FROM python:3.9-slim
+
+# Step 2: Set environment variables to optimize Python runtime in a container
+# Prevent Python from writing .pyc files and force unbuffered output for clean logging
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+# Step 3: Create and set the working directory inside the container
+WORKDIR /app
+
+# Step 4: Install system dependencies (e.g., compilers if compiling C extensions)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Step 5: Copy dependency manifest and install packages
+# This step is done before copying the whole application to utilize Docker layer caching
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Step 6: Copy the application files (app.R, app.py, models, etc.) into the working directory
+COPY . .
+
+# Step 7: Expose the network port that the application listens on
+EXPOSE 8000
+
+# Step 8: Define the runtime entrypoint command
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+## References
+
+- Kevin P. Murphy. *Machine Learning: A Probabilistic Perspective*.
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.
+- Dean Abbott. *Applied Predictive Analytics*.

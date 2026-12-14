@@ -1,0 +1,95 @@
+# Introduction to Interpretable Machine Learning
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Introduction
+
+Machine learning models have achieved remarkable predictive performance across a wide range of applications, from computer vision to natural language processing and tabular data analysis. However, as these models become more complex, their inner workings become increasingly opaque. This phenomenon is often referred to as the "black box" problem.
+
+Interpretable Machine Learning (IML) is the extraction of relevant knowledge from a machine learning model concerning relationships either contained in data or learned by the model. The primary goal is to provide human-understandable explanations for the predictions made by these complex models.
+
+## Why Interpretability?
+
+Understanding *why* a model makes a specific prediction is crucial for several reasons:
+
+1. **Trust and Debugging**: If a model makes a mistake, we need to know why to fix it. Interpretability helps identify when a model relies on spurious correlations rather than true causal relationships.
+2. **Fairness and Ethics**: Interpretability allows us to check whether a model is making biased decisions based on sensitive attributes like race or gender.
+3. **Safety**: In critical applications such as healthcare or autonomous driving, we cannot deploy models blindly. We must ensure they behave logically.
+4. **Knowledge Discovery**: By interpreting a model, we might learn new patterns and relationships in the data that were previously unknown to domain experts.
+
+## Mathematical Foundation
+
+Let the dataset be $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$, where $\mathbf{x}_i \in \mathbb{R}^p$ represents the feature vector for the $i$-th instance, and $y_i$ is the corresponding target variable.
+
+A machine learning algorithm learns a function $\hat{f}: \mathbb{R}^p \rightarrow \mathbb{R}$ that maps features to predictions:
+$$ \hat{y} = \hat{f}(\mathbf{x}) $$
+
+In IML, we seek an explanation function $g$ that approximates $\hat{f}$ locally or globally, or we construct $\hat{f}$ such that it is inherently interpretable. 
+
+Interpretability is not a single mathematical construct; rather, it is measured by how well a human can comprehend the mapping $\hat{f}(\mathbf{x})$.
+
+### Taxonomy of Interpretability Methods
+
+1. **Intrinsic vs. Post-hoc Interpretability**:
+   - *Intrinsic*: Models that are considered interpretable by their simple structure, such as linear models, decision trees, and generalized additive models.
+   - *Post-hoc*: Application of interpretation methods after a model training process. Examples include Partial Dependence Plots (PDP) and SHAP values.
+
+2. **Global vs. Local Methods**:
+   - *Global*: Explain the average behavior of the model across the entire dataset. For instance, which features are most important overall?
+   - *Local*: Explain individual predictions. Why did the model predict that *this specific patient* has a high risk of heart disease?
+
+## Demonstrating the Need for Interpretability
+
+Let us train a complex model (Random Forest) on a simulated dataset and show that while it predicts well, its structure is difficult to parse without IML tools.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+n <- 500
+x1 <- rnorm(n)
+x2 <- rnorm(n)
+y <- 2 * x1 + x2^2 + rnorm(n, 0, 0.5)
+
+data <- data.frame(y, x1, x2)
+
+library(randomForest)
+rf_model <- randomForest(y ~ x1 + x2, data = data)
+
+# The model gives us predictions but no easy formula:
+head(predict(rf_model, data))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+
+np.random.seed(42)
+n = 500
+x1 = np.random.normal(size=n)
+x2 = np.random.normal(size=n)
+y = 2 * x1 + x2**2 + np.random.normal(0, 0.5, size=n)
+
+df = pd.DataFrame({'y': y, 'x1': x1, 'x2': x2})
+
+rf_model = RandomForestRegressor(n_estimators=100, random_state=42)
+rf_model.fit(df[['x1', 'x2']], df['y'])
+
+# Predictions are accessible, but the internal logic of 100 trees is obscure
+print(rf_model.predict(df[['x1', 'x2']].head()))
+```
+:::
+
+As seen above, the random forest easily fits the data, but it doesn't immediately tell us that $x_1$ has a linear effect and $x_2$ has a quadratic effect. We need IML techniques to extract this information.
+
+## References
+
+- Max Kuhn, Kjell Johnson. *Applied Predictive Modeling*.

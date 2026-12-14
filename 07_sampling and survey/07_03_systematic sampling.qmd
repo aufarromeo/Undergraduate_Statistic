@@ -1,0 +1,172 @@
+# Systematic Sampling
+
+Systematic sampling is a variation of random sampling where a researcher selects elements from a target population by selecting a random starting point and then choosing every $k$-th element in succession. 
+
+It is often used when a researcher has a physical list of the population (like a directory or a stack of medical records) or is sampling physical objects off an assembly line, where drawing a true Simple Random Sample (SRS) would be logistically difficult.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(survey)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+```
+
+## Mechanics and Design of Systematic Sampling
+
+In a systematic sampling design, the population of $N$ units is partitioned into $k$ clusters (or systematic samples) of size $n$, where $N = nk$ (assuming $N/n$ is an integer). 
+A random integer $r$ is drawn from $1$ to $k$. The sample consists of the units:
+$$\mathcal{S}_r = \{r, r+k, r+2k, \dots, r+(n-1)k\}$$
+
+The sample mean of the $r$-th systematic sample is:
+$$\bar{y}_{sy} = \bar{y}_r = \frac{1}{n} \sum_{j=0}^{n-1} y_{r+jk}$$
+
+The population mean is the average of these systematic sample means:
+$$\bar{Y} = \frac{1}{k} \sum_{r=1}^k \bar{y}_r$$
+
+---
+
+## Variance of Systematic Sampling and Intra-Cluster Correlation
+
+Unlike SRS, the variance of the systematic sample mean cannot be directly estimated from a single sample without assuming a model. The true variance of $\bar{y}_{sy}$ is:
+$$\text{Var}(\bar{y}_{sy}) = \frac{1}{k} \sum_{r=1}^k (\bar{y}_r - \bar{Y})^2$$
+
+This variance can be expressed in terms of the **Intra-class Correlation Coefficient ($\rho_{w}$)** among elements in the same systematic sample:
+$$\text{Var}(\bar{y}_{sy}) = \frac{S^2}{n} \left(\frac{N-1}{N}\right) [1 + (n-1)\rho_w]$$
+where $S^2$ is the overall population variance, and:
+$$\rho_w = \frac{2}{(n-1)(N-1)S^2} \sum_{r=1}^k \sum_{j < u} (y_{r+jk} - \bar{Y})(y_{r+uk} - \bar{Y})$$
+
+If the units in the population are in random order, then $\rho_w \approx 0$, and systematic sampling is equivalent to Simple Random Sampling:
+$$\text{Var}(\bar{y}_{sy}) \approx \text{Var}_{ran}(\bar{y}) = (1 - f)\frac{S^2}{n}$$
+
+---
+
+## Behavior under Different Population Structures
+
+The performance of systematic sampling relative to SRS and Stratified sampling depends strongly on the ordering of the population.
+
+### 1. Populations with Linear Trends
+If the population exhibits a linear trend, $y_i = i$, we can compute the variances of the estimators:
+* **Simple Random Sampling**: $\text{Var}_{ran}(\bar{y}) = \frac{(k-1)(N+1)}{12}$
+* **Stratified Random Sampling** (1 unit per stratum of size $k$): $\text{Var}_{st}(\bar{y}) = \frac{k^2 - 1}{12n}$
+* **Systematic Sampling**: $\text{Var}_{sy}(\bar{y}_{sy}) = \frac{k^2 - 1}{12}$
+
+For $n > 1$, we have:
+$$\text{Var}_{st}(\bar{y}) < \text{Var}_{sy}(\bar{y}_{sy}) < \text{Var}_{ran}(\bar{y})$$
+Systematic sampling is much more precise than SRS but less precise than stratified sampling.
+
+To eliminate the linear trend effect, several methods are available:
+* **Yates' End Corrections**: Weights the first and last sample members differently:
+  $$w_{\text{first}} = 1 + \frac{n(2i - k - 1)}{2(n-1)k}, \quad w_{\text{last}} = 1 - \frac{n(2i - k - 1)}{2(n-1)k}$$
+  where $i$ is the starting random number.
+* **Balanced Systematic Sampling** (Sethi, 1965): Equidistant pairs from the ends of each interval of size $2k$ are selected. For starting index $i$, we select:
+  $$\{i + 2jk, 2(j+1)k - i + 1\}, \quad j = 0, 1, \dots, \frac{n}{2}-1$$
+
+### 2. Populations with Periodic Variation
+If the population contains a periodic pattern (e.g., daily cycles in traffic or weekly sales), the effectiveness of systematic sampling depends heavily on the interval $k$.
+* If $k$ is an **integral multiple of the period**, the systematic sample will hit the same phase of the cycle in every stratum. This results in the least favorable case: the sample variance is high, and the estimator has poor precision.
+* If $k$ is an **odd multiple of the half-period**, successive deviations cancel out, yielding a highly precise estimator.
+
+### 3. Autocorrelated Populations
+For populations where the correlation between units $u$ steps apart ($\rho_u$) is positive and decreases as $u$ increases, we model the correlogram.
+#### Theorem (Cochran, 1946)
+If the correlogram $\rho_u$ is **positive, decreasing, and concave upwards** (i.e., $\rho_{u+1} + \rho_{u-1} - 2\rho_u \ge 0$), then:
+$$\text{Var}_{sy}(\bar{y}_{sy}) \le \text{Var}_{st}(\bar{y}) \le \text{Var}_{ran}(\bar{y})$$
+for any sample size.
+
+---
+
+## Manual Step-by-Step Calculation
+
+Let $N = 6$ and $n = 2$, which implies $k = 3$. The population values are: $\mathcal{U} = \{2, 5, 8, 11, 14, 17\}$.
+The 3 possible systematic samples are:
+1. $r = 1 \implies \mathcal{S}_1 = \{2, 11\}$ with mean $\bar{y}_1 = 6.5$
+2. $r = 2 \implies \mathcal{S}_2 = \{5, 14\}$ with mean $\bar{y}_2 = 9.5$
+3. $r = 3 \implies \mathcal{S}_3 = \{8, 17\}$ with mean $\bar{y}_3 = 12.5$
+
+* **Population Mean**: $\bar{Y} = \frac{2 + 5 + 8 + 11 + 14 + 17}{6} = 9.5$
+* **Population Variance**: $S^2 = 31.5$
+* **True Systematic Sampling Variance**:
+  $$\text{Var}(\bar{y}_{sy}) = \frac{1}{3} \sum_{r=1}^3 (\bar{y}_r - 9.5)^2 = \frac{(6.5 - 9.5)^2 + (9.5 - 9.5)^2 + (12.5 - 9.5)^2}{3} = \frac{9 + 0 + 9}{3} = 6.0$$
+* **Comparison with SRS**:
+  $$\text{Var}_{ran}(\bar{y}) = \left(1 - \frac{2}{6}\right)\frac{31.5}{2} = \frac{2}{3} \times 15.75 = 10.5$$
+  Here, systematic sampling is significantly more precise than SRS ($6.0 < 10.5$) because the population has a rising trend.
+
+---
+
+## Interchangeable R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+N <- 1000
+n <- 50
+k <- N / n # k = 20
+
+# Simulate a population with a linear trend and noise
+pop_data <- 1:N * 0.1 + rnorm(N, mean = 0, sd = 5)
+
+# Choose a random start between 1 and k
+start_idx <- sample(1:k, 1)
+
+# Draw systematic sample
+sys_indices <- seq(start_idx, N, by = k)
+sys_sample <- pop_data[sys_indices]
+
+# Estimates (treating it as SRS as approximation for variance)
+mean_est <- mean(sys_sample)
+var_est <- (1 - n/N) * var(sys_sample) / n
+
+cat("True Population Mean:", mean(pop_data), "\n")
+cat("Systematic Sample Mean:", mean_est, "\n")
+cat("Approximate SE (treating as SRS):", sqrt(var_est), "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(42)
+N = 1000
+n = 50
+k = int(N / n) # k = 20
+
+# Simulate a population with a linear trend and noise
+pop_data = np.arange(1, N + 1) * 0.1 + np.random.normal(loc=0, scale=5, size=N)
+
+# Choose a random start between 0 and k-1 (Python is 0-indexed)
+start_idx = np.random.randint(0, k)
+
+# Draw systematic sample
+sys_indices = np.arange(start_idx, N, k)
+sys_sample = pop_data[sys_indices]
+
+# Estimates
+mean_est = np.mean(sys_sample)
+s2_sample = np.var(sys_sample, ddof=1)
+fpc = 1.0 - (n / N)
+var_est = fpc * (s2_sample / n)
+
+print(f"True Population Mean: {np.mean(pop_data):.4f}")
+print(f"Systematic Sample Mean: {mean_est:.4f}")
+print(f"Approximate SE (treating as SRS): {np.sqrt(var_est):.4f}")
+```
+:::
+
+## References
+
+- Cochran, W. G. (1977). *Sampling Techniques* (3rd ed.). John Wiley & Sons.
+- Scheaffer, R. L., Mendenhall, W., Ott, R. L., & Gerow, K. G. (2012). *Elementary Survey Sampling* (7th ed.). Cengage Learning.
+- Bellhouse, D. R., & Rao, J. N. K. (1975). Systematic sampling in the presence of a trend. *Biometrika*, 62(3), 695-697.
+- Latpate, R., Kshirsagar, J., Gupta, V. K., & Chandra, G. (2020). *Advanced Sampling Methods*. Springer.
+

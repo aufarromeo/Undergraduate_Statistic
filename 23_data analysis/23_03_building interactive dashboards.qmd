@@ -1,0 +1,179 @@
+# Building Interactive Dashboards
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## The Theory of Interactive Analytics
+
+Interactive dashboards bridge the gap between complex statistical models and end-users. Instead of static reports, users can filter dimensions, tune parameters, and view dynamic visualizations.
+
+### Reactive Graph Theory
+
+Under the hood, modern reactive web frameworks construct a **Directed Acyclic Graph (DAG)** to manage dependencies and trigger updates. The nodes of this DAG are categorized into:
+
+1. **Reactive Sources (Inputs, $\mathbf{x}(t)$):** User-facing controls (sliders, text inputs) that trigger invalidation events when changed.
+2. **Reactive Conductors (Intermediate Expressions, $\mathbf{w}(t)$):** Functions that depend on inputs, perform calculations, and cache their results. They only re-evaluate if their parent nodes are invalidated.
+3. **Reactive Sinks (Outputs/Observers, $\mathbf{y}(t)$):** Endpoints that render plots, tables, or text. They cannot be read by other reactive nodes and only write to the client interface.
+
+Mathematically, the state of the system is updated via topological sorting of the DAG:
+$$
+\mathbf{y}_j(t) = f_j\left(\mathbf{w}_1(\mathbf{x}), \dots, \mathbf{w}_k(\mathbf{x})\right)
+$$
+When an input $x_i$ changes:
+1. An invalidation signal propagates downstream through the edges of the DAG.
+2. Affected intermediate nodes $\mathbf{w}$ and output sinks $\mathbf{y}$ are marked as "dirty".
+3. The framework re-evaluates the dirty nodes in topological order, ensuring each node is computed exactly once per transaction.
+
+---
+
+### Caching and Isolation Mechanisms
+
+Recomputing large datasets or updating models on every minor keystroke leads to laggy interfaces. Two techniques resolve this:
+
+#### 1. Isolation / Event Triggering
+Isolation separates a reactive dependency from the graph. For instance, rather than updating a plot on every slider movement, we wrap the calculation in a trigger that only runs when a user clicks a "Submit" button.
+
+#### 2. Caching
+Caching stores the outputs of expensive computations given specific input signatures.
+- **Data Caching:** Caches dataframes, queries, or API calls. If the inputs match a previous call, the cached result is returned immediately without reading from the database or disk.
+- **Resource Caching:** Caches persistent objects that are expensive to initialize and should not be duplicated (e.g., Tensorflow sessions, database connection pools, or pre-trained random forest models).
+
+---
+
+## Dashboard Paradigms
+
+::: {.panel-tabset group="language"}
+## R (Shiny)
+
+Shiny builds reactive apps using explicit reactive graphs. 
+- Use `reactive()` to create intermediate expressions that cache their values until inputs change.
+- Use `eventReactive()` or `observeEvent()` to isolate calculations until an event (like an action button click) occurs.
+
+```{r}
+library(shiny)
+library(ggplot2)
+library(dplyr)
+
+ui <- fluidPage(
+  titlePanel("Interactive Dashboard with Reactive Caching"),
+  sidebarLayout(
+    sidebarPanel(
+      numericInput("obs", "Number of Observations:", value = 500, min = 10, max = 5000),
+      sliderInput("mean", "Mean of Distribution:", min = -10, max = 10, value = 0),
+      actionButton("update", "Generate & Analyze")
+    ),
+    mainPanel(
+      plotOutput("distPlot"),
+      verbatimTextOutput("summaryText")
+    )
+  )
+)
+
+server <- function(input, output) {
+  
+  # Reactive conductor: cache generated data, updating ONLY when the button is clicked
+  data_expr <- eventReactive(input$update, {
+    # Simulating computationally expensive generation
+    Sys.sleep(0.5) 
+    data.frame(val = rnorm(input$obs, mean = input$mean, sd = 1))
+  }, ignoreNULL = FALSE) # Run initially on startup
+  
+  # Reactive conductor for summary stats
+  summary_expr <- reactive({
+    data_expr() |>
+      summarise(
+        Mean = mean(val),
+        SD = sd(val),
+        N = n()
+      )
+  })
+
+  # Render Plot Sink
+  output$distPlot <- renderPlot({
+    df <- data_expr()
+    ggplot(df, aes(x = val)) +
+      geom_histogram(binwidth = 0.2, fill = "steelblue", color = "white") +
+      theme_minimal() +
+      labs(title = "Histogram of Simulated Normal Distribution", x = "Value", y = "Frequency")
+  })
+  
+  # Render Summary Text Sink
+  output$summaryText <- renderPrint({
+    summary_expr()
+  })
+}
+
+# Run the app:
+# shinyApp(ui = ui, server = server)
+```
+
+## Python (Streamlit)
+
+Streamlit runs script execution from top to bottom on every change. To prevent performance degradation, it uses decorators for caching:
+- `@st.cache_data`: Caches dataframe queries, data transformation, and numeric computation.
+- `@st.cache_resource`: Caches machine learning models, database connections, or global state.
+
+```{python}
+import streamlit as st
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import time
+
+st.title("Interactive Dashboard with Reactive Caching")
+
+# Input controls in the sidebar
+n_obs = st.sidebar.number_input("Number of Observations:", min_value=10, max_value=5000, value=500)
+mean_val = st.sidebar.slider("Mean of Distribution:", min_value=-10.0, max_value=10.0, value=0.0)
+trigger_btn = st.sidebar.button("Generate & Analyze")
+
+# Cache data loading/simulating function
+@st.cache_data
+def generate_expensive_data(n, mean):
+    time.sleep(0.5) # Simulate expensive computation
+    return pd.DataFrame({'val': np.random.normal(loc=mean, scale=1.0, size=n)})
+
+# Initialize session state to handle button triggers
+if 'data' not in st.session_state:
+    st.session_state['data'] = generate_expensive_data(500, 0.0)
+
+# Update session state data only when button is clicked
+if trigger_btn:
+    st.session_state['data'] = generate_expensive_data(n_obs, mean_val)
+
+df = st.session_state['data']
+
+# Cache summary statistics extraction
+@st.cache_data
+def get_summary_stats(data_frame):
+    return {
+        'Mean': data_frame['val'].mean(),
+        'SD': data_frame['val'].std(),
+        'N': len(data_frame)
+    }
+
+stats_dict = get_summary_stats(df)
+
+# Render visualization
+fig, ax = plt.subplots()
+ax.hist(df['val'], bins=30, color='steelblue', edgecolor='white')
+ax.set_title("Histogram of Simulated Normal Distribution")
+ax.set_xlabel("Value")
+ax.set_ylabel("Frequency")
+st.pyplot(fig)
+
+# Render text
+st.write("### Summary Statistics")
+st.write(stats_dict)
+```
+:::
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.
+- Dean Abbott. *Applied Predictive Analytics*.

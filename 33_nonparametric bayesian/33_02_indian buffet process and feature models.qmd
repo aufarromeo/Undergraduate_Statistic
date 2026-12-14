@@ -1,0 +1,230 @@
+# Indian Buffet Process and Feature Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Intuition and Theoretical Foundation
+
+While the Dirichlet Process (DP) and Chinese Restaurant Process (CRP) are designed for clustering (where each observation belongs to exactly one group), many statistical applications require **latent feature models**. In these models, each object can simultaneously possess a set of binary features or attributes (e.g., a patient having multiple medical conditions).
+
+The **Indian Buffet Process (IBP)** is a nonparametric Bayesian prior over binary matrices with a finite number of rows (objects) and an infinite number of columns (features). It allows the data to dictate both the number of features and which objects possess them, ensuring that only a finite subset of features is active for any finite sample size $N$.
+
+---
+
+### Infinite Binary Matrix Representation
+
+Let $Z$ be an $N \times K$ binary matrix, where $Z_{i,k} = 1$ if object $i$ has feature $k$, and $0$ otherwise. 
+To construct a prior over matrices where $K \to \infty$, we assign independent beta priors to the feature probabilities $\pi_k$:
+$$
+\begin{aligned}
+\pi_k \mid \alpha &\sim \text{Beta}\left(\frac{\alpha}{K}, 1\right), \quad k = 1, \dots, K \\
+Z_{i,k} \mid \pi_k &\sim \text{Bernoulli}(\pi_k), \quad i = 1, \dots, N
+\end{aligned}
+$$
+
+Letting $K \to \infty$ defines the Indian Buffet Process. The resulting matrix $Z$ is sparse: the number of active features (features possessed by at least one object) is finite with probability 1.
+
+#### Equivalence Classes and Prior Probability
+Because the ordering of the columns has no physical meaning, we define an equivalence class $[Z]$ by grouping matrices that are identical under column permutation. The prior probability of $[Z]$ under the IBP is:
+$$ P([Z]) = \frac{\alpha^{K^+}}{\prod_{h=1}^{2^N-1} K_h!} \exp\left(-\alpha H_N\right) \prod_{k=1}^{K^+} \frac{(N - m_k)! (m_k - 1)!}{N!} $$
+where:
+*   $K^+$ is the number of active features (columns containing at least one 1).
+*   $m_k = \sum_{i=1}^N Z_{i,k}$ is the number of objects possessing feature $k$.
+*   $H_N = \sum_{i=1}^N \frac{1}{i}$ is the $N$-th harmonic number.
+*   $K_h$ is the number of columns in $Z$ that share the same history $h \in \{0, 1\}^N \setminus \{0^N\}$ (a history is a binary vector representing the sequence of assignments across all $N$ objects).
+
+---
+
+### The Culinary Analogy
+The generative process of the IBP is defined by the following metaphor:
+1.  **First Customer:** Enters an Indian buffet with an infinite line of dishes. The customer samples $K_1 \sim \text{Poisson}(\alpha)$ dishes.
+2.  **$i$-th Customer:** For each of the dishes previously sampled by other customers, customer $i$ decides to sample it with probability:
+    $$ P(Z_{i,k} = 1 \mid Z_{1:(i-1),k}) = \frac{m_k}{i} $$
+    where $m_k$ is the number of previous customers who sampled dish $k$.
+    After tasting these dishes, the customer samples $K_i^{(new)} \sim \text{Poisson}\left(\frac{\alpha}{i}\right)$ completely new dishes.
+
+#### Properties of the IBP
+*   **Logarithmic Feature Growth:** The total number of active features $K^+$ after $N$ objects is Poisson distributed:
+    $$ K^+ \sim \text{Poisson}\left(\alpha H_N\right) $$
+    Since $H_N \approx \ln(N) + \gamma$ (where $\gamma \approx 0.5772$ is the Euler-Mascheroni constant), the expected number of active features grows logarithmically:
+    $$ \mathbb{E}[K^+] \approx \alpha \ln(N) $$
+*   **Poisson Row Density:** The number of features possessed by any single object is Poisson distributed with mean $\alpha$.
+
+---
+
+### Posterior Gibbs Sampling calculations
+In a typical latent feature model, the observed data matrix $X$ ($N \times D$) is modeled as:
+$$ X = Z W + E $$
+where $W$ ($K \times D$) is the feature weight matrix, and $E$ is Gaussian noise.
+
+To perform MCMC inference, we compute the conditional posterior for each entry $Z_{i,k}$:
+$$ P(Z_{i,k} = 1 \mid Z_{-i,k}, X) \propto P(Z_{i,k} = 1 \mid Z_{-i,k}) P(X \mid Z) $$
+where $Z_{-i,k}$ denotes all matrix entries except $Z_{i,k}$. 
+
+The conditional prior probability of $Z_{i,k}$ is:
+*   For previously active features (where $m_{-i,k} > 0$):
+    $$ P(Z_{i,k} = 1 \mid Z_{-i,k}) = \frac{m_{-i,k}}{N} $$
+    where $m_{-i,k} = \sum_{j \neq i} Z_{j,k}$.
+*   For new features: Customer $i$ is associated with a Poisson number of new features, $K_i^{(new)} \sim \text{Poisson}\left(\frac{\alpha}{N}\right)$.
+
+---
+
+## Implementation
+
+We will implement:
+1.  A simulator for the Indian Buffet Process.
+2.  A function to compute the exact log-probability of the equivalence class $[Z]$ of a binary matrix.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(42)
+
+# 1. Simulate Indian Buffet Process
+simulate_ibp <- function(N, alpha) {
+  K_new <- rpois(1, alpha)
+  if (K_new > 0) {
+    Z <- matrix(1, nrow = 1, ncol = K_new)
+  } else {
+    Z <- matrix(nrow = 1, ncol = 0)
+  }
+  
+  for (i in 2:N) {
+    current_K <- ncol(Z)
+    new_row <- numeric(current_K)
+    
+    if (current_K > 0) {
+      m_k <- colSums(Z)
+      prob_tasting <- m_k / i
+      new_row <- rbinom(current_K, size = 1, prob = prob_tasting)
+    }
+    
+    K_new <- rpois(1, alpha / i)
+    if (K_new > 0) {
+      new_row <- c(new_row, rep(1, K_new))
+      Z <- cbind(Z, matrix(0, nrow = nrow(Z), ncol = K_new))
+    }
+    Z <- rbind(Z, new_row)
+  }
+  return(Z)
+}
+
+# 2. Compute Prior Log-Probability P([Z])
+ibp_log_prob <- function(Z, alpha) {
+  N <- nrow(Z)
+  m_k <- colSums(Z)
+  active <- m_k > 0
+  m_k <- m_k[active]
+  K_plus <- sum(active)
+  
+  H_N <- sum(1 / (1:N))
+  
+  # Group identical column histories to compute K_h
+  if (K_plus > 0) {
+    col_strings <- apply(Z[, active, drop = FALSE], 2, paste, collapse = "")
+    hist_counts <- table(col_strings)
+    term_kh <- -sum(log(factorial(hist_counts)))
+  } else {
+    term_kh <- 0
+  }
+  
+  term_alpha <- K_plus * log(alpha)
+  term_harmonic <- -alpha * H_N
+  term_gamma <- sum(lfactorial(N - m_k) + lfactorial(m_k - 1) - lfactorial(N))
+  
+  return(term_alpha + term_kh + term_harmonic + term_gamma)
+}
+
+# Test simulations
+N_val <- 10
+alpha_val <- 3.0
+Z_matrix <- simulate_ibp(N_val, alpha_val)
+log_prob <- ibp_log_prob(Z_matrix, alpha_val)
+
+cat("Simulated Feature Matrix Z:\n")
+print(Z_matrix)
+cat("\nTotal features generated:", ncol(Z_matrix), "\n")
+cat("Log-prior probability P([Z]):", round(log_prob, 4), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import math
+from collections import Counter
+
+# 1. Simulate Indian Buffet Process
+def simulate_ibp(N, alpha, random_state=42):
+    np.random.seed(random_state)
+    K_new = np.random.poisson(alpha)
+    Z = np.ones((1, K_new), dtype=int) if K_new > 0 else np.zeros((1, 0), dtype=int)
+    
+    for i in range(2, N + 1):
+        current_K = Z.shape[1]
+        if current_K > 0:
+            m_k = np.sum(Z, axis=0)
+            prob_tasting = m_k / i
+            new_row_old_dishes = np.random.binomial(1, prob_tasting)
+        else:
+            new_row_old_dishes = np.array([], dtype=int)
+            
+        K_new = np.random.poisson(alpha / i)
+        if K_new > 0:
+            new_row_new_dishes = np.ones(K_new, dtype=int)
+            new_row = np.concatenate([new_row_old_dishes, new_row_new_dishes])
+            zero_pad = np.zeros((Z.shape[0], K_new), dtype=int)
+            Z = np.hstack([Z, zero_pad])
+        else:
+            new_row = new_row_old_dishes
+            
+        Z = np.vstack([Z, new_row])
+    return Z
+
+# 2. Compute Prior Log-Probability P([Z])
+def ibp_log_prob(Z, alpha):
+    N, K = Z.shape
+    m_k = np.sum(Z, axis=0)
+    active = m_k > 0
+    m_k = m_k[active]
+    K_plus = len(m_k)
+    
+    H_N = sum(1.0 / i for i in range(1, N + 1))
+    
+    if K_plus > 0:
+        # Group identical column histories to compute K_h
+        col_strings = ["".join(map(str, Z[:, k])) for k in range(K) if active[k]]
+        hist_counts = Counter(col_strings)
+        term_kh = -sum(math.log(math.factorial(c)) for c in hist_counts.values())
+    else:
+        term_kh = 0.0
+        
+    term_alpha = K_plus * math.log(alpha)
+    term_harmonic = -alpha * H_N
+    term_gamma = sum(math.lgamma(N - mk + 1) + math.lgamma(mk) - math.lgamma(N + 1) for mk in m_k)
+    
+    return term_alpha + term_kh + term_harmonic + term_gamma
+
+# Test simulations
+N_val = 10
+alpha_val = 3.0
+Z_matrix = simulate_ibp(N_val, alpha_val)
+log_prob = ibp_log_prob(Z_matrix, alpha_val)
+
+print("Simulated Feature Matrix Z:")
+print(Z_matrix)
+print(f"\nTotal features generated: {Z_matrix.shape[1]}")
+print(f"Log-prior probability P([Z]): {np.round(log_prob, 4)}")
+```
+:::
+
+## References
+
+- Peter Müller and Abel Rodriguez. *Nonparametric Bayesian Inference*.
+- Peter Müller, Riten Mitra. *Bayesian Nonparametric Inference - Why and How*.

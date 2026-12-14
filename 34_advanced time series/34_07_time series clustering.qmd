@@ -1,0 +1,325 @@
+# Time Series Clustering
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Unlike time series classification—where labeled training examples guide decision boundaries—time series clustering partitions an unlabeled collection of sequences $\{X_1, \dots, X_N\}$ into homogeneous groups based purely on structural similarity. Clustering is central to exploratory pattern discovery in finance, genomics, energy load profiling, and sensor telemetry.
+
+---
+
+## Mathematical Foundations
+
+### 1. Time-Series Dissimilarity Matrices and Centroid Breakdown
+
+Given $N$ sequences $\{X_1, \dots, X_N\}$, distance-based clustering begins by constructing a symmetric $N \times N$ dissimilarity matrix:
+
+$$ \mathbf{D} = \left[d(X_i, X_j)\right]_{i,j=1}^{N}, \qquad d_{ii} = 0, \qquad d_{ij} = d_{ji} \ge 0 $$
+
+While Euclidean distance $d_{\text{Euc}}(X_i, X_j) = \|X_i - X_j\|_2$ runs in linear time, it breaks down under temporal shifts and local warping. Equally critical, standard **$K$-Means fails conceptually** when applied to misaligned series: the pointwise arithmetic mean $\bar{X}_t = \frac{1}{|C_k|}\sum_{X_i \in C_k} X_{i,t}$ averages peaks with troughs across shifted curves, producing flattened or distorted bimodal "centroids" that resemble no actual cluster member.
+
+Two principled remedies preserve shape fidelity:
+
+1. **Medoid Representatives (PAM):** Restrict each cluster center $m_k$ to be an actual observed series from the dataset, avoiding synthetic pointwise averaging altogether.
+2. **DTW Barycenter Averaging (DBA; Petitjean et al., 2011):** Iteratively refines a synthetic barycenter $\bar{\mathbf{c}}$ by averaging only those coordinates $(X_{i,t})$ warped onto each barycenter index $c_s$ along optimal DTW paths, minimizing the Fréchet objective $\sum_{X_i \in C_k} \operatorname{DTW}(X_i, \bar{\mathbf{c}})^2$.
+
+### 2. Partitioning Around Medoids ($K$-Medoids / PAM)
+
+**PAM** (Kaufman & Rousseeuw, 1990) chooses $K$ representative medoids $\mathcal{M} = \{m_1, \dots, m_K\} \subset \{X_1, \dots, X_N\}$ and assigns each series $X_i$ to its nearest medoid $c(i) = \arg\min_{k \in \{1,\dots,K\}} d(X_i, m_k)$ to minimize total intra-cluster dissimilarity:
+
+$$ \min_{\mathcal{M},\, \{C_k\}} \sum_{k=1}^{K} \sum_{X_i \in C_k} d(X_i, m_k) $$
+
+PAM proceeds in two phases using only the precomputed dissimilarity matrix $\mathbf{D}$:
+- **Build Phase:** Greedily selects $K$ initial medoids (first choosing the overall medoid minimizing $\sum_j d_{ij}$, then adding points that maximally reduce total distance).
+- **Swap Phase:** Iteratively tests replacing each current medoid $m_k$ with a non-medoid $X_h$ (or recomputing the best medoid within each cluster) and accepts updates that strictly reduce the total objective until convergence.
+
+### 3. Hierarchical Agglomerative Clustering
+
+Hierarchical clustering avoids specifying $K$ upfront by building a nested merge tree (dendrogram) from $\mathbf{D}$. Starting from $N$ singleton clusters, each step merges the pair $(A, B)$ minimizing an inter-cluster linkage criterion:
+
+- **Average Linkage (UPGMA):**
+  $$ d_{\text{avg}}(A, B) = \frac{1}{|A|\,|B|} \sum_{X_i \in A} \sum_{X_j \in B} d(X_i, X_j) $$
+- **Complete Linkage:**
+  $$ d_{\text{comp}}(A, B) = \max_{X_i \in A,\, X_j \in B} d(X_i, X_j) $$
+- **Ward's Criterion:** Minimizes the increase in within-cluster sum of squared dissimilarities upon merging $A$ and $B$:
+  $$ \Delta(A, B) = \frac{|A|\,|B|}{|A| + |B|} \, \|\bar{A} - \bar{B}\|^2 $$
+  (generalized to arbitrary dissimilarity matrices $\mathbf{D}$ via Lance–Williams recursive updates, i.e., `ward.D2`).
+
+### 4. Cluster Validation via Silhouette Coefficient
+
+To quantify cluster quality and choose $K$, the **Silhouette coefficient** (Rousseeuw, 1987) compares intra-cluster cohesion $a(i)$ against nearest-neighbor cluster separation $b(i)$ for each series $X_i \in C_k$ ($|C_k| > 1$):
+
+$$ a(i) = \frac{1}{|C_k| - 1} \sum_{\substack{j \in C_k \\ j \neq i}} d(X_i, X_j), \qquad b(i) = \min_{C_m \neq C_k} \frac{1}{|C_m|} \sum_{j \in C_m} d(X_i, X_j) $$
+
+$$ s(i) = \frac{b(i) - a(i)}{\max\{a(i),\, b(i)\}} \in [-1, 1] $$
+
+Values near $+1$ indicate well-separated, cohesive clusters, values near $0$ sit on cluster boundaries, and negative values indicate likely misassignment. The global average $\bar{S} = \frac{1}{N}\sum_{i=1}^N s(i)$ summarizes overall partition quality.
+
+---
+
+## Step-by-Step Manual Calculation
+
+Suppose we have $N = 4$ short time series $\{S_1, S_2, S_3, S_4\}$ with symmetric pairwise DTW distance matrix:
+
+$$ \mathbf{D} = \begin{pmatrix} 0 & 2 & 8 & 10 \\ 2 & 0 & 9 & 11 \\ 8 & 9 & 0 & 3 \\ 10 & 11 & 3 & 0 \end{pmatrix} $$
+
+where $(S_1, S_2)$ are close ($d_{12} = 2$) and $(S_3, S_4)$ are close ($d_{34} = 3$). Evaluate $K = 2$ PAM clustering for candidate medoids $\mathcal{M} = \{S_1, S_3\}$ and compute the Silhouette width $s(1)$ by hand.
+
+1. **Assign Each Series to Its Nearest Medoid in $\{S_1, S_3\}$:**
+   - $S_1$: $\min\{d(S_1, S_1) = 0,\; d(S_1, S_3) = 8\} = 0 \implies$ assigned to $C_1$ (medoid $S_1$).
+   - $S_2$: $\min\{d(S_2, S_1) = 2,\; d(S_2, S_3) = 9\} = 2 \implies$ assigned to $C_1$ (medoid $S_1$).
+   - $S_3$: $\min\{d(S_3, S_1) = 8,\; d(S_3, S_3) = 0\} = 0 \implies$ assigned to $C_2$ (medoid $S_3$).
+   - $S_4$: $\min\{d(S_4, S_1) = 10,\; d(S_4, S_3) = 3\} = 3 \implies$ assigned to $C_2$ (medoid $S_3$).
+
+   This yields clusters $C_1 = \{S_1, S_2\}$ and $C_2 = \{S_3, S_4\}$.
+
+2. **Compute Total PAM Objective Cost:**
+   $$ \text{Cost}(\{S_1, S_3\}) = d(S_1, S_1) + d(S_2, S_1) + d(S_3, S_3) + d(S_4, S_3) = 0 + 2 + 0 + 3 = 5 $$
+   (For comparison, poor candidate medoids $\{S_1, S_2\}$ force $S_3$ and $S_4$ to pay costs $8$ and $10$, yielding $\text{Cost}(\{S_1, S_2\}) = 0 + 0 + 8 + 10 = 18 > 5$.)
+
+3. **Compute the Silhouette Width $s(1)$ for $S_1 \in C_1$:**
+   - **Cohesion $a(1)$** (average distance from $S_1$ to all other members of $C_1 = \{S_1, S_2\}$):
+     $$ a(1) = \frac{1}{2 - 1} d(S_1, S_2) = 2 $$
+   - **Separation $b(1)$** (average distance from $S_1$ to the nearest competing cluster $C_2 = \{S_3, S_4\}$):
+     $$ b(1) = \frac{d(S_1, S_3) + d(S_1, S_4)}{2} = \frac{8 + 10}{2} = 9 $$
+   - **Silhouette coefficient $s(1)$:**
+     $$ s(1) = \frac{b(1) - a(1)}{\max\{a(1),\, b(1)\}} = \frac{9 - 2}{\max\{2,\, 9\}} = \frac{7}{9} \approx 0.7778 $$
+
+   Similarly, $s(2) = \frac{(9+11)/2 - 2}{10} = 0.8000$, $s(3) = \frac{(8+9)/2 - 3}{8.5} \approx 0.6471$, and $s(4) = \frac{(10+11)/2 - 3}{10.5} \approx 0.7143$, giving an average Silhouette score of $\bar{S} \approx 0.7348$.
+
+---
+
+## Practical Implementation
+
+Below we verify the $4 \times 4$ manual PAM and Silhouette calculations, compute a pairwise DTW distance matrix on 12 phase-shifted synthetic series using a self-contained dynamic programming helper, compare **DTW PAM**, **DTW Hierarchical Clustering**, and **Euclidean PAM**, and visualize the recovered clusters.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(cluster)
+
+# Self-contained DTW distance helper (dependency-free)
+dtw_dist <- function(x, y, window = Inf) {
+  n <- length(x); m <- length(y)
+  D <- matrix(Inf, nrow = n + 1, ncol = m + 1)
+  D[1, 1] <- 0
+  for (i in seq_len(n)) {
+    j_min <- max(1, i - window)
+    j_max <- min(m, i + window)
+    for (j in j_min:j_max) {
+      D[i + 1, j + 1] <- abs(x[i] - y[j]) + min(D[i, j + 1], D[i + 1, j], D[i, j])
+    }
+  }
+  D[n + 1, m + 1]
+}
+
+# Custom PAM solver operating on any symmetric distance matrix D
+pam_custom <- function(D, k = 2, max_iter = 50) {
+  n <- nrow(D)
+  medoids <- which.min(rowSums(D))
+  while (length(medoids) < k) {
+    cur_d <- apply(D[, medoids, drop = FALSE], 1, min)
+    gains <- seq_len(n) |>
+      sapply(\(cand) if (cand %in% medoids) -Inf else sum(pmax(0, cur_d - D[, cand])))
+    medoids <- c(medoids, which.max(gains))
+  }
+  for (iter in seq_len(max_iter)) {
+    assign <- apply(D[, medoids, drop = FALSE], 1, which.min)
+    new_medoids <- seq_len(k) |>
+      sapply(\(c_id) {
+        members <- which(assign == c_id)
+        members[which.min(rowSums(D[members, members, drop = FALSE]))]
+      })
+    if (setequal(new_medoids, medoids)) break
+    medoids <- sort(new_medoids)
+  }
+  assign <- apply(D[, medoids, drop = FALSE], 1, which.min)
+  cost <- sum(sapply(seq_len(n), \(i) D[i, medoids[assign[i]]]))
+  list(medoids = medoids, clustering = assign, cost = cost)
+}
+
+# --- Part 1: Verify 4x4 Manual PAM & Silhouette Calculation ---
+D4 <- matrix(c(
+  0,  2,  8, 10,
+  2,  0,  9, 11,
+  8,  9,  0,  3,
+ 10, 11,  3,  0
+), nrow = 4, byrow = TRUE)
+
+pam4 <- pam_custom(D4, k = 2)
+sil4 <- cluster::silhouette(pam4$clustering, as.dist(D4))
+cat(sprintf("Manual 4x4 PAM -> Medoids: (%s) | Total Cost: %.1f | s(1): %.4f\n",
+            paste(pam4$medoids, collapse = ", "), pam4$cost, sil4[1, "sil_width"]))
+
+# --- Part 2: DTW Clustering vs. Euclidean on Phase-Shifted Waveforms ---
+set.seed(42)
+tt <- seq_len(50)
+X <- matrix(0, nrow = 12, ncol = 50)
+for (k in 1:6) {
+  mu1 <- runif(1, 8, 32)
+  X[k, ] <- 2.5 * exp(-0.5 * ((tt - mu1) / 1.8)^2) -
+            2.5 * exp(-0.5 * ((tt - (mu1 + 7)) / 1.8)^2) + rnorm(50, 0, 0.12)
+  mu2 <- runif(1, 8, 32)
+  X[k + 6, ] <- -2.5 * exp(-0.5 * ((tt - mu2) / 1.8)^2) +
+                 2.5 * exp(-0.5 * ((tt - (mu2 + 7)) / 1.8)^2) + rnorm(50, 0, 0.12)
+}
+
+D_dtw <- matrix(0, 12, 12)
+for (i in 1:11) {
+  for (j in (i + 1):12) {
+    D_dtw[i, j] <- D_dtw[j, i] <- dtw_dist(X[i, ], X[j, ], window = 20)
+  }
+}
+D_euc <- as.matrix(dist(X))
+
+pam_dtw <- D_dtw |> pam_custom(k = 2)
+pam_euc <- D_euc |> pam_custom(k = 2)
+hc_dtw  <- D_dtw |> as.dist() |> stats::hclust(method = "average") |> stats::cutree(k = 2)
+
+sil_pam_dtw <- cluster::silhouette(pam_dtw$clustering, as.dist(D_dtw))[, "sil_width"] |> mean()
+sil_hc_dtw  <- cluster::silhouette(hc_dtw, as.dist(D_dtw))[, "sil_width"] |> mean()
+sil_pam_euc <- cluster::silhouette(pam_euc$clustering, as.dist(D_euc))[, "sil_width"] |> mean()
+
+cat("\nDTW PAM Clusters:     ", pam_dtw$clustering, "| Medoids:", pam_dtw$medoids,
+    sprintf("| Avg Sil: %.4f\n", sil_pam_dtw))
+cat("DTW HClust Clusters:  ", hc_dtw,
+    sprintf("           | Avg Sil: %.4f\n", sil_hc_dtw))
+cat("Euclidean PAM Clusters:", pam_euc$clustering, "| Medoids:", pam_euc$medoids,
+    sprintf("| Avg Sil: %.4f\n", sil_pam_euc))
+
+cols <- c("steelblue", "firebrick")[pam_dtw$clustering]
+plot(tt, X[1, ], type = "n", ylim = range(X),
+     main = "DTW K-Medoids (PAM) Clustered Time Series",
+     xlab = "Time", ylab = "Value")
+for (i in seq_len(12)) {
+  is_med <- i %in% pam_dtw$medoids
+  lines(tt, X[i, ], col = adjustcolor(cols[i], alpha.f = if (is_med) 1.0 else 0.55),
+        lwd = if (is_med) 3 else 1.2)
+}
+legend("topright",
+       legend = c("Cluster 1 (Medoid bold)", "Cluster 2 (Medoid bold)"),
+       col = c("steelblue", "firebrick"), lwd = 2.5)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.cluster.hierarchy import linkage, fcluster
+from scipy.spatial.distance import pdist, squareform
+from sklearn.metrics import silhouette_samples, silhouette_score
+
+# Self-contained DTW distance helper (dependency-free)
+def dtw_dist(x, y, window=None):
+    n, m = len(x), len(y)
+    D = np.full((n + 1, m + 1), np.inf)
+    D[0, 0] = 0.0
+    w = max(n, m) if window is None else window
+    for i in range(1, n + 1):
+        j_start = max(1, i - w)
+        j_end = min(m, i + w)
+        for j in range(j_start, j_end + 1):
+            D[i, j] = abs(x[i - 1] - y[j - 1]) + min(D[i - 1, j], D[i, j - 1], D[i - 1, j - 1])
+    return D[n, m]
+
+# Custom PAM solver operating on any symmetric distance matrix D
+def pam_custom(D, k=2, max_iter=50):
+    n = D.shape[0]
+    medoids = [int(np.argmin(D.sum(axis=1)))]
+    while len(medoids) < k:
+        cur_d = np.min(D[:, medoids], axis=1)
+        gains = [
+            -np.inf if cand in medoids else np.sum(np.maximum(0.0, cur_d - D[:, cand]))
+            for cand in range(n)
+        ]
+        medoids.append(int(np.argmax(gains)))
+
+    for _ in range(max_iter):
+        assign = np.argmin(D[:, medoids], axis=1)
+        new_medoids = []
+        for c_id in range(k):
+            members = np.where(assign == c_id)[0]
+            sub_D = D[np.ix_(members, members)]
+            new_medoids.append(int(members[np.argmin(sub_D.sum(axis=1))]))
+        if set(new_medoids) == set(medoids):
+            break
+        medoids = sorted(new_medoids)
+
+    assign = np.argmin(D[:, medoids], axis=1)
+    cost = float(sum(D[i, medoids[assign[i]]] for i in range(n)))
+    return medoids, assign + 1, cost  # 1-based cluster labels
+
+# --- Part 1: Verify 4x4 Manual PAM & Silhouette Calculation ---
+D4 = np.array([
+    [0.0,  2.0,  8.0, 10.0],
+    [2.0,  0.0,  9.0, 11.0],
+    [8.0,  9.0,  0.0,  3.0],
+    [10.0, 11.0, 3.0,  0.0]
+])
+med4, clus4, cost4 = pam_custom(D4, k=2)
+sil4 = silhouette_samples(D4, clus4, metric="precomputed")
+print(f"Manual 4x4 PAM -> Medoids (1-based): {[m + 1 for m in med4]} | Total Cost: {cost4:.1f} | s(1): {sil4[0]:.4f}")
+
+# --- Part 2: DTW Clustering vs. Euclidean on Phase-Shifted Waveforms ---
+np.random.seed(42)
+tt = np.arange(1, 51)
+X = np.zeros((12, 50))
+for k in range(6):
+    mu1 = np.random.uniform(8, 32)
+    X[k] = (2.5 * np.exp(-0.5 * ((tt - mu1) / 1.8) ** 2)
+            - 2.5 * np.exp(-0.5 * ((tt - (mu1 + 7)) / 1.8) ** 2)
+            + np.random.normal(0.0, 0.12, 50))
+    mu2 = np.random.uniform(8, 32)
+    X[k + 6] = (-2.5 * np.exp(-0.5 * ((tt - mu2) / 1.8) ** 2)
+                + 2.5 * np.exp(-0.5 * ((tt - (mu2 + 7)) / 1.8) ** 2)
+                + np.random.normal(0.0, 0.12, 50))
+
+D_dtw = np.zeros((12, 12))
+for i in range(11):
+    for j in range(i + 1, 12):
+        D_dtw[i, j] = D_dtw[j, i] = dtw_dist(X[i], X[j], window=20)
+D_euc = squareform(pdist(X, metric="euclidean"))
+
+med_dtw, clus_dtw, _ = pam_custom(D_dtw, k=2)
+med_euc, clus_euc, _ = pam_custom(D_euc, k=2)
+hc_dtw = fcluster(linkage(squareform(D_dtw), method="average"), t=2, criterion="maxclust")
+
+sil_pam_dtw = silhouette_score(D_dtw, clus_dtw, metric="precomputed")
+sil_hc_dtw  = silhouette_score(D_dtw, hc_dtw, metric="precomputed")
+sil_pam_euc = silhouette_score(D_euc, clus_euc, metric="precomputed")
+
+print(f"\nDTW PAM Clusters:      {clus_dtw.tolist()} | Medoids: {[m + 1 for m in med_dtw]} | Avg Sil: {sil_pam_dtw:.4f}")
+print(f"DTW HClust Clusters:   {hc_dtw.tolist()} | Avg Sil: {sil_hc_dtw:.4f}")
+print(f"Euclidean PAM Clusters:{clus_euc.tolist()} | Medoids: {[m + 1 for m in med_euc]} | Avg Sil: {sil_pam_euc:.4f}")
+
+plt.figure(figsize=(8, 4.5))
+palette = {1: "steelblue", 2: "firebrick"}
+for i in range(12):
+    is_med = i in med_dtw
+    plt.plot(tt, X[i], color=palette[clus_dtw[i]],
+             alpha=1.0 if is_med else 0.55,
+             linewidth=2.8 if is_med else 1.2)
+
+from matplotlib.lines import Line2D
+plt.legend([Line2D([0], [0], color="steelblue", lw=2.5),
+            Line2D([0], [0], color="firebrick", lw=2.5)],
+           ["Cluster 1 (Medoid bold)", "Cluster 2 (Medoid bold)"])
+plt.title("DTW K-Medoids (PAM) Clustered Time Series")
+plt.xlabel("Time")
+plt.ylabel("Value")
+plt.tight_layout()
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.
+- Kaufman, L., & Rousseeuw, P. J. (1990). *Finding Groups in Data: An Introduction to Cluster Analysis*. Wiley.
+- Petitjean, F., Ketterlin, A., & Gançarski, P. (2011). A global averaging method for dynamic time warping, with applications to clustering. *Pattern Recognition*, 44(3), 678–693.

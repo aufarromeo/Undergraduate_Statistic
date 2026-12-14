@@ -1,0 +1,270 @@
+# Frequency Domain Analysis (Spectral Analysis)
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+While time-domain models (such as ARIMA and state-space models) characterize temporal dependence sequentially through lags and innovations, frequency-domain (spectral) analysis decomposes a stationary time series into orthogonal sinusoidal oscillations at different frequencies. This perspective excels at uncovering hidden periodicities, isolating signal from broadband noise, and characterizing cyclical structure in physical, biological, and economic data.
+
+---
+
+## Mathematical Foundations
+
+### 1. Spectral Representation Theorem
+
+By Cramér's **Spectral Representation Theorem**, any zero-mean weakly stationary stochastic process $\{Y_t\}_{t \in \mathbb{Z}}$ admits a stochastic Fourier–Stieltjes integral decomposition across frequencies $\omega \in [-1/2, 1/2]$:
+
+$$ Y_t = \int_{-1/2}^{1/2} e^{2\pi i \omega t}\, dZ(\omega) $$
+
+where $\{Z(\omega)\}$ is a complex-valued process with zero-mean orthogonal increments satisfying:
+
+$$ \mathbb{E}[dZ(\omega)] = 0, \qquad \mathbb{E}\!\left[dZ(\omega)\overline{dZ(\lambda)}\right] = \begin{cases} dF(\omega), & \omega = \lambda \\ 0, & \omega \neq \lambda \end{cases} $$
+
+Here $F(\omega)$ is the non-decreasing spectral distribution function on $[-1/2, 1/2]$. When $F$ is absolutely continuous, $dF(\omega) = f(\omega)\,d\omega$, where $f(\omega) \ge 0$ is the **spectral density function** (or power spectrum).
+
+### 2. The Wiener–Khinchin Fourier Transform Pair
+
+When the autocovariance function $\gamma(h) = \operatorname{Cov}(Y_{t+h}, Y_t)$ is absolutely summable ($\sum_{h=-\infty}^{\infty} |\gamma(h)| < \infty$), the autocovariance function and spectral density form an exact Fourier transform pair:
+
+$$ \gamma(h) = \int_{-1/2}^{1/2} e^{2\pi i \omega h} f(\omega)\, d\omega, \qquad f(\omega) = \sum_{h=-\infty}^{\infty} \gamma(h) e^{-2\pi i \omega h} $$
+
+Because $\{Y_t\}$ is real-valued, $\gamma(-h) = \gamma(h)$, which implies $f(-\omega) = f(\omega) \ge 0$ and simplifies the spectrum to a real cosine series:
+
+$$ f(\omega) = \gamma(0) + 2\sum_{h=1}^{\infty} \gamma(h)\cos(2\pi \omega h) $$
+
+Evaluating the inverse relation at $h = 0$ shows that the spectral density partitions total process variance across frequencies:
+
+$$ \gamma(0) = \operatorname{Var}(Y_t) = \int_{-1/2}^{1/2} f(\omega)\, d\omega = 2\int_{0}^{1/2} f(\omega)\, d\omega $$
+
+### 3. Discrete Fourier Transform (DFT) and Periodogram
+
+For a finite sample $Y_1, Y_2, \dots, Y_n$, we evaluate spectral content at the **Fourier (fundamental) frequencies** $\omega_j = j/n$ for $j = 0, 1, \dots, n-1$ (with unique real-signal information up to the Nyquist frequency $\omega = 1/2$). The **Discrete Fourier Transform (DFT)** is:
+
+$$ d(\omega_j) = \frac{1}{\sqrt{n}} \sum_{t=1}^{n} Y_t e^{-2\pi i \omega_j t} = d_c(\omega_j) - i\, d_s(\omega_j) $$
+
+where the real cosine and sine transforms are $d_c(\omega_j) = n^{-1/2}\sum_{t=1}^n Y_t \cos(2\pi\omega_j t)$ and $d_s(\omega_j) = n^{-1/2}\sum_{t=1}^n Y_t \sin(2\pi\omega_j t)$.
+
+The **Periodogram** is the squared modulus of the DFT:
+
+$$ I(\omega_j) = |d(\omega_j)|^2 = \frac{1}{n} \left| \sum_{t=1}^{n} Y_t e^{-2\pi i \omega_j t} \right|^2 = d_c^2(\omega_j) + d_s^2(\omega_j) $$
+
+For demeaned observations ($\bar{Y} = 0$), algebraic expansion shows that $I(\omega_j) = \sum_{|h| < n} \hat{\gamma}(h) e^{-2\pi i \omega_j h}$, making the periodogram the sample analog of the Wiener–Khinchin spectrum.
+
+### 4. Parseval's Energy Identity
+
+Because the complex exponential vectors $\{n^{-1/2} e^{2\pi i \omega_j t}\}_{j=0}^{n-1}$ form an orthonormal basis on $\mathbb{C}^n$, energy is preserved exactly between time and frequency domains:
+
+$$ \sum_{t=1}^{n} Y_t^2 = \sum_{j=0}^{n-1} |d(\omega_j)|^2 = \sum_{j=0}^{n-1} I(\omega_j) $$
+
+Thus $I(\omega_j)$ measures the exact contribution of frequency $\omega_j$ to total signal energy (or total sum of squares when $Y_t$ is mean-centered).
+
+### 5. Inconsistency of the Raw Periodogram and Daniell Smoothing
+
+Although $\mathbb{E}[I(\omega_j)] \to f(\omega)$ as $n \to \infty$, the raw periodogram is **not a consistent estimator** of $f(\omega)$: for $0 < \omega_j < 1/2$,
+
+$$ \frac{2 I(\omega_j)}{f(\omega_j)} \xrightarrow{d} \chi_2^2 \implies \operatorname{Var}(I(\omega_j)) \approx f^2(\omega_j) \not\to 0 \quad (n \to \infty) $$
+
+Adding more observations increases frequency resolution ($\Delta \omega = 1/n$) rather than reducing variance at any individual bin. To construct a consistent spectral estimator, we smooth across a neighborhood of $L = 2m + 1$ adjacent Fourier frequencies using a **Daniell window** (uniform weights $h_k = \frac{1}{2m+1}$ for $|k| \le m$, or iterated modified Daniell filters):
+
+$$ \hat{f}(\omega_j) = \sum_{k=-m}^{m} h_k\, I(\omega_{j+k}), \qquad \sum_{k=-m}^{m} h_k = 1 $$
+
+Averaging across $L$ approximately independent $\chi_2^2$ ordinates raises the equivalent degrees of freedom to $\nu \approx 2L$ and shrinks estimator variance by roughly $1/L$, introducing a bias–variance trade-off controlled by the smoothing bandwidth $B = L/n$.
+
+---
+
+## Step-by-Step Manual Calculation
+
+Compute the exact DFT $d(\omega_j) = n^{-1/2}\sum_{t=1}^n Y_t e^{-2\pi i \omega_j t}$ and Periodogram $I(\omega_j) = |d(\omega_j)|^2$ by hand for the $n = 4$ series $Y = [2, 0, -2, 0]$ at $\omega_j = j/4$ for $j = 0, 1, 2, 3$.
+
+Here $n = 4$, so $n^{-1/2} = \frac{1}{2}$, and only $Y_1 = 2$ and $Y_3 = -2$ are nonzero ($Y_2 = Y_4 = 0$).
+
+1. **Frequency $j = 0$ ($\omega_0 = 0$):**
+   $$ d(0) = \frac{1}{2}\left( 2 e^{0} + 0 \cdot e^{0} + (-2) e^{0} + 0 \cdot e^{0} \right) = \frac{1}{2}(2 - 2) = 0 $$
+   $$ I(0) = |0|^2 = 0 $$
+
+2. **Frequency $j = 1$ ($\omega_1 = 1/4 = 0.25$ cycles/step, period $= 4$):**
+   Note that $e^{-2\pi i (1/4) t} = (-i)^t$, so $e^{-i\pi/2} = -i$ at $t=1$ and $e^{-3i\pi/2} = +i$ at $t=3$:
+   $$ d(1/4) = \frac{1}{2}\left( 2(-i) + (-2)(i) \right) = \frac{1}{2}(-4i) = -2i $$
+   $$ I(1/4) = |-2i|^2 = 0^2 + (-2)^2 = 4 $$
+
+3. **Frequency $j = 2$ ($\omega_2 = 2/4 = 0.50$ cycles/step, Nyquist frequency):**
+   Note that $e^{-2\pi i (1/2) t} = (-1)^t$, so $e^{-i\pi} = -1$ at $t=1$ and $e^{-3i\pi} = -1$ at $t=3$:
+   $$ d(1/2) = \frac{1}{2}\left( 2(-1) + (-2)(-1) \right) = \frac{1}{2}(-2 + 2) = 0 $$
+   $$ I(1/2) = |0|^2 = 0 $$
+
+4. **Frequency $j = 3$ ($\omega_3 = 3/4 = 0.75$ cycles/step, conjugate alias of $\omega_1$):**
+   Note that $e^{-2\pi i (3/4) t} = i^t$, so $e^{-3i\pi/2} = +i$ at $t=1$ and $e^{-9i\pi/2} = -i$ at $t=3$:
+   $$ d(3/4) = \frac{1}{2}\left( 2(i) + (-2)(-i) \right) = \frac{1}{2}(4i) = +2i $$
+   $$ I(3/4) = |2i|^2 = 0^2 + 2^2 = 4 $$
+
+5. **Verify Parseval's Energy Identity:**
+   $$ \text{Time-domain energy:} \quad \sum_{t=1}^{4} Y_t^2 = 2^2 + 0^2 + (-2)^2 + 0^2 = 4 + 0 + 4 + 0 = 8 $$
+   $$ \text{Frequency-domain energy:} \quad \sum_{j=0}^{3} I(\omega_j) = 0 + 4 + 0 + 4 = 8 $$
+   Both sides equal $8$. Notice that all signal energy concentrates at $\omega = 0.25$ (and its negative-frequency alias $0.75 \equiv -0.25$), because $Y_t = 2\sin(2\pi \cdot 0.25 \cdot t)$ has exact period $4$.
+
+---
+
+## Practical Implementation
+
+Below we verify the $n = 4$ manual DFT, periodogram, and Parseval identity, and then detect the dominant frequencies ($\omega = 0.10$ and $\omega = 0.25$) in a noisy $n = 200$ signal using both the raw and Daniell-smoothed periodograms.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# --- Part 1: Verify n = 4 Manual DFT & Parseval's Identity ---
+y4 <- c(2, 0, -2, 0)
+t4 <- seq_along(y4)
+w4 <- (0:3) / 4
+
+# Account for t = 1..n convention in d(omega_j) = n^(-1/2) * sum Y_t exp(-2*pi*i*omega_j*t)
+d4 <- w4 |>
+  sapply(\(w) sum(y4 * exp(-2i * pi * w * t4)) / sqrt(length(y4)))
+I4 <- Mod(d4)^2
+
+dft_table <- data.frame(
+  j = 0:3,
+  omega = w4,
+  d_real = round(Re(d4), 4),
+  d_imag = round(Im(d4), 4),
+  I_omega = round(I4, 4)
+)
+print(dft_table)
+cat(sprintf("Parseval Check -> Time Energy: %.2f | Frequency Energy: %.2f\n",
+            sum(y4^2), sum(I4)))
+
+# --- Part 2: Detect Dominant Frequencies in Noisy Signal (n = 200) ---
+set.seed(42)
+t <- seq_len(200)
+signal <- 2 * cos(2 * pi * 0.10 * t) + 3 * sin(2 * pi * 0.25 * t)
+Y_t <- signal + rnorm(200, 0, 2)
+
+# Raw and Daniell-smoothed periodograms
+spec_raw <- Y_t |>
+  stats::spec.pgram(taper = 0, pad = 0, fast = FALSE,
+                    demean = TRUE, detrend = FALSE, plot = FALSE)
+spec_sm <- Y_t |>
+  stats::spec.pgram(spans = c(5, 5), taper = 0, pad = 0, fast = FALSE,
+                    demean = TRUE, detrend = FALSE, plot = FALSE)
+
+# Extract local peaks from raw and smoothed spectra
+find_local_peaks <- function(freq, spec, top_k = 2) {
+  idx <- which(diff(sign(diff(spec))) == -2) + 1
+  ord <- idx[order(spec[idx], decreasing = TRUE)][seq_len(top_k)]
+  data.frame(Frequency = freq[ord], Period = round(1 / freq[ord], 2),
+             Power = round(spec[ord], 2))
+}
+
+cat("\nTop Local Peaks (Raw Periodogram):\n")
+print(find_local_peaks(spec_raw$freq, spec_raw$spec))
+cat("\nTop Local Peaks (Daniell-Smoothed Periodogram, spans = c(5,5)):\n")
+print(find_local_peaks(spec_sm$freq, spec_sm$spec))
+
+par(mfrow = c(2, 1), mar = c(4, 4, 2.5, 1))
+plot(t, Y_t, type = "l", col = "gray40",
+     main = "Time Domain: Noisy Dual-Frequency Signal", xlab = "Time", ylab = "Y_t")
+lines(t, signal, col = "steelblue", lwd = 1.5)
+
+plot(spec_raw$freq, spec_raw$spec, type = "l", col = "gray65",
+     main = "Frequency Domain: Raw vs. Daniell-Smoothed Periodogram",
+     xlab = "Frequency (cycles/step)", ylab = "Spectral Estimate")
+lines(spec_sm$freq, spec_sm$spec, col = "red", lwd = 2)
+abline(v = c(0.10, 0.25), col = "blue", lty = 2)
+legend("topright",
+       legend = c("Raw Periodogram", "Daniell Smoothed (5,5)", "True Freqs (0.10, 0.25)"),
+       col = c("gray65", "red", "blue"), lty = c(1, 1, 2), lwd = c(1, 2, 1))
+par(mfrow = c(1, 1))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.signal import periodogram
+
+# --- Part 1: Verify n = 4 Manual DFT & Parseval's Identity ---
+y4 = np.array([2.0, 0.0, -2.0, 0.0])
+t4 = np.arange(1, len(y4) + 1)
+w4 = np.arange(len(y4)) / len(y4)
+
+d4 = np.array([np.sum(y4 * np.exp(-2j * np.pi * w * t4)) / np.sqrt(len(y4)) for w in w4])
+I4 = np.abs(d4) ** 2
+
+dft_df = pd.DataFrame({
+    "j": np.arange(4),
+    "omega": w4,
+    "d_real": np.round(d4.real, 4),
+    "d_imag": np.round(d4.imag, 4),
+    "I_omega": np.round(I4, 4)
+})
+print(dft_df.to_string(index=False))
+print(f"Parseval Check -> Time Energy: {np.sum(y4**2):.2f} | Frequency Energy: {np.sum(I4):.2f}")
+
+# --- Part 2: Detect Dominant Frequencies in Noisy Signal (n = 200) ---
+np.random.seed(42)
+t = np.arange(1, 201)
+signal = 2.0 * np.cos(2.0 * np.pi * 0.10 * t) + 3.0 * np.sin(2.0 * np.pi * 0.25 * t)
+Y_t = signal + np.random.normal(0.0, 2.0, size=200)
+
+# One-sided periodogram; divide interior frequencies by 2 to match two-sided I(omega) scale
+freqs, pxx_one = periodogram(Y_t, fs=1.0, window="boxcar", detrend="constant", scaling="density")
+spec_raw = pxx_one.copy()
+spec_raw[1:-1] = spec_raw[1:-1] / 2.0
+
+# Modified Daniell smoothing (consecutive 5-point symmetric moving averages)
+def modified_daniell(m):
+    k = np.ones(m)
+    k[0] = k[-1] = 0.5
+    return k / k.sum()
+
+kernel = np.convolve(modified_daniell(5), modified_daniell(5))
+spec_sm = np.convolve(spec_raw, kernel, mode="same")
+
+def find_local_peaks(freq, spec, top_k=2):
+    peaks = [i for i in range(1, len(spec) - 1) if spec[i] > spec[i - 1] and spec[i] > spec[i + 1]]
+    peaks = sorted(peaks, key=lambda i: spec[i], reverse=True)[:top_k]
+    return pd.DataFrame({
+        "Frequency": freq[peaks],
+        "Period": np.round(1.0 / freq[peaks], 2),
+        "Power": np.round(spec[peaks], 2)
+    })
+
+print("\nTop Local Peaks (Raw Periodogram):")
+print(find_local_peaks(freqs, spec_raw).to_string(index=False))
+print("\nTop Local Peaks (Daniell-Smoothed Periodogram):")
+print(find_local_peaks(freqs, spec_sm).to_string(index=False))
+
+fig, axes = plt.subplots(2, 1, figsize=(8, 6))
+axes[0].plot(t, Y_t, color="gray", alpha=0.8, label="Noisy Y_t")
+axes[0].plot(t, signal, color="steelblue", linewidth=1.5, label="True Signal")
+axes[0].set_title("Time Domain: Noisy Dual-Frequency Signal")
+axes[0].set_xlabel("Time")
+axes[0].set_ylabel("Y_t")
+axes[0].legend()
+
+axes[1].plot(freqs[1:], spec_raw[1:], color="silver", label="Raw Periodogram")
+axes[1].plot(freqs[1:], spec_sm[1:], color="red", linewidth=2, label="Daniell Smoothed")
+axes[1].axvline(0.10, color="blue", linestyle="--", linewidth=1, label="True Freqs (0.10, 0.25)")
+axes[1].axvline(0.25, color="blue", linestyle="--", linewidth=1)
+axes[1].set_title("Frequency Domain: Raw vs. Daniell-Smoothed Periodogram")
+axes[1].set_xlabel("Frequency (cycles/step)")
+axes[1].set_ylabel("Spectral Estimate")
+axes[1].set_xlim(0, 0.5)
+axes[1].legend()
+
+plt.tight_layout()
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.
+- Brockwell, P. J., & Davis, R. A. (1991). *Time Series: Theory and Methods* (2nd ed.). Springer.
+- Bloomfield, P. (2000). *Fourier Analysis of Time Series: An Introduction* (2nd ed.). Wiley.

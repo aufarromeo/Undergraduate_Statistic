@@ -1,0 +1,146 @@
+# Intro to Actuarial Statistics
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+Actuarial statistics applies mathematical and statistical methods to assess risk in insurance, finance, and other industries. The core principle revolves around modeling the uncertainty of future events—typically losses—and pricing them accordingly so that an insurance pool remains solvent. 
+
+When an insurance company underwrites a policy, it assumes a financial risk. To adequately cover this risk, the insurer must calculate an appropriate premium. The basic theoretical framework separates risk into two components:
+1. **Frequency**: How often does a claim occur?
+2. **Severity**: Given a claim occurs, what is the financial magnitude of the loss?
+
+### The Expected Loss
+The fundamental equation of insurance pricing is the Expected Loss (or Pure Premium). Let $N$ be a random variable representing the number of claims (frequency) and $X$ be a random variable representing the size of a single claim (severity). The aggregate loss $S$ is defined as:
+
+$$
+S = \sum_{i=1}^{N} X_i
+$$
+
+Assuming that the frequency $N$ and the severities $X_i$ are independent, and that the $X_i$ are independent and identically distributed (i.i.d.), the expected aggregate loss can be found using Wald's Equation:
+
+$$
+E[S] = E[N] \times E[X]
+$$
+
+### Variance of Aggregate Loss
+The variance of the aggregate loss, which represents the risk or volatility the insurer faces, is derived using the Law of Total Variance:
+
+$$
+\text{Var}(S) = E[N] \text{Var}(X) + \text{Var}(N) (E[X])^2
+$$
+
+This equation demonstrates that the uncertainty in the total payout stems from both the uncertainty in how many claims will be filed and the uncertainty in the size of each claim.
+
+## Implementation and Calculation
+
+To demonstrate this concept, we can simulate an insurance portfolio. Suppose an insurer has a portfolio of policies where the number of claims $N$ follows a Poisson distribution with $\lambda = 50$, and the claim severity $X$ follows a Lognormal distribution with $\mu = 8$ and $\sigma = 1.5$.
+
+We want to estimate the expected aggregate loss and its variance using simulation and compare it to the theoretical values.
+
+Theoretical Values:
+- $E[N] = \lambda = 50$
+- $\text{Var}(N) = \lambda = 50$
+- $E[X] = \exp(\mu + \sigma^2 / 2) = \exp(8 + 1.125) = \exp(9.125) \approx 9181.99$
+- $\text{Var}(X) = [\exp(\sigma^2) - 1] \exp(2\mu + \sigma^2) \approx 7.15 \times 10^8$
+- $E[S] = E[N] E[X] = 50 \times 9181.99 \approx 459,099.5$
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Parameters
+lambda <- 50
+mu <- 8
+sigma <- 1.5
+
+# Theoretical calculations
+E_N <- lambda
+Var_N <- lambda
+
+E_X <- exp(mu + sigma^2 / 2)
+Var_X <- (exp(sigma^2) - 1) * exp(2 * mu + sigma^2)
+
+E_S_theo <- E_N * E_X
+Var_S_theo <- E_N * Var_X + Var_N * (E_X)^2
+
+# Simulation
+set.seed(42)
+n_simulations <- 10000
+aggregate_losses <- numeric(n_simulations)
+
+for(i in 1:n_simulations) {
+  # Simulate number of claims
+  n_claims <- rpois(1, lambda)
+  
+  if(n_claims > 0) {
+    # Simulate severities
+    severities <- rlnorm(n_claims, meanlog = mu, sdlog = sigma)
+    aggregate_losses[i] <- sum(severities)
+  } else {
+    aggregate_losses[i] <- 0
+  }
+}
+
+E_S_sim <- mean(aggregate_losses)
+Var_S_sim <- var(aggregate_losses)
+
+cat("Theoretical E[S]:", E_S_theo, "\n")
+cat("Simulated E[S]:", E_S_sim, "\n")
+cat("Theoretical Var[S]:", Var_S_theo, "\n")
+cat("Simulated Var[S]:", Var_S_sim, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Parameters
+lambda_param = 50
+mu = 8
+sigma = 1.5
+
+# Theoretical calculations
+E_N = lambda_param
+Var_N = lambda_param
+
+E_X = np.exp(mu + sigma**2 / 2)
+Var_X = (np.exp(sigma**2) - 1) * np.exp(2 * mu + sigma**2)
+
+E_S_theo = E_N * E_X
+Var_S_theo = E_N * Var_X + Var_N * (E_X)**2
+
+# Simulation
+np.random.seed(42)
+n_simulations = 10000
+aggregate_losses = np.zeros(n_simulations)
+
+# Simulate number of claims for all simulations at once
+n_claims_array = np.random.poisson(lambda_param, n_simulations)
+
+for i in range(n_simulations):
+    n_claims = n_claims_array[i]
+    if n_claims > 0:
+        severities = np.random.lognormal(mean=mu, sigma=sigma, size=n_claims)
+        aggregate_losses[i] = np.sum(severities)
+        
+E_S_sim = np.mean(aggregate_losses)
+Var_S_sim = np.var(aggregate_losses, ddof=1)
+
+print(f"Theoretical E[S]: {E_S_theo}")
+print(f"Simulated E[S]: {E_S_sim}")
+print(f"Theoretical Var[S]: {Var_S_theo}")
+print(f"Simulated Var[S]: {Var_S_sim}")
+```
+:::
+
+## References
+
+- Mario V. Wüthrich, Michael Merz. *Statistical Foundations of Actuarial Learning and its Applications*.

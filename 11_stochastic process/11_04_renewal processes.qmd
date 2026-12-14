@@ -1,0 +1,136 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Renewal Processes
+
+A **renewal process** is a generalization of the Poisson process where the times between consecutive events (interarrival times) are independent and identically distributed (i.i.d.) non-negative random variables following *any* distribution (not necessarily exponential).
+
+---
+
+## Mathematical Foundations and Theorems
+
+Let $X_1, X_2, \dots$ be the i.i.d. non-negative interarrival times with common distribution $F(x)$, and mean $\mu = \mathbb{E}[X_1] > 0$. The time of the $n$-th renewal is:
+$$ S_n = \sum_{i=1}^n X_i, \quad n \ge 1, \quad S_0 = 0 $$
+The number of renewals up to time $t$ is $N(t) = \sup \{n : S_n \le t\}$.
+
+### 1. The Renewal Equation and Asymptotics
+The **renewal function** is the expected number of renewals: $m(t) = \mathbb{E}[N(t)]$. It satisfies the **renewal integral equation**:
+$$ m(t) = F(t) + \int_0^t m(t-x) \, dF(x) $$
+
+- **Elementary Renewal Theorem:**
+  $$ \lim_{t \to \infty} \frac{m(t)}{t} = \frac{1}{\mu} $$
+- **Blackwell's Renewal Theorem:** If the distribution $F$ is not lattice (i.e., its support is not restricted to integer multiples of some constant), then for any $a > 0$:
+  $$ \lim_{t \to \infty} [m(t+a) - m(t)] = \frac{a}{\mu} $$
+- **Key Renewal Theorem:** If $F$ is non-lattice and $h(t)$ is a directly Riemann integrable function, then:
+  $$ \lim_{t \to \infty} \int_0^t h(t-x) \, dm(x) = \frac{1}{\mu} \int_0^\infty h(x) \, dx $$
+
+### 2. Renewal Reward Processes
+Suppose that each time a renewal occurs, a reward is earned. Let $R_n$ be the reward associated with the $n$-th cycle $X_n$. The pairs $(X_n, R_n)$ are independent and identically distributed. The total reward earned up to time $t$ is:
+$$ R(t) = \sum_{n=1}^{N(t)} R_n $$
+
+**Renewal Reward Theorem:**
+If $\mathbb{E}[R_1] < \infty$ and $\mathbb{E}[X_1] = \mu < \infty$, then with probability 1:
+$$ \lim_{t \to \infty} \frac{R(t)}{t} = \frac{\mathbb{E}[R_1]}{\mathbb{E}[X_1]} $$
+Furthermore, the expected reward rate converges to the same ratio:
+$$ \lim_{t \to \infty} \frac{\mathbb{E}[R(t)]}{t} = \frac{\mathbb{E}[R_1]}{\mathbb{E}[X_1]} $$
+
+---
+
+## Step-by-Step Manual Calculations
+
+Consider a manufacturing machine:
+- The operational lifetime of its motor follows a Gamma distribution with mean $\mathbb{E}[X_1] = 4$ years.
+- Each time the motor fails, it costs \$500 to replace, but it generates \$2,000 in net production profit during its cycle. Thus, the net reward per cycle is $R_1 = 2000 - 500 = \$1,500$.
+
+### Long-Run Profit Rate Calculation
+Using the Renewal Reward Theorem, the long-run net profit rate per year is:
+$$ \text{Long-run rate} = \frac{\mathbb{E}[R_1]}{\mathbb{E}[X_1]} = \frac{1500}{4} = \$375 \text{ per year} $$
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side codes simulate a renewal reward process where $X_i \sim \text{Gamma}(2, 0.5)$ (so $\mathbb{E}[X_i] = 4$) and the reward is $R_i = 100 X_i - 50$.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+set.seed(123)
+n_simulations <- 500
+t_max <- 100
+
+simulate_reward_process <- function(t) {
+  time_elapsed <- 0
+  total_reward <- 0
+  while(time_elapsed <= t) {
+    # Gamma(shape=2, scale=2) -> mean = 4
+    x_i <- rgamma(1, shape = 2, scale = 2)
+    time_elapsed <- time_elapsed + x_i
+    if(time_elapsed <= t) {
+      r_i <- 100 * x_i - 50
+      total_reward <- total_reward + r_i
+    }
+  }
+  return(total_reward)
+}
+
+# Run simulations
+rewards <- replicate(n_simulations, simulate_reward_process(t_max))
+
+# Asymptotic expectation
+# E[X] = 4. E[R] = 100 * E[X] - 50 = 350.
+# Theoretical rate = 350 / 4 = 87.5. Expected total reward at t_max = 8750.
+mean_empirical_reward <- mean(rewards)
+
+cat("Empirical average reward at t =", t_max, ":", mean_empirical_reward, "\n")
+cat("Theoretical expected reward:          ", 87.5 * t_max, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+np.random.seed(123)
+n_simulations = 500
+t_max = 100
+
+def simulate_reward_process(t):
+    time_elapsed = 0
+    total_reward = 0
+    while time_elapsed <= t:
+        # Gamma(shape=2, scale=2) -> mean = 4
+        x_i = np.random.gamma(shape=2, scale=2)
+        time_elapsed += x_i
+        if time_elapsed <= t:
+            r_i = 100 * x_i - 50
+            total_reward += r_i
+    return total_reward
+
+rewards = [simulate_reward_process(t_max) for _ in range(n_simulations)]
+mean_empirical_reward = np.mean(rewards)
+
+print(f"Empirical average reward at t = {t_max}: {mean_empirical_reward:.2f}")
+print(f"Theoretical expected reward:           {87.5 * t_max:.2f}")
+```
+
+:::
+
+---
+
+## References
+
+- Pierre Del Moral, Spiridon Penev. *Stochastic Processes: From Applications to Theory*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.

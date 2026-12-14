@@ -1,0 +1,202 @@
+# Conjugate Priors
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Foundation First
+
+A key concept in Bayesian analysis is the **conjugate prior**. A prior distribution $P(\theta)$ is conjugate to the likelihood $P(y \mid \theta)$ if the resulting posterior distribution $P(\theta \mid y)$ is in the same probability distribution family as the prior distribution. 
+
+Using conjugate priors simplifies the computation of the posterior, as it reduces Bayesian updating to simple algebraic updates of the prior parameters, completely bypassing the need to compute the complex marginal likelihood integral.
+
+### 1. The Beta-Binomial Conjugate Model
+
+The Beta-Binomial model is the classic conjugate model for binary or binomial data (e.g., coin tosses, clinical trial success rates).
+
+#### Prior and Likelihood
+Let $y$ follow a Binomial distribution representing the number of successes in $n$ independent trials, with success probability $\theta \in [0, 1]$:
+$$ P(y \mid \theta) = \binom{n}{y} \theta^y (1 - \theta)^{n - y} $$
+
+We assign a Beta prior to the parameter $\theta$, parameterized by hyperparameters $\alpha > 0$ and $\beta > 0$:
+$$ P(\theta) = \frac{1}{\text{B}(\alpha, \beta)} \theta^{\alpha - 1} (1 - \theta)^{\beta - 1} \mathbb{I}(0 \leq \theta \leq 1) $$
+where $\text{B}(\alpha, \beta) = \frac{\Gamma(\alpha)\Gamma(\beta)}{\Gamma(\alpha+\beta)}$ is the Beta function.
+
+#### Posterior Derivation
+Using Bayes' Theorem, the posterior density $P(\theta \mid y)$ is proportional to the product of the likelihood and the prior:
+$$
+\begin{aligned}
+P(\theta \mid y) &\propto P(y \mid \theta) P(\theta) \\
+&\propto \left[ \binom{n}{y} \theta^y (1 - \theta)^{n - y} \right] \cdot \left[ \frac{1}{\text{B}(\alpha, \beta)} \theta^{\alpha - 1} (1 - \theta)^{\beta - 1} \right] \\
+&\propto \theta^y (1 - \theta)^{n - y} \theta^{\alpha - 1} (1 - \theta)^{\beta - 1} \\
+&\propto \theta^{(y + \alpha) - 1} (1 - \theta)^{(n - y + \beta) - 1}
+\end{aligned}
+$$
+
+We recognize this functional form as that of a Beta distribution. By normalizing this kernel, we get the exact posterior distribution:
+$$ \theta \mid y \sim \text{Beta}(\alpha + y, \, \beta + n - y) $$
+
+#### Interpretation of Posterior Parameters
+The update equations are:
+$$ \alpha_{\text{post}} = \alpha + y, \quad \beta_{\text{post}} = \beta + n - y $$
+where $y$ is the number of successes ("pseudo-counts") and $n - y$ is the number of failures. The posterior mean can be written as a weighted average of the prior mean and the sample proportion:
+$$
+\begin{aligned}
+\mathbb{E}[\theta \mid y] &= \frac{\alpha + y}{\alpha + \beta + n} \\
+&= \left(\frac{\alpha + \beta}{\alpha + \beta + n}\right) \left(\frac{\alpha}{\alpha + \beta}\right) + \left(\frac{n}{\alpha + \beta + n}\right) \left(\frac{y}{n}\right)
+\end{aligned}
+$$
+Here, as the sample size $n \to \infty$, the weight on the prior mean approaches $0$, and the posterior mean converges to the sample mean $\frac{y}{n}$.
+
+---
+
+### 2. The Normal-Normal Conjugate Model
+
+This model assumes that the data is normally distributed and the parameter of interest is the mean $\mu$, with a known variance $\sigma^2$.
+
+#### Prior and Likelihood
+Let $y_1, y_2, \ldots, y_n$ be an i.i.d. sample from $N(\mu, \sigma^2)$ where $\sigma^2$ is known. The joint likelihood is:
+$$ P(y \mid \mu) = \left(2\pi\sigma^2\right)^{-\frac{n}{2}} \exp\left( -\frac{1}{2\sigma^2} \sum_{i=1}^n (y_i - \mu)^2 \right) $$
+
+Using the identity $\sum_{i=1}^n (y_i - \mu)^2 = \sum_{i=1}^n (y_i - \bar{y})^2 + n(\bar{y} - \mu)^2$, where $\bar{y} = \frac{1}{n}\sum_{i=1}^n y_i$, the likelihood simplifies as a function of $\mu$:
+$$ P(y \mid \mu) \propto \exp\left( -\frac{n}{2\sigma^2} (\mu - \bar{y})^2 \right) $$
+
+We choose a Normal prior for the mean: $\mu \sim N(\mu_0, \tau_0^2)$:
+$$ P(\mu) = \left(2\pi\tau_0^2\right)^{-\frac{1}{2}} \exp\left( -\frac{1}{2\tau_0^2} (\mu - \mu_0)^2 \right) \propto \exp\left( -\frac{1}{2\tau_0^2} (\mu - \mu_0)^2 \right) $$
+
+#### Posterior Derivation (Completing the Square)
+Combining the prior and the likelihood:
+$$
+\begin{aligned}
+P(\mu \mid y) &\propto P(y \mid \mu) P(\mu) \\
+&\propto \exp\left( -\frac{1}{2} \left[ \frac{n}{\sigma^2}(\mu - \bar{y})^2 + \frac{1}{\tau_0^2}(\mu - \mu_0)^2 \right] \right)
+\end{aligned}
+$$
+
+Let us expand the quadratic terms inside the brackets:
+$$
+\begin{aligned}
+\frac{n}{\sigma^2}(\mu - \bar{y})^2 + \frac{1}{\tau_0^2}(\mu - \mu_0)^2 &= \frac{n}{\sigma^2}(\mu^2 - 2\mu\bar{y} + \bar{y}^2) + \frac{1}{\tau_0^2}(\mu^2 - 2\mu\mu_0 + \mu_0^2) \\
+&= \mu^2 \left( \frac{n}{\sigma^2} + \frac{1}{\tau_0^2} \right) - 2\mu \left( \frac{n\bar{y}}{\sigma^2} + \frac{\mu_0}{\tau_0^2} \right) + \text{constants independent of } \mu
+\end{aligned}
+$$
+
+Let the posterior precision (inverse of the variance) be $1/\tau_n^2$:
+$$ \frac{1}{\tau_n^2} = \frac{1}{\tau_0^2} + \frac{n}{\sigma^2} $$
+
+And define the posterior mean $\mu_n$ such that:
+$$ \frac{\mu_n}{\tau_n^2} = \frac{\mu_0}{\tau_0^2} + \frac{n\bar{y}}{\sigma^2} \implies \mu_n = \tau_n^2 \left( \frac{\mu_0}{\tau_0^2} + \frac{n\bar{y}}{\sigma^2} \right) $$
+
+Substituting these back into the expanded sum:
+$$
+\begin{aligned}
+\frac{n}{\sigma^2}(\mu - \bar{y})^2 + \frac{1}{\tau_0^2}(\mu - \mu_0)^2 &= \frac{\mu^2}{\tau_n^2} - 2\mu \frac{\mu_n}{\tau_n^2} + \text{constants} \\
+&= \frac{1}{\tau_n^2} (\mu - \mu_n)^2 + \text{constants}
+\end{aligned}
+$$
+
+Taking the exponential, we recover the probability density of a Normal distribution:
+$$ P(\mu \mid y) \propto \exp\left( -\frac{1}{2\tau_n^2} (\mu - \mu_n)^2 \right) $$
+which is exactly the probability density function of:
+$$ \mu \mid y \sim N(\mu_n, \tau_n^2) $$
+
+## Implementation
+
+Let's simulate normally distributed data and update the prior for the mean using the Normal-Normal conjugate relationship.
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# Known parameters
+set.seed(123)
+true_mu <- 5
+sigma <- 2
+
+# Prior parameters
+mu_0 <- 0
+tau_0 <- 3
+
+# Generate data
+n <- 20
+y <- rnorm(n, mean = true_mu, sd = sigma)
+y_bar <- mean(y)
+
+# Posterior parameters calculation
+post_precision <- (1 / tau_0^2) + (n / sigma^2)
+tau_n <- sqrt(1 / post_precision)
+mu_n <- tau_n^2 * ((mu_0 / tau_0^2) + (n * y_bar / sigma^2))
+
+cat("Sample Mean:", round(y_bar, 2), "\n")
+cat("Posterior Mean:", round(mu_n, 2), "\n")
+cat("Posterior SD:", round(tau_n, 2), "\n")
+
+# Visualization
+mu_vals <- seq(-5, 10, length.out = 200)
+prior_dens <- dnorm(mu_vals, mu_0, tau_0)
+post_dens <- dnorm(mu_vals, mu_n, tau_n)
+
+plot(mu_vals, post_dens, type = 'l', col = 'blue', lwd = 2,
+     ylab = "Density", xlab = expression(mu),
+     main = "Normal-Normal Conjugate Update")
+lines(mu_vals, prior_dens, col = 'red', lwd = 2, lty = 2)
+abline(v = y_bar, col = 'green', lty = 3, lwd = 2)
+legend("topleft", legend = c("Prior", "Posterior", "Sample Mean"),
+       col = c("red", "blue", "green"), lty = c(2, 1, 3), lwd = 2)
+```
+
+## Python
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import norm
+
+# Known parameters
+np.random.seed(123)
+true_mu = 5
+sigma = 2
+
+# Prior parameters
+mu_0 = 0
+tau_0 = 3
+
+# Generate data
+n = 20
+y = np.random.normal(true_mu, sigma, n)
+y_bar = np.mean(y)
+
+# Posterior parameters calculation
+post_precision = (1 / tau_0**2) + (n / sigma**2)
+tau_n = np.sqrt(1 / post_precision)
+mu_n = tau_n**2 * ((mu_0 / tau_0**2) + (n * y_bar / sigma**2))
+
+print(f"Sample Mean: {y_bar:.2f}")
+print(f"Posterior Mean: {mu_n:.2f}")
+print(f"Posterior SD: {tau_n:.2f}")
+
+# Visualization
+mu_vals = np.linspace(-5, 10, 200)
+prior_dens = norm.pdf(mu_vals, mu_0, tau_0)
+post_dens = norm.pdf(mu_vals, mu_n, tau_n)
+
+plt.figure(figsize=(8, 5))
+plt.plot(mu_vals, prior_dens, 'r--', lw=2, label='Prior')
+plt.plot(mu_vals, post_dens, 'b-', lw=2, label='Posterior')
+plt.axvline(y_bar, color='g', linestyle=':', lw=2, label='Sample Mean')
+plt.title("Normal-Normal Conjugate Update")
+plt.xlabel(r'$\mu$')
+plt.ylabel('Density')
+plt.legend(loc='upper left')
+plt.show()
+```
+
+:::
+
+## References
+
+- Andrew Gelman, John B. Carlin, Hal S. Stern, David B. Dunson, Aki Vehtari, Donald B. Rubin. *Bayesian Data Analysis, Third edition*.
+- Richard McElreath. *Statistical Rethinking: A Bayesian Course with Examples in R and Stan, Second Edition*.

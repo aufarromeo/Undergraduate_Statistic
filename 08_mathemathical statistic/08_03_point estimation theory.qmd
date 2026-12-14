@@ -1,0 +1,181 @@
+# Point Estimation Theory
+
+When trying to estimate an unknown parameter $\theta$ with an estimator $W(X)$, there are infinitely many estimators we could invent. How do we know which one is the "best"? 
+
+Mathematical statistics provides rigorous criteria for evaluating estimators.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import matplotlib.pyplot as plt
+```
+
+## Evaluating Estimators
+
+1. **Bias**: An estimator is unbiased if its expected value equals the true parameter: $E_\theta[W(X)] = \theta$.
+2. **Variance**: How much the estimator fluctuates from sample to sample: $Var_\theta(W(X))$.
+3. **Mean Squared Error (MSE)**: Measures the overall quality of an estimator. It is defined as $E_\theta[(W(X) - \theta)^2]$. 
+   Crucially, MSE is the sum of variance and squared bias: $MSE = Var_\theta(W(X)) + (Bias)^2$.
+
+## Evaluating Estimators
+
+Let $W(X)$ be an estimator of $\theta$.
+1. **Bias**: $\text{Bias}_\theta(W(X)) = \mathbb{E}_\theta[W(X)] - \theta$. If $\text{Bias}_\theta(W(X)) = 0$, the estimator is unbiased.
+2. **Mean Squared Error (MSE)**: Measures the overall quality of an estimator.
+   $$\text{MSE}_\theta(W(X)) = \mathbb{E}_\theta[(W(X) - \theta)^2] = \text{Var}_\theta(W(X)) + \left[ \text{Bias}_\theta(W(X)) \right]^2$$
+
+---
+
+## Cramér-Rao Lower Bound (CRLB)
+
+The Cramér-Rao Lower Bound establishes a theoretical limit on the variance of any unbiased estimator.
+
+### Fisher Information
+Let $f(X|\theta)$ be the probability density function of a random variable $X$. Under standard regularity conditions (specifically, that the support of $X$ does not depend on $\theta$, and we can differentiate under the integral sign), the Fisher Information of a single observation is:
+$$I(\theta) = \mathbb{E}_\theta\left[ \left(\frac{\partial}{\partial \theta} \ln f(X|\theta)\right)^2 \right]$$
+
+#### Theorem: Alternative Form of Fisher Information
+$$I(\theta) = -\mathbb{E}_\theta\left[ \frac{\partial^2}{\partial \theta^2} \ln f(X|\theta) \right]$$
+
+#### Proof of the Alternative Form:
+Since $f(x|\theta)$ integrates to 1:
+$$\int f(x|\theta) dx = 1 \implies \frac{\partial}{\partial \theta} \int f(x|\theta) dx = 0 \implies \int \frac{\partial f(x|\theta)}{\partial \theta} dx = 0$$
+Using the identity $\frac{\partial f(x|\theta)}{\partial \theta} = \frac{\partial \ln f(x|\theta)}{\partial \theta} f(x|\theta)$, we have:
+$$\int \frac{\partial \ln f(x|\theta)}{\partial \theta} f(x|\theta) dx = \mathbb{E}_\theta\left[ \frac{\partial \ln f(X|\theta)}{\partial \theta} \right] = 0$$
+Differentiating this expectation with respect to $\theta$ again:
+$$\frac{\partial}{\partial \theta} \int \frac{\partial \ln f(x|\theta)}{\partial \theta} f(x|\theta) dx = 0$$
+$$\implies \int \left[ \frac{\partial^2 \ln f(x|\theta)}{\partial \theta^2} f(x|\theta) + \frac{\partial \ln f(x|\theta)}{\partial \theta} \frac{\partial f(x|\theta)}{\partial \theta} \right] dx = 0$$
+$$\implies \int \frac{\partial^2 \ln f(x|\theta)}{\partial \theta^2} f(x|\theta) dx + \int \left(\frac{\partial \ln f(x|\theta)}{\partial \theta}\right)^2 f(x|\theta) dx = 0$$
+$$\implies \mathbb{E}_\theta\left[ \frac{\partial^2 \ln f(X|\theta)}{\partial \theta^2} \right] + \mathbb{E}_\theta\left[ \left(\frac{\partial \ln f(X|\theta)}{\partial \theta}\right)^2 \right] = 0$$
+The second term is the definition of $I(\theta)$. Re-arranging gives the result:
+$$I(\theta) = -\mathbb{E}_\theta\left[ \frac{\partial^2}{\partial \theta^2} \ln f(X|\theta) \right] \quad \blacksquare$$
+
+---
+
+### Theorem: Cramér-Rao Inequality
+Let $X_1, \dots, X_n$ be a random sample from $f(x|\theta)$. Let $W(X)$ be an estimator with $\mathbb{E}_\theta[W(X)] = g(\theta)$. Under regularity conditions:
+$$\text{Var}_\theta(W(X)) \ge \frac{[g'(\theta)]^2}{n I(\theta)}$$
+If $W(X)$ is unbiased for $\theta$, then $g(\theta) = \theta \implies g'(\theta) = 1$, yielding:
+$$\text{Var}_\theta(W(X)) \ge \frac{1}{n I(\theta)}$$
+
+#### Proof of the Cramér-Rao Inequality:
+Let $S(X|\theta) = \frac{\partial}{\partial \theta} \ln f(X|\theta)$ be the score function of the joint sample. The Fisher Information of the sample is $\text{Var}_\theta(S(X|\theta)) = n I(\theta)$.
+By the Cauchy-Schwarz inequality for the covariance of $W(X)$ and $S(X|\theta)$:
+$$[\text{Cov}_\theta(W(X), S(X|\theta))]^2 \le \text{Var}_\theta(W(X)) \text{Var}_\theta(S(X|\theta)) = \text{Var}_\theta(W(X)) [n I(\theta)]$$
+
+We evaluate the covariance term:
+$$\text{Cov}_\theta(W(X), S(X|\theta)) = \mathbb{E}_\theta[W(X) S(X|\theta)] - \mathbb{E}_\theta[W(X)] \mathbb{E}_\theta[S(X|\theta)]$$
+Since $\mathbb{E}_\theta[S(X|\theta)] = 0$:
+$$\text{Cov}_\theta(W(X), S(X|\theta)) = \int W(x) \frac{\partial \ln f(x|\theta)}{\partial \theta} f(x|\theta) dx = \int W(x) \frac{\partial f(x|\theta)}{\partial \theta} dx$$
+Assuming we can differentiate under the integral sign:
+$$\text{Cov}_\theta(W(X), S(X|\theta)) = \frac{\partial}{\partial \theta} \int W(x) f(x|\theta) dx = \frac{\partial}{\partial \theta} g(\theta) = g'(\theta)$$
+
+Substituting this covariance back into the Cauchy-Schwarz inequality:
+$$[g'(\theta)]^2 \le \text{Var}_\theta(W(X)) [n I(\theta)] \implies \text{Var}_\theta(W(X)) \ge \frac{[g'(\theta)]^2}{n I(\theta)} \quad \blacksquare$$
+
+---
+
+## UMVUE, Rao-Blackwell, and Lehmann-Scheffé
+
+Finding the Uniformly Minimum Variance Unbiased Estimator (UMVUE) is simplified by conditioning unbiased estimators on sufficient statistics.
+
+### Theorem: Rao-Blackwell Theorem
+Let $W$ be an unbiased estimator of $\theta$, and $T$ be a sufficient statistic for $\theta$. Define $\phi(T) = \mathbb{E}[W \mid T]$. Then:
+1. $\phi(T)$ is an unbiased estimator of $\theta$.
+2. $\text{Var}_\theta(\phi(T)) \le \text{Var}_\theta(W)$ for all $\theta$, with strict inequality unless $W = \phi(T)$ almost surely.
+
+#### Proof of Rao-Blackwell:
+Since $T$ is sufficient, the conditional distribution of $W$ given $T$ does not depend on $\theta$, meaning $\phi(T)$ is a valid statistic (it does not depend on the parameter).
+By the law of total expectation:
+$$\mathbb{E}_\theta[\phi(T)] = \mathbb{E}_\theta\left[ \mathbb{E}[W \mid T] \right] = \mathbb{E}_\theta[W] = \theta$$
+Thus, $\phi(T)$ is unbiased.
+
+By the law of total variance:
+$$\text{Var}_\theta(W) = \text{Var}_\theta\left( \mathbb{E}[W \mid T] \right) + \mathbb{E}_\theta\left[ \text{Var}(W \mid T) \right] = \text{Var}_\theta(\phi(T)) + \mathbb{E}_\theta\left[ \text{Var}(W \mid T) \right]$$
+Since the conditional variance $\text{Var}(W \mid T)$ is a non-negative random variable, its expectation is non-negative:
+$$\mathbb{E}_\theta\left[ \text{Var}(W \mid T) \right] \ge 0 \implies \text{Var}_\theta(W) \ge \text{Var}_\theta(\phi(T)) \quad \blacksquare$$
+
+---
+
+### Theorem: Lehmann-Scheffé Theorem
+If $T(X)$ is a **complete sufficient statistic** for $\theta$, and $W(X)$ is any unbiased estimator of $\theta$, then $\phi(T) = \mathbb{E}[W \mid T]$ is the unique **UMVUE** of $\theta$.
+
+#### Proof of Lehmann-Scheffé:
+Suppose $h(T)$ is another unbiased estimator of $\theta$ that is a function of $T$. Then:
+$$\mathbb{E}_\theta[\phi(T) - h(T)] = \mathbb{E}_\theta[\phi(T)] - \mathbb{E}_\theta[h(T)] = \theta - \theta = 0 \quad \text{for all } \theta \in \Theta$$
+Since $T$ is complete, the function $g(T) = \phi(T) - h(T)$ having an expectation of zero for all $\theta$ implies:
+$$P_\theta(\phi(T) - h(T) = 0) = 1 \quad \text{for all } \theta \in \Theta$$
+Thus, there is at most one unbiased estimator of $\theta$ that is a function of the complete sufficient statistic $T$.
+
+Now, let $U$ be any other unbiased estimator of $\theta$. By the Rao-Blackwell theorem, $\phi(T) = \mathbb{E}[U \mid T]$ is a function of $T$, is unbiased, and satisfies:
+$$\text{Var}_\theta(\phi(T)) \le \text{Var}_\theta(U) \quad \text{for all } \theta \in \Theta$$
+Since $\phi(T)$ is the unique unbiased estimator that is a function of $T$, it must have variance less than or equal to *any* unbiased estimator $U$. Therefore, $\phi(T)$ is the UMVUE. $\blacksquare$
+
+---
+
+## Simulating Estimator Efficiency
+
+We simulate estimating the variance $\sigma^2$ of a Normal distribution $N(\mu, \sigma^2)$ using the biased sample variance $S_n^2$ and the unbiased sample variance $S_{n-1}^2$.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+n_sim <- 10000
+n_size <- 5
+true_var <- 4 # Standard deviation = 2
+
+samples <- matrix(rnorm(n_sim * n_size, mean = 0, sd = sqrt(true_var)), ncol = n_size)
+
+# Calculate both estimators for every sample
+biased_var <- apply(samples, 1, function(x) sum((x - mean(x))^2) / n_size)
+unbiased_var <- apply(samples, 1, var) # R's var() divides by n-1
+
+# Calculate empirical MSE
+mse_biased <- mean((biased_var - true_var)^2)
+mse_unbiased <- mean((unbiased_var - true_var)^2)
+
+cat("MSE of Biased Estimator (div by n):", mse_biased, "\n")
+cat("MSE of Unbiased Estimator (div by n-1):", mse_unbiased, "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(42)
+n_sim = 10000
+n_size = 5
+true_var = 4
+
+samples_py = np.random.normal(0, np.sqrt(true_var), (n_sim, n_size))
+
+# Calculate estimators (ddof=0 for n, ddof=1 for n-1)
+biased_var_py = np.var(samples_py, axis=1, ddof=0)
+unbiased_var_py = np.var(samples_py, axis=1, ddof=1)
+
+# Calculate empirical MSE
+mse_biased_py = np.mean((biased_var_py - true_var)**2)
+mse_unbiased_py = np.mean((unbiased_var_py - true_var)**2)
+
+print(f"MSE of Biased Estimator (div by n): {mse_biased_py:.4f}")
+print(f"MSE of Unbiased Estimator (div by n-1): {mse_unbiased_py:.4f}")
+```
+:::
+
+## References
+
+- Casella, G., & Berger, R. L. (2002). *Statistical Inference* (2nd ed.). Duxbury.
+- Hogg, R. V., McKean, J. W., & Craig, A. T. (2019). *Introduction to Mathematical Statistics* (8th ed.). Pearson.
+- Ramachandran, K. M., & Tsokos, C. P. (2015). *Mathematical Statistics with Applications*. Academic Press.
+

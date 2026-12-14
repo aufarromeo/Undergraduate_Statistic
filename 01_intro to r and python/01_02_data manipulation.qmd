@@ -1,6 +1,326 @@
 # Data Manipulation
 
+Data manipulation is the process of adjusting data to make it organized and easier to read. In statistics and data science, data is rarely in the perfect format when first imported. Manipulation involves tasks like selecting specific columns, filtering rows based on conditions, creating new variables, and summarizing data by groups.
 
-## Rename Column
+We will use the `dplyr` package in R (part of the `tidyverse`) and the `pandas` library in Python, as they are the industry standards for these tasks.
 
-## Indexing
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(tidyverse)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import pandas as pd
+import numpy as np
+```
+
+## Selecting Columns
+
+Often, a dataset contains more columns than necessary for a specific analysis. Selecting allows you to subset the data to keep only the relevant features.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, we use the `select()` function from `dplyr`.
+
+```{r}
+# Create a sample data frame
+df <- data.frame(
+  ID = 1:5,
+  Name = c("Alice", "Bob", "Charlie", "David", "Eve"),
+  Age = c(25, 30, 35, 40, 45),
+  Score = c(85, 90, 88, 92, 80)
+)
+
+# Select only Name and Score
+selected_df <- df |> select(Name, Score)
+print(selected_df)
+```
+
+## Python
+
+In Python, we select columns by passing a list of column names to the `pandas` DataFrame.
+
+```{python}
+import pandas as pd
+
+# Create a sample DataFrame
+data = {
+    'ID': [1, 2, 3, 4, 5],
+    'Name': ['Alice', 'Bob', 'Charlie', 'David', 'Eve'],
+    'Age': [25, 30, 35, 40, 45],
+    'Score': [85, 90, 88, 92, 80]
+}
+df_py = pd.DataFrame(data)
+
+# Select only Name and Score
+selected_df_py = df_py[['Name', 'Score']]
+print(selected_df_py)
+```
+:::
+
+## Filtering Rows
+
+Filtering is used to subset rows based on specific mathematical or logical conditions (e.g., finding all subjects older than 30).
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, we use the `filter()` function.
+
+```{r}
+# Filter rows where Age is greater than 30
+filtered_df <- df |> filter(Age > 30)
+print(filtered_df)
+```
+
+## Python
+
+In Python, we use boolean indexing or the `query()` method.
+
+```{python}
+# Filter rows where Age is greater than 30
+filtered_df_py = df_py[df_py['Age'] > 30]
+print(filtered_df_py)
+```
+:::
+
+## Creating New Variables (Mutate)
+
+In statistical modeling, it is common to create new variables based on existing ones, such as calculating the log of a variable or normalizing a score.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, `mutate()` is used to add new columns while preserving existing ones.
+
+```{r}
+# Create a new column representing Score out of 100 as a percentage decimal
+mutated_df <- df |> mutate(Score_Percent = Score / 100)
+print(mutated_df)
+```
+
+## Python
+
+In Python, you can simply assign a new column directly or use the `assign()` method.
+
+```{python}
+# Create a new column
+df_py['Score_Percent'] = df_py['Score'] / 100
+print(df_py)
+```
+:::
+
+## Sorting Data
+
+Sorting (or arranging) data is useful for seeing the top or bottom values in a dataset.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, use the `arrange()` function. Use `desc()` to sort in descending order.
+
+```{r}
+# Sort by Score in descending order
+sorted_df <- df |> arrange(desc(Score))
+print(sorted_df)
+```
+
+## Python
+
+In Python, use the `sort_values()` method.
+
+```{python}
+# Sort by Score in descending order
+sorted_df_py = df_py.sort_values(by='Score', ascending=False)
+print(sorted_df_py)
+```
+:::
+
+## Grouping and Summarizing
+
+Grouping data based on a categorical variable and calculating summary statistics (mean, variance, count) is a foundational step in exploratory data analysis.
+
+::: {.panel-tabset group="language"}
+## R
+
+Combine `group_by()` and `summarise()` in R.
+
+```{r}
+# Add a categorical Group column
+df <- df |> mutate(Group = c("A", "B", "A", "B", "A"))
+
+# Group by 'Group' and calculate mean Score
+summary_df <- df |> 
+  group_by(Group) |> 
+  summarise(Mean_Score = mean(Score), Count = n())
+print(summary_df)
+```
+
+## Python
+
+Combine `groupby()` and `agg()` in Python.
+
+```{python}
+# Add a categorical Group column
+df_py['Group'] = ['A', 'B', 'A', 'B', 'A']
+
+# Group by 'Group' and calculate mean Score
+summary_df_py = df_py.groupby('Group').agg(
+    Mean_Score=('Score', 'mean'),
+    Count=('Score', 'size')
+).reset_index()
+print(summary_df_py)
+```
+:::
+
+## Renaming Columns
+
+Sometimes column names are messy or contain spaces. Renaming them makes code cleaner and less prone to errors.
+
+::: {.panel-tabset group="language"}
+## R
+
+Use the `rename()` function. The syntax is `rename(new_name = old_name)`.
+
+```{r}
+# Rename ID to Subject_ID
+renamed_df <- df |> rename(Subject_ID = ID)
+print(renamed_df)
+```
+
+## Python
+
+Use the `rename()` method with a dictionary mapping old names to new names.
+
+```{python}
+# Rename ID to Subject_ID
+renamed_df_py = df_py.rename(columns={'ID': 'Subject_ID'})
+print(renamed_df_py)
+```
+:::
+
+## Merging and Joining Data
+
+In statistical projects, data is often split across multiple tables. We combine them using join operations:
+- **Inner Join**: Keeps rows with matching keys in both tables.
+- **Left Join**: Keeps all rows from the left table, and matching rows from the right.
+- **Right Join**: Keeps all rows from the right table, and matching rows from the left.
+- **Full (Outer) Join**: Keeps all rows from both tables, filling missing values with NA.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Create two dataframes
+df_A <- data.frame(ID = c(1, 2, 3), ValA = c("x", "y", "z"))
+df_B <- data.frame(ID = c(2, 3, 4), ValB = c("a", "b", "c"))
+
+# Inner Join
+inner_df <- inner_join(df_A, df_B, by = "ID")
+print("Inner Join:")
+print(inner_df)
+
+# Left Join
+left_df <- left_join(df_A, df_B, by = "ID")
+print("Left Join:")
+print(left_df)
+
+# Full Join
+full_df <- full_join(df_A, df_B, by = "ID")
+print("Full Join:")
+print(full_df)
+```
+
+## Python
+
+```{python}
+df_A_py = pd.DataFrame({'ID': [1, 2, 3], 'ValA': ['x', 'y', 'z']})
+df_B_py = pd.DataFrame({'ID': [2, 3, 4], 'ValB': ['a', 'b', 'c']})
+
+# Inner Join
+inner_df_py = pd.merge(df_A_py, df_B_py, on='ID', how='inner')
+print("Inner Join:")
+print(inner_df_py)
+
+# Left Join
+left_df_py = pd.merge(df_A_py, df_B_py, on='ID', how='left')
+print("Left Join:")
+print(left_df_py)
+
+# Full Join
+full_df_py = pd.merge(df_A_py, df_B_py, on='ID', how='outer')
+print("Full Join:")
+print(full_df_py)
+```
+:::
+
+## Reshaping Data (Wide vs. Long)
+
+Data is typically in one of two formats:
+1. **Wide Format**: Each subject has a single row, and repeated measurements are stored in separate columns (e.g., `Time1`, `Time2`).
+2. **Long Format**: Each observation has its own row, and a key column indicates the measurement time. This is preferred for many statistical modeling functions (e.g., repeated-measures ANOVA).
+
+Let's convert wide data to long, and then convert it back to wide.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Create wide dataframe
+df_wide <- data.frame(
+  ID = c(1, 2),
+  Time1 = c(10, 12),
+  Time2 = c(15, 18)
+)
+print("Wide Format:")
+print(df_wide)
+
+# Pivot to Long format
+df_long <- df_wide |> 
+  pivot_longer(cols = starts_with("Time"), names_to = "Time", values_to = "Measurement")
+print("Long Format:")
+print(df_long)
+
+# Pivot back to Wide format
+df_wide_again <- df_long |> 
+  pivot_wider(names_to = "Time", values_to = "Measurement")
+print("Wide Format (Again):")
+print(df_wide_again)
+```
+
+## Python
+
+```{python}
+df_wide_py = pd.DataFrame({
+    'ID': [1, 2],
+    'Time1': [10, 12],
+    'Time2': [15, 18]
+})
+print("Wide Format:")
+print(df_wide_py)
+
+# Melt (Wide to Long)
+df_long_py = pd.melt(df_wide_py, id_vars=['ID'], value_vars=['Time1', 'Time2'], 
+                     var_name='Time', value_name='Measurement')
+print("Long Format:")
+print(df_long_py)
+
+# Pivot (Long to Wide)
+df_wide_again_py = df_long_py.pivot(index='ID', columns='Time', values='Measurement').reset_index()
+print("Wide Format (Again):")
+print(df_wide_again_py)
+```
+:::
+
+## References
+
+- Wickham, H., Averick, M., Bryan, J., et al. *Welcome to the Tidyverse*. Journal of Open Source Software, 4(43), 1686. URL: https://tidyverse.org.
+- McKinney, W. *Python for Data Analysis: Data Wrangling with pandas, NumPy, and Jupyter (3rd Edition)*. O'Reilly Media. URL: https://wesmckinney.com/book/.

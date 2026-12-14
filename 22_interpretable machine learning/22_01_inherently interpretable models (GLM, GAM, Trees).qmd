@@ -1,0 +1,158 @@
+# Inherently Interpretable Models (GLM, GAM, Trees)
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Introduction
+
+The most straightforward way to achieve interpretability is to use algorithms that create inherently interpretable models. The transparency comes from the simplicity of the model structure. Common examples include Generalized Linear Models (GLMs), Generalized Additive Models (GAMs), and Decision Trees.
+
+## Generalized Linear Models (GLM)
+
+### Mathematical Foundation
+
+Generalized Linear Models (GLMs) extend ordinary linear regression by allowing the distribution of the response variable $Y$ to belong to the **exponential dispersion family** and by linking the mean of the response to a linear predictor through a monotonic function.
+
+The probability density function (or probability mass function) of $Y_i$ in the exponential dispersion family is written as:
+$$ p(y_i \mid \theta_i, \phi) = \exp \left( \frac{y_i \theta_i - b(\theta_i)}{a(\phi)} + c(y_i, \phi) \right) $$
+where:
+- $\theta_i$ is the natural (or canonical) parameter.
+- $\phi$ is the dispersion parameter.
+- $a(\cdot)$, $b(\cdot)$, and $c(\cdot)$ are known functions.
+
+From this formulation, the expectation and variance of $Y_i$ are:
+$$ \mu_i = \mathbb{E}[Y_i] = b'(\theta_i) $$
+$$ \text{Var}(Y_i) = b''(\theta_i) a(\phi) = V(\mu_i) a(\phi) $$
+where $V(\mu_i) = b''(b'^{-1}(\mu_i))$ is the variance function.
+
+A GLM links the expected value $\mu_i$ to a linear predictor $\eta_i$ using a monotonic, differentiable **link function** $g$:
+$$ g(\mu_i) = \eta_i = \beta_0 + \beta_1 x_{i1} + \dots + \beta_p x_{ip} = \mathbf{x}_i^T \boldsymbol{\beta} $$
+
+**Interpretation:**
+For a linear predictor $\eta_i$, if feature $x_{ij}$ increases by one unit while holding all other features constant:
+$$ \Delta g(\mu_i) = \beta_j $$
+For example, in a logistic regression model where $g(\mu) = \log\left(\frac{\mu}{1-\mu}\right)$, the coefficient $\beta_j$ represents the change in the log-odds of the outcome per unit increase in $x_j$, meaning the odds ratio is scaled by $e^{\beta_j}$.
+
+## Generalized Additive Models (GAM)
+
+### Mathematical Foundation
+
+While GLMs are highly interpretable, they assume a strictly linear relationship between the predictors and the link function $g(\mu)$. Generalized Additive Models (GAMs) extend GLMs by replacing the linear terms $\beta_j x_j$ with smooth, non-linear functions $f_j(x_j)$.
+
+The general structure of a GAM is:
+$$ g(\mu_i) = \beta_0 + f_1(x_{i1}) + f_2(x_{i2}) + \dots + f_p(x_{ip}) $$
+where $f_j$ are smooth univariate functions, typically represented as regression splines.
+
+### Estimation via Penalized Likelihood
+The functions $f_j$ are estimated by maximizing the penalized log-likelihood. For example, in a Gaussian response setting, we minimize the Penalized Sum of Squares (P-SS):
+$$ \min_{f_1, \dots, f_p} \sum_{i=1}^n \left( y_i - \beta_0 - \sum_{j=1}^p f_j(x_{ij}) \right)^2 + \sum_{j=1}^p \lambda_j \int \left[ f_j''(t) \right]^2 dt $$
+where:
+- The first term represents the goodness-of-fit to the data.
+- The second term penalizes the roughness of each $f_j$, using the integrated squared second derivative as the penalty metric.
+- $\lambda_j \ge 0$ is the smoothing parameter that controls the trade-off between fit and smoothness. When $\lambda_j \to \infty$, $f_j$ becomes a straight linear fit (zero curvature). When $\lambda_j = 0$, $f_j$ interpolates the data.
+
+**Interpretation:**
+Due to the additive structure, we can isolate the effect of feature $x_j$ on $g(\mu)$ through the univariate curve $f_j(x_j)$. Plotting $f_j(x_j)$ against $x_j$ allows us to inspect the non-linear relationship directly, independently of other variables.
+
+## Decision Trees
+
+### Mathematical Foundation
+
+Decision trees partition the predictor space into $M$ disjoint, rectangular regions $R_1, \dots, R_M$. The model predicts a constant value $c_m$ in each region $R_m$:
+$$ \hat{f}(\mathbf{x}) = \sum_{m=1}^M c_m I(\mathbf{x} \in R_m) $$
+where:
+- For regression, $c_m$ is typically the mean of the training target values in $R_m$: $c_m = \frac{1}{|R_m|} \sum_{\mathbf{x}_i \in R_m} y_i$.
+- For classification, $c_m$ is the majority class in $R_m$: $c_m = \arg\max_k \sum_{\mathbf{x}_i \in R_m} I(y_i = k)$.
+
+**Interpretation:**
+Decision trees are highly interpretable because they represent a series of logical split rules (e.g., $x_{i1} > s$). A prediction can be traced step-by-step from the root node to a specific leaf node, resembling a human decision-making tree.
+
+## Implementation Example
+
+We will model a simulated non-linear dataset using a GLM (Linear Regression), a GAM, and a Decision Tree to compare their interpretability.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| message: false
+set.seed(123)
+n <- 300
+x1 <- runif(n, 0, 10)
+x2 <- runif(n, 0, 10)
+# y depends non-linearly on x1 and linearly on x2
+y <- sin(x1) + 0.5 * x2 + rnorm(n, 0, 0.2)
+df <- data.frame(y, x1, x2)
+
+# 1. GLM (Linear Regression)
+model_glm <- glm(y ~ x1 + x2, data = df)
+
+# 2. GAM
+library(mgcv)
+model_gam <- gam(y ~ s(x1) + x2, data = df)
+
+# 3. Decision Tree
+library(rpart)
+library(rpart.plot)
+model_tree <- rpart(y ~ x1 + x2, data = df, method = "anova")
+
+# Summary of GAM
+summary(model_gam)
+
+# Plotting the smooth term from GAM
+plot(model_gam, pages = 1)
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from sklearn.tree import DecisionTreeRegressor, plot_tree
+from pygam import LinearGAM, s, l
+import matplotlib.pyplot as plt
+
+np.random.seed(123)
+n = 300
+x1 = np.random.uniform(0, 10, n)
+x2 = np.random.uniform(0, 10, n)
+y = np.sin(x1) + 0.5 * x2 + np.random.normal(0, 0.2, n)
+
+df = pd.DataFrame({'y': y, 'x1': x1, 'x2': x2})
+
+# 1. GLM (Linear Regression)
+X_glm = sm.add_constant(df[['x1', 'x2']])
+model_glm = sm.OLS(y, X_glm).fit()
+
+# 2. GAM
+# s() for spline (non-linear), l() for linear
+gam = LinearGAM(s(0) + l(1)).fit(df[['x1', 'x2']], y)
+
+# 3. Decision Tree
+model_tree = DecisionTreeRegressor(max_depth=3)
+model_tree.fit(df[['x1', 'x2']], y)
+
+# Output GAM summary
+print(gam.summary())
+
+# Plotting the partial dependencies for GAM
+fig, axs = plt.subplots(1, 2, figsize=(10, 4))
+for i, ax in enumerate(axs):
+    XX = gam.generate_X_grid(term=i)
+    ax.plot(XX[:, i], gam.partial_dependence(term=i, X=XX))
+    ax.set_title(f'Feature x{i+1}')
+plt.close() # Hidden for succinctness
+```
+:::
+
+Notice how the GAM perfectly captures the sinusoidal nature of $x_1$ and the linear nature of $x_2$ while remaining completely interpretable through its partial dependence plots.
+
+## References
+
+- Alvin C. Rencher and G. Bruce Schaalje. *Linear Models in Statistics, Second Edition*.
+- Alan Agresti. *An Introduction to Categorical Data Analysis, Second Edition*.
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

@@ -1,0 +1,163 @@
+# Logistic Regression
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematical Foundation
+
+Logistic regression is used when the response variable $Y$ is binary (0 or 1). Instead of modeling the expected value of $Y$ directly as a linear combination of predictors (which could yield predictions outside the [0, 1] range), we model the probability of success, $P(Y=1 | \mathbf{X}) = \pi(\mathbf{x})$.
+
+### The Logit Link
+To ensure that probabilities remain bounded between 0 and 1, we use the **logit function** as the link function. The logit is the natural logarithm of the odds:
+
+$$ \text{logit}[\pi(\mathbf{x})] = \log\left(\frac{\pi(\mathbf{x})}{1 - \pi(\mathbf{x})}\right) = \beta_0 + \beta_1 X_1 + \dots + \beta_p X_p $$
+
+Taking the exponent of both sides gives the odds, and solving for $\pi(\mathbf{x})$ gives the logistic response function:
+
+$$ \pi(\mathbf{x}) = \frac{\exp(\beta_0 + \mathbf{\beta}^T \mathbf{X})}{1 + \exp(\beta_0 + \mathbf{\beta}^T \mathbf{X})} $$
+
+### Maximum Likelihood Estimation (MLE)
+
+The parameters $\mathbf{\beta}$ are estimated by maximizing the joint probability of the observed data, known as the likelihood function. Given independent binary outcomes $y_1, \dots, y_n$, the likelihood is:
+
+$$ L(\mathbf{\beta}) = \prod_{i=1}^n \pi_i^{y_i} (1 - \pi_i)^{1 - y_i} $$
+
+where $\pi_i = \pi(\mathbf{x}_i) = \frac{\exp(\mathbf{x}_i^T \mathbf{\beta})}{1 + \exp(\mathbf{x}_i^T \mathbf{\beta})}$.
+
+#### 1. Derivation of the Log-Likelihood
+Taking the natural logarithm of the likelihood function gives the log-likelihood $\ell(\mathbf{\beta})$:
+$$ \begin{aligned}
+\ell(\mathbf{\beta}) &= \sum_{i=1}^n \left[ y_i \log\left(\frac{\pi_i}{1 - \pi_i}\right) + \log(1 - \pi_i) \right] \\
+&= \sum_{i=1}^n \left[ y_i (\mathbf{x}_i^T \mathbf{\beta}) - \log(1 + \exp(\mathbf{x}_i^T \mathbf{\beta})) \right]
+\end{aligned} $$
+
+#### 2. Differentiating to Find the Score Equations
+To find the maximum, we take the partial derivatives of $\ell(\mathbf{\beta})$ with respect to each parameter $\beta_j$:
+$$ \begin{aligned}
+\frac{\partial \ell(\mathbf{\beta})}{\partial \beta_j} &= \sum_{i=1}^n \left[ y_i x_{ij} - \frac{\exp(\mathbf{x}_i^T \mathbf{\beta})}{1 + \exp(\mathbf{x}_i^T \mathbf{\beta})} x_{ij} \right] \\
+&= \sum_{i=1}^n (y_i - \pi_i) x_{ij}
+\end{aligned} $$
+In vector notation, the gradient vector (or **score vector**) $\mathbf{U}(\mathbf{\beta})$ is:
+$$ \mathbf{U}(\mathbf{\beta}) = \mathbf{X}^T (\mathbf{y} - \mathbf{\pi}) $$
+where $\mathbf{X}$ is the $n \times (p+1)$ design matrix, $\mathbf{y}$ is the vector of observed outcomes, and $\mathbf{\pi} = [\pi_1, \dots, \pi_n]^T$ is the vector of fitted probabilities.
+
+#### 3. Deriving the Hessian Matrix
+Taking the second derivatives yields the Hessian matrix $\mathbf{H}(\mathbf{\beta})$:
+$$ \frac{\partial^2 \ell(\mathbf{\beta})}{\partial \beta_j \partial \beta_k} = -\sum_{i=1}^n x_{ij} x_{ik} \frac{\exp(\mathbf{x}_i^T \mathbf{\beta})}{(1 + \exp(\mathbf{x}_i^T \mathbf{\beta}))^2} = -\sum_{i=1}^n \pi_i (1 - \pi_i) x_{ij} x_{ik} $$
+In matrix form:
+$$ \mathbf{H}(\mathbf{\beta}) = -\mathbf{X}^T \mathbf{W} \mathbf{X} $$
+where $\mathbf{W}$ is an $n \times n$ diagonal weight matrix with elements $W_{ii} = \pi_i (1 - \pi_i)$. Since $0 < \pi_i < 1$, the weights are strictly positive, making $\mathbf{X}^T \mathbf{W} \mathbf{X}$ positive semi-definite (and positive definite if $\mathbf{X}$ is of full column rank). Thus, the Hessian is negative definite, implying that the log-likelihood is strictly concave and any local maximum is a unique global maximum.
+
+#### 4. The Newton-Raphson (IRLS) Algorithm
+Since there is no closed-form solution for $\mathbf{U}(\mathbf{\beta}) = \mathbf{0}$, we solve it iteratively using the Newton-Raphson method:
+$$ \mathbf{\beta}^{(t+1)} = \mathbf{\beta}^{(t)} - \mathbf{H}(\mathbf{\beta}^{(t)})^{-1} \mathbf{U}(\mathbf{\beta}^{(t)}) = \mathbf{\beta}^{(t)} + (\mathbf{X}^T \mathbf{W}^{(t)} \mathbf{X})^{-1} \mathbf{X}^T (\mathbf{y} - \mathbf{\pi}^{(t)}) $$
+This can be reformulated as **Iteratively Reweighted Least Squares (IRLS)**:
+$$ \mathbf{\beta}^{(t+1)} = (\mathbf{X}^T \mathbf{W}^{(t)} \mathbf{X})^{-1} \mathbf{X}^T \mathbf{W}^{(t)} \mathbf{z}^{(t)} $$
+where $\mathbf{z}^{(t)} = \mathbf{X} \mathbf{\beta}^{(t)} + (\mathbf{W}^{(t)})^{-1} (\mathbf{y} - \mathbf{\pi}^{(t)})$ is the adjusted dependent variable.
+
+## Manual Step-by-Step MLE Trace
+
+Let's trace a single Newton-Raphson iteration manually. Consider a simple model with a single parameter $\beta$ (no intercept) and model equation $\text{logit}(\pi_i) = \beta x_i$. 
+
+Suppose we have $n=3$ observations:
+1. $x_1 = 1, y_1 = 1$
+2. $x_2 = 1, y_2 = 1$
+3. $x_3 = 1, y_3 = 0$
+
+We initialize the parameter at $\beta^{(0)} = 0$.
+
+### Step 1: Compute Initial Probabilities
+For each observation $i$:
+$$ \pi_i^{(0)} = \frac{\exp(\beta^{(0)} x_i)}{1 + \exp(\beta^{(0)} x_i)} = \frac{e^0}{1 + e^0} = 0.5 $$
+
+### Step 2: Compute the Score Function $U(\beta^{(0)})$
+$$ \begin{aligned}
+U(\beta^{(0)}) &= \sum_{i=1}^3 (y_i - \pi_i^{(0)}) x_i \\
+&= (1 - 0.5)(1) + (1 - 0.5)(1) + (0 - 0.5)(1) \\
+&= 0.5 + 0.5 - 0.5 = 0.5
+\end{aligned} $$
+
+### Step 3: Compute the Hessian $H(\beta^{(0)})$
+$$ \begin{aligned}
+H(\beta^{(0)}) &= -\sum_{i=1}^3 \pi_i^{(0)} (1 - \pi_i^{(0)}) x_i^2 \\
+&= -[0.5(1 - 0.5)(1)^2 + 0.5(1 - 0.5)(1)^2 + 0.5(1 - 0.5)(1)^2] \\
+&= -[0.25 + 0.25 + 0.25] = -0.75
+\end{aligned} $$
+
+### Step 4: Perform the Newton-Raphson Update
+$$ \begin{aligned}
+\beta^{(1)} &= \beta^{(0)} - H(\beta^{(0)})^{-1} U(\beta^{(0)}) \\
+&= 0 - (-0.75)^{-1} (0.5) \\
+&= 0 + \frac{0.5}{0.75} = \frac{2}{3} \approx 0.6667
+\end{aligned} $$
+
+After one iteration, our estimate updates from $0$ to $0.6667$. Further iterations will continue until convergence.
+
+### Interpretation of Coefficients
+- $e^{\beta_j}$ represents the multiplicative change in the odds of success for a one-unit increase in $X_j$, holding all other variables constant.
+- If $\beta_j > 0$, the probability of success increases as $X_j$ increases.
+
+## Examples in R and Python
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Generate synthetic binary classification data
+set.seed(42)
+n <- 200
+x1 <- rnorm(n, 50, 10)
+x2 <- runif(n, 10, 20)
+# True logit model
+logit <- -10 + 0.15 * x1 + 0.1 * x2
+prob <- exp(logit) / (1 + exp(logit))
+y <- rbinom(n, 1, prob)
+data_df <- data.frame(y = y, x1 = x1, x2 = x2)
+
+# Fit logistic regression
+log_model <- glm(y ~ x1 + x2, data = data_df, family = binomial(link = "logit"))
+summary(log_model)
+
+# Odds ratios
+cat("\nOdds Ratios:\n")
+print(exp(coef(log_model)))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+
+np.random.seed(42)
+n = 200
+x1 = np.random.normal(50, 10, n)
+x2 = np.random.uniform(10, 20, n)
+logit = -10 + 0.15 * x1 + 0.1 * x2
+prob = np.exp(logit) / (1 + np.exp(logit))
+y = np.random.binomial(1, prob)
+
+# Create DataFrame
+df = pd.DataFrame({'y': y, 'x1': x1, 'x2': x2})
+X = sm.add_constant(df[['x1', 'x2']])
+
+# Fit logistic regression
+log_model = sm.Logit(df['y'], X).fit(disp=0)
+print(log_model.summary())
+
+# Odds ratios
+print("\nOdds Ratios:")
+print(np.exp(log_model.params))
+```
+:::
+
+## References
+
+- Alan Agresti. *Categorical Data Analysis (Second Edition)*.
+- Ronald Christensen. *Log-Linear Models and Logistic Regression (Second Edition)*.

@@ -3,13 +3,16 @@ project:
   output-dir: docs
 
 book:
-  title: "R and Python Coding Handbook for Undergraduate Statistic"
+  title: "R and Python Coding Handbook for Statistics, Econometrics, and Machine Learning"
   author: "Akhmad Aufar Romeo Bakhtiar"
   date: "10/4/2024"
+  cover-image: cover.png
   chapters:
   
     - index.qmd
     - intro.qmd
+    
+    # Part I - Foundation & Classical Statistics
     - part: 01_intro to r and python/01_intro to r.qmd
       chapters: 
         - 01_intro to r and python/01_01_data operation.qmd
@@ -18,7 +21,7 @@ book:
         - 01_intro to r and python/01_04_conditional statement.qmd
         - 01_intro to r and python/01_05_loop.qmd
         - 01_intro to r and python/01_06_function.qmd
-    - part: 02_intro to statistics.qmd
+    - part: 02_intro to statistic/02_00_intro to statistic.qmd
       chapters:
         - 02_intro to statistic/02_01_descriptive statistics.qmd
         - 02_intro to statistic/02_02_mean test.qmd
@@ -27,29 +30,232 @@ book:
         - 02_intro to statistic/02_05_regression.qmd    
         - 02_intro to statistic/02_06_anova.qmd  
   
-    - part: 03_intro to probability.qmd
-    - part: 04_numerical analysis.qmd
-    - part: 05_regression analysis.qmd
-    - part: 06_experimental design.qmd
-    - part: 07_sampling and survey.qmd
-    - part: 08_mathemathical statistic.qmd
-    - part: 09_official statistic.qmd
-    - part: 10_nonparametric analysis.qmd
-      chapters: 
-        - 10_nonparametric analysis/10_01_one sample test.qmd
+    - part: 03_intro to probability/03_00_intro to probability.qmd
+      chapters:
+        - 03_intro to probability/03_01_discrete probability.qmd
+        - 03_intro to probability/03_02_continuous probability.qmd
+        - 03_intro to probability/03_03_moments and expectation.qmd
+        - 03_intro to probability/03_04_parameter estimation.qmd
+        - 03_intro to probability/03_05_distribution relationships.qmd
+    - part: 04_numerical analysis/04_00_intro to numerical analysis.qmd
+      chapters:
+        - 04_numerical analysis/04_01_root finding.qmd
+        - 04_numerical analysis/04_02_linear algebra.qmd
+        - 04_numerical analysis/04_03_interpolation.qmd
+        - 04_numerical analysis/04_04_integration and differentiation.qmd
+        - 04_numerical analysis/04_05_differential equations.qmd
+    - part: 05_regression analysis/05_00_intro to regression analysis.qmd
+      chapters:
+        - 05_regression analysis/05_01_simple linear regression.qmd
+        - 05_regression analysis/05_02_multiple linear regression.qmd
+        - 05_regression analysis/05_03_dummy regression.qmd
+        - 05_regression analysis/05_04_heteroscedasticity.qmd
+        - 05_regression analysis/05_05_multicollinearity.qmd
+        - 05_regression analysis/05_06_non linear regression.qmd
+    - part: 06_experimental design/06_00_intro to experimental design.qmd
+      chapters:
+        - 06_experimental design/06_01_single factor experiments.qmd
+        - 06_experimental design/06_02_randomized block designs.qmd
+        - 06_experimental design/06_03_factorial designs.qmd
+        - 06_experimental design/06_04_fractional factorial designs.qmd
+        - 06_experimental design/06_05_split plot designs.qmd
+    - part: 07_sampling and survey/07_00_intro to sampling.qmd
+      chapters:
+        - 07_sampling and survey/07_01_simple random sampling.qmd
+        - 07_sampling and survey/07_02_stratified random sampling.qmd
+        - 07_sampling and survey/07_03_systematic sampling.qmd
+        - 07_sampling and survey/07_04_cluster sampling.qmd
+        - 07_sampling and survey/07_05_ratio and regression estimators.qmd
+    - part: 08_mathemathical statistic/08_00_intro to mathematical statistic.qmd
+      chapters:
+        - 08_mathemathical statistic/08_01_order statistics.qmd
+        - 08_mathemathical statistic/08_02_data reduction.qmd
+        - 08_mathemathical statistic/08_03_point estimation theory.qmd
+        - 08_mathemathical statistic/08_04_hypothesis testing theory.qmd
+        - 08_mathemathical statistic/08_05_asymptotic theory.qmd
 
-    - part: 11_stochastic process.qmd
-    - part: 12_intro to econometrics.qmd
-    - part: 13_applied multivariate analysis.qmd
-    - part: 14_categorical analysis.qmd
-    - part: 15_intro to survival analysis.qmd
-    - part: 16_intro to time series analysis.qmd
-    - part: 17_statistical quality control.qmd
-    - part: 18_data mining and vizualization.qmd
-    - part: 19_simulation Techniques.qmd
-    - part: 20_statistical machine learning.qmd
-    - part: 21_data analysis.qmd
-    - part: 22_intro to spatial statistic.qmd
+    # Part II - Specialized Statistical Domains
+    - part: 09_official statistic/09_00_intro to official statistic.qmd
+      chapters:
+        - 09_official statistic/09_01_demographic indicators and census methodology.qmd
+        - 09_official statistic/09_02_economic indicators.qmd
+        - 09_official statistic/09_03_price indexes and inflation.qmd
+        - 09_official statistic/09_04_poverty and inequality measurement.qmd
+    - part: 10_nonparametric analysis/10_00_nonparametric analysis.qmd
+      chapters:
+        - 10_nonparametric analysis/10_01_one sample test.qmd
+        - 10_nonparametric analysis/10_02_two independent sample test.qmd
+        - 10_nonparametric analysis/10_03_two dependent sample test.qmd
+        - 10_nonparametric analysis/10_04_k-sample and permutation tests.qmd
+        - 10_nonparametric analysis/10_05_nonparametric regression.qmd
+    - part: 11_stochastic process/11_00_intro to stochastic processes.qmd
+      chapters:
+        - 11_stochastic process/11_01_discrete time markov chains.qmd
+        - 11_stochastic process/11_02_continuous time markov chains.qmd
+        - 11_stochastic process/11_03_poisson processes.qmd
+        - 11_stochastic process/11_04_renewal processes.qmd
+        - 11_stochastic process/11_05_martingales.qmd
+        - 11_stochastic process/11_06_brownian motion and sde.qmd
+        - 11_stochastic process/11_07_queuing theory.qmd
+    - part: 12_intro to econometrics/12_00_intro to econometrics.qmd
+      chapters:
+        - 12_intro to econometrics/12_01_cross sectional data models.qmd
+        - 12_intro to econometrics/12_02_panel data models.qmd
+        - 12_intro to econometrics/12_03_time series econometrics.qmd
+    - part: 13_causal inference/13_00_intro to causal inference.qmd
+      chapters:
+        - 13_causal inference/13_01_matching and propensity scores.qmd
+        - 13_causal inference/13_02_instrumental variables and 2SLS.qmd
+        - 13_causal inference/13_03_difference in differences and synthetic control.qmd
+        - 13_causal inference/13_04_double machine learning (DML).qmd
+    - part: 14_applied multivariate analysis/14_00_intro to applied multivariate analysis.qmd
+      chapters:
+        - 14_applied multivariate analysis/14_01_multivariate normal distribution.qmd
+        - 14_applied multivariate analysis/14_02_multivariate means test.qmd
+        - 14_applied multivariate analysis/14_03_multivariate regression.qmd
+        - 14_applied multivariate analysis/14_04_Principal Component Analysis.qmd
+        - 14_applied multivariate analysis/14_05_Clustering.qmd
+    - part: 15_categorical analysis/15_00_intro to categorical analysis.qmd
+      chapters:
+        - 15_categorical analysis/15_01_contingency tables.qmd
+        - 15_categorical analysis/15_02_logistic regression.qmd
+        - 15_categorical analysis/15_03_multinomial logistic regression.qmd
+        - 15_categorical analysis/15_04_ordinal logistic regression.qmd
+        - 15_categorical analysis/15_05_log linear models.qmd
+    - part: 16_intro to survival analysis/16_00_intro to survival analysis.qmd
+      chapters:
+        - 16_intro to survival analysis/16_01_kaplan meier estimator.qmd
+        - 16_intro to survival analysis/16_02_cox proportional hazards.qmd
+        - 16_intro to survival analysis/16_03_accelerated failure time (AFT) models.qmd
+        - 16_intro to survival analysis/16_04_competing risks and frailty models.qmd
+    - part: 17_intro to time series analysis/17_00_intro to time series analysis.qmd
+      chapters:
+        - 17_intro to time series analysis/17_01_Time Series EDA.qmd
+        - 17_intro to time series analysis/17_02_TS Regression and simple model.qmd
+        - 17_intro to time series analysis/17_03_Arima.qmd
+        - 17_intro to time series analysis/17_04_Exponential Smoothing.qmd
+    - part: 18_statistical quality control/18_00_statistical quality control.qmd
+      chapters:
+        - 18_statistical quality control/18_1_control chart for variable.qmd
+        - 18_statistical quality control/18_2_control chart for attribute.qmd
+        - 18_statistical quality control/18_3_Process capability.qmd
+        - 18_statistical quality control/18_4_cusum and ewma chart.qmd
+        - 18_statistical quality control/18_5_multivariate control chart.qmd
+    - part: 19_data mining and vizualization/19_00_intro to data mining.qmd
+      chapters:
+        - 19_data mining and vizualization/19_01_association rules.qmd
+        - 19_data mining and vizualization/19_02_network and graph analysis.qmd
+        - 19_data mining and vizualization/19_03_recommender systems.qmd
+        - 19_data mining and vizualization/19_04_advanced visualization.qmd
+    - part: 20_simulation Techniques/20_00_intro to simulation techniques.qmd
+      chapters:
+        - 20_simulation Techniques/20_01_monte carlo integration.qmd
+        - 20_simulation Techniques/20_02_variance reduction techniques.qmd
+        - 20_simulation Techniques/20_03_resampling methods.qmd
+
+    # Part III - Advanced Modeling & Spatial
+    - part: 21_statistical machine learning/21_00_statistical machine learning.qmd
+      chapters:
+        - 21_statistical machine learning/21_01_intro to machine learning.qmd
+        - 21_statistical machine learning/21_02_intro to nn.qmd
+        - 21_statistical machine learning/21_03_nn for regression.qmd
+        - 21_statistical machine learning/21_04_nn for classification.qmd
+        - 21_statistical machine learning/21_05_svm for regression.qmd
+        - 21_statistical machine learning/21_06_svm for classification.qmd
+        - 21_statistical machine learning/21_07_decision tree.qmd
+        - 21_statistical machine learning/21_08_bagging and boosting.qmd
+        - 21_statistical machine learning/21_09_machine learning for forecasting.qmd
+        - 21_statistical machine learning/21_10_random forest.qmd
+        - 21_statistical machine learning/21_11_gradient boosting machines.qmd
+    - part: 22_interpretable machine learning/22_00_intro to interpretable ml.qmd
+      chapters:
+        - 22_interpretable machine learning/22_01_inherently interpretable models (GLM, GAM, Trees).qmd
+        - 22_interpretable machine learning/22_02_model agnostic methods (PDP, ICE, ALE).qmd
+        - 22_interpretable machine learning/22_03_local surrogate models (LIME, SHAP).qmd
+    - part: 23_data analysis/23_00_end to end case studies.qmd
+      chapters:
+        - 23_data analysis/23_01_feature engineering.qmd
+        - 23_data analysis/23_02_a-b testing and experimentation.qmd
+        - 23_data analysis/23_03_building interactive dashboards.qmd
+        - 23_data analysis/23_04_model deployment.qmd
+    - part: 24_intro to spatial statistic/24_00_intro to spatial statistic.qmd
+      chapters:
+        - 24_intro to spatial statistic/24_01_spatial point patterns.qmd
+        - 24_intro to spatial statistic/24_02_geostatistics.qmd
+        - 24_intro to spatial statistic/24_03_areal data and disease mapping.qmd
+        - 24_intro to spatial statistic/24_04_spatial regression models.qmd
+        - 24_intro to spatial statistic/24_05_geographically weighted regression.qmd
+    - part: 25_computational bayesian analysis/25_00_intro to bayesian analysis.qmd
+      chapters:
+        - 25_computational bayesian analysis/25_01_conjugate priors.qmd
+        - 25_computational bayesian analysis/25_02_mcmc methods.qmd
+        - 25_computational bayesian analysis/25_03_probabilistic programming.qmd
+    - part: 26_actuarial statistics/26_00_intro to actuarial statistics.qmd
+      chapters:
+        - 26_actuarial statistics/26_01_loss distributions.qmd
+        - 26_actuarial statistics/26_02_life contingencies and mortality tables.qmd
+        - 26_actuarial statistics/26_03_generalized linear models in insurance.qmd
+        - 26_actuarial statistics/26_04_ruin theory.qmd
+    - part: 27_high dimensional statistics/27_00_intro to high dimensional statistics.qmd
+      chapters:
+        - 27_high dimensional statistics/27_01_regularization.qmd
+        - 27_high dimensional statistics/27_02_sparsity and oracle properties.qmd
+        - 27_high dimensional statistics/27_03_post-selection inference.qmd
+        - 27_high dimensional statistics/27_04_false discovery rate (FDR) control.qmd
+
+    # Part IV - Modern AI & Deep Learning
+    - part: 28_probabilistic machine learning/28_00_intro to probabilistic ml.qmd
+      chapters:
+        - 28_probabilistic machine learning/28_01_gaussian processes.qmd
+        - 28_probabilistic machine learning/28_02_variational inference.qmd
+        - 28_probabilistic machine learning/28_03_latent variable models.qmd
+    - part: 29_deep learning/29_00_intro to deep learning.qmd
+      chapters:
+        - 29_deep learning/29_01_backpropagation and optimization.qmd
+        - 29_deep learning/29_02_regularization in deep networks.qmd
+        - 29_deep learning/29_03_generative models.qmd
+    - part: 30_natural language processing/30_00_intro to natural language processing.qmd
+      chapters:
+        - 30_natural language processing/30_01_word embeddings.qmd
+        - 30_natural language processing/30_02_recurrent neural networks.qmd
+        - 30_natural language processing/30_03_transformers and attention.qmd
+        - 30_natural language processing/30_04_large language models (LLMs).qmd
+    - part: 31_computer vision/31_00_intro to computer vision.qmd
+      chapters:
+        - 31_computer vision/31_01_convolutional neural networks.qmd
+        - 31_computer vision/31_02_advanced architectures.qmd
+        - 31_computer vision/31_03_object detection.qmd
+        - 31_computer vision/31_04_image segmentation and generative vision.qmd
+
+    # Part V - Advanced & Specialized Topics
+    - part: 32_optimization and mathematical programming/32_00_intro to optimization.qmd
+      chapters:
+        - 32_optimization and mathematical programming/32_01_general purpose continuous solvers.qmd
+        - 32_optimization and mathematical programming/32_02_global and stochastic optimization.qmd
+        - 32_optimization and mathematical programming/32_03_mathematical programming solvers.qmd
+    - part: 33_nonparametric bayesian/33_00_intro to nonparametric bayesian.qmd
+      chapters:
+        - 33_nonparametric bayesian/33_01_dirichlet process and chinese restaurant process.qmd
+        - 33_nonparametric bayesian/33_02_indian buffet process and feature models.qmd
+    - part: 34_advanced time series/34_00_intro to advanced time series.qmd
+      chapters:
+        - 34_advanced time series/34_01_multivariate time series models.qmd
+        - 34_advanced time series/34_02_hierarchal forecast.qmd
+        - 34_advanced time series/34_03_frequency domain.qmd
+        - 34_advanced time series/34_04_time series anomaly detection.qmd
+        - 34_advanced time series/34_05_bayesian approach.qmd
+        - 34_advanced time series/34_06_time series classification.qmd
+        - 34_advanced time series/34_07_time series clustering.qmd
+        - 34_advanced time series/34_08_state space models and dynamic linear models.qmd
+        - 34_advanced time series/34_09_nonlinear and threshold time series models.qmd
+    - part: 35_advanced spatial and spatio-temporal modeling/35_00_intro to spatio-temporal modeling.qmd
+      chapters:
+        - 35_advanced spatial and spatio-temporal modeling/35_01_spatio-temporal point patterns.qmd
+        - 35_advanced spatial and spatio-temporal modeling/35_02_spatio-temporal geostatistics.qmd
+        - 35_advanced spatial and spatio-temporal modeling/35_03_spatio-temporal areal and panel models.qmd
+        - 35_advanced spatial and spatio-temporal modeling/35_04_advanced spatial modeling spde with r inla.qmd
+        - 35_advanced spatial and spatio-temporal modeling/35_05_trajectory and movement data analysis.qmd
+    
     - references.qmd
     
 bibliography: references.bib
@@ -61,6 +267,3 @@ format:
       dark: darkly
   pdf:
     documentclass: scrreprt
-
-
-

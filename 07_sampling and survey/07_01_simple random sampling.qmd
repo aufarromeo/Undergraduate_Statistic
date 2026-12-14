@@ -1,0 +1,214 @@
+# Simple Random Sampling
+
+Simple Random Sampling (SRS) is the most basic probability sampling method. In an SRS without replacement from a population of size $N$, every possible sample of size $n$ has an equal probability of being selected.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(survey)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+```
+
+## Theoretical Foundations of Simple Random Sampling
+
+Simple Random Sampling (SRS) serves as the baseline for all probability sampling designs. In a Simple Random Sampling without replacement (SRSWOR) design of size $n$ from a finite population of size $N$, the probability of selecting any specific sample $s$ of size $n$ is:
+$$P(s) = \frac{1}{\binom{N}{n}} = \frac{n!(N-n)!}{N!}$$
+
+### Estimation of the Population Mean and Total
+Let $\mathcal{U} = \{1, 2, \dots, N\}$ denote the population of units, where $y_i$ is the value of the variable of interest for unit $i$. The parameters of interest are the population mean $\bar{Y}$ and population total $Y$:
+$$\bar{Y} = \frac{1}{N} \sum_{i \in \mathcal{U}} y_i, \quad Y = \sum_{i \in \mathcal{U}} y_i = N \bar{Y}$$
+
+Let $\mathcal{S}$ represent the set of indices in our sample ($|\mathcal{S}| = n$). The sample mean $\bar{y}$ is:
+$$\bar{y} = \frac{1}{n} \sum_{i \in \mathcal{S}} y_i$$
+
+#### Theorem: Unbiasedness of $\bar{y}$
+The sample mean $\bar{y}$ is an unbiased estimator of the population mean $\bar{Y}$.
+$$\mathbb{E}[\bar{y}] = \mathbb{E}\left[ \frac{1}{n} \sum_{i=1}^N a_i y_i \right]$$
+where $a_i$ is the indicator variable:
+$$a_i = \begin{cases} 1 & \text{if unit } i \text{ is selected in the sample} \\ 0 & \text{otherwise} \end{cases}$$
+Under SRS, $P(a_i = 1) = \frac{n}{N}$, hence $\mathbb{E}[a_i] = \frac{n}{N}$. By linearity of expectation:
+$$\mathbb{E}[\bar{y}] = \frac{1}{n} \sum_{i=1}^N y_i \mathbb{E}[a_i] = \frac{1}{n} \sum_{i=1}^N y_i \left(\frac{n}{N}\right) = \frac{1}{N} \sum_{i=1}^N y_i = \bar{Y}$$
+
+---
+
+### Derivation of Variance under SRSWOR (Cornfield's Method)
+
+To calculate the variance of the sample mean under SRSWOR, we use the joint distribution of the indicator variables $a_i$.
+
+#### Lemma: Properties of $a_i$
+1. **First Moment**: $\mathbb{E}[a_i] = \frac{n}{N}$
+2. **Variance**: 
+   $$\text{Var}(a_i) = \mathbb{E}[a_i^2] - (\mathbb{E}[a_i])^2 = \frac{n}{N} - \left(\frac{n}{N}\right)^2 = \frac{n}{N}\left(1 - \frac{n}{N}\right)$$
+3. **Covariance**: For $i \neq j$, $a_i a_j = 1$ if and only if both units $i$ and $j$ are selected.
+   $$\mathbb{E}[a_i a_j] = P(a_i = 1, a_j = 1) = \frac{n(n-1)}{N(N-1)}$$
+   $$\text{Cov}(a_i, a_j) = \mathbb{E}[a_i a_j] - \mathbb{E}[a_i]\mathbb{E}[a_j] = \frac{n(n-1)}{N(N-1)} - \frac{n^2}{N^2} = -\frac{n(N-n)}{N^2(N-1)}$$
+
+#### Proof of Variance:
+Since $\bar{y} = \frac{1}{n} \sum_{i=1}^N a_i y_i$, we can write:
+$$\text{Var}(\bar{y}) = \frac{1}{n^2} \text{Var}\left( \sum_{i=1}^N a_i y_i \right) = \frac{1}{n^2} \left[ \sum_{i=1}^N y_i^2 \text{Var}(a_i) + \sum_{i=1}^N \sum_{j \neq i}^N y_i y_j \text{Cov}(a_i, a_j) \right]$$
+
+Substituting the variance and covariance of $a_i$:
+$$\text{Var}(\bar{y}) = \frac{1}{n^2} \left[ \frac{n}{N}\left(1 - \frac{n}{N}\right) \sum_{i=1}^N y_i^2 - \frac{n(N-n)}{N^2(N-1)} \sum_{i=1}^N \sum_{j \neq i}^N y_i y_j \right]$$
+
+Note that $\sum_{i=1}^N \sum_{j \neq i}^N y_i y_j = \left(\sum_{i=1}^N y_i\right)^2 - \sum_{i=1}^N y_i^2 = N^2 \bar{Y}^2 - \sum_{i=1}^N y_i^2$. Substituting this:
+$$\text{Var}(\bar{y}) = \frac{N-n}{n N^2} \left[ \sum_{i=1}^N y_i^2 - \frac{1}{N-1} \left( N^2 \bar{Y}^2 - \sum_{i=1}^N y_i^2 \right) \right]$$
+$$\text{Var}(\bar{y}) = \frac{N-n}{n N^2} \left[ \frac{N}{N-1} \sum_{i=1}^N y_i^2 - \frac{N^2}{N-1} \bar{Y}^2 \right]$$
+$$\text{Var}(\bar{y}) = \frac{N-n}{n N(N-1)} \left[ \sum_{i=1}^N y_i^2 - N \bar{Y}^2 \right]$$
+
+Recall that the population variance (with divisor $N-1$) is defined as:
+$$S^2 = \frac{1}{N-1} \sum_{i=1}^N (y_i - \bar{Y})^2 = \frac{1}{N-1} \left( \sum_{i=1}^N y_i^2 - N \bar{Y}^2 \right)$$
+
+Thus:
+$$\text{Var}(\bar{y}) = \left(1 - \frac{n}{N}\right) \frac{S^2}{n} = (1 - f)\frac{S^2}{n}$$
+where $f = \frac{n}{N}$ is the sampling fraction, and $(1-f)$ is the **Finite Population Correction (FPC)**.
+
+Unbiased estimation of the variance from the sample utilizes the sample variance $s^2$:
+$$s^2 = \frac{1}{n-1} \sum_{i \in \mathcal{S}} (y_i - \bar{y})^2 \implies \mathbb{E}[s^2] = S^2$$
+Thus, the unbiased estimator for $\text{Var}(\bar{y})$ is:
+$$v(\bar{y}) = \hat{V}(\bar{y}) = (1 - f)\frac{s^2}{n}$$
+
+For estimating the population total $Y$, the estimator is $\hat{Y} = N \bar{y}$. Its variance and estimated variance are:
+$$\text{Var}(\hat{Y}) = N^2 (1 - f) \frac{S^2}{n}, \quad v(\hat{Y}) = N^2 (1 - f) \frac{s^2}{n}$$
+
+---
+
+## Sample Size Determination
+
+When planning a survey, we determine the sample size $n$ required to achieve a specified margin of error $d$ with confidence $1 - \alpha$.
+
+Let $z$ be the standard normal upper $\alpha/2$ critical value. The margin of error is:
+$$d = z \sqrt{\text{Var}(\bar{y})} = z \sqrt{\left(1 - \frac{n}{N}\right)\frac{S^2}{n}}$$
+
+Solving for $n$:
+$$d^2 = z^2 \left(\frac{1}{n} - \frac{1}{N}\right)S^2 \implies \frac{d^2}{z^2 S^2} + \frac{1}{N} = \frac{1}{n}$$
+
+Let $n_0 = \frac{z^2 S^2}{d^2}$ be the required sample size under an infinite population assumption. The corrected sample size for a finite population of size $N$ is:
+$$n = \frac{n_0}{1 + \frac{n_0}{N}}$$
+
+If we specify a relative margin of error $r$ (i.e., $d = r \bar{Y}$), the formula becomes:
+$$n_0 = \frac{z^2 C^2}{r^2}$$
+where $C = S/\bar{Y}$ is the population coefficient of variation.
+
+---
+
+## Manual Step-by-Step Calculation
+
+Consider a small artificial population of $N = 5$ units: $\mathcal{U} = \{2, 4, 6, 8, 10\}$.
+Suppose we draw a sample of size $n = 3$ without replacement, resulting in the sample: $\mathcal{S} = \{4, 6, 10\}$.
+
+1. **Population Parameters**:
+   * Population mean: $\bar{Y} = \frac{2 + 4 + 6 + 8 + 10}{5} = 6$
+   * Population sum of squares: $\sum_{i=1}^5 y_i^2 = 4 + 16 + 36 + 64 + 100 = 220$
+   * Population variance: $S^2 = \frac{220 - 5(6^2)}{4} = \frac{40}{4} = 10$
+
+2. **Sample Estimates**:
+   * Sample mean: $\bar{y} = \frac{4 + 6 + 10}{3} = \frac{20}{3} \approx 6.67$
+   * Sample sum of squares: $\sum_{i \in \mathcal{S}} y_i^2 = 16 + 36 + 100 = 152$
+   * Sample variance: $s^2 = \frac{152 - 3(20/3)^2}{2} = \frac{152 - 133.33}{2} = \frac{18.67}{2} = 9.33$
+
+3. **Variance of the Estimator**:
+   * True Variance: $\text{Var}(\bar{y}) = \left(1 - \frac{3}{5}\right)\frac{10}{3} = 0.4 \times 3.33 = 1.33$
+   * Estimated Variance: $v(\bar{y}) = \left(1 - \frac{3}{5}\right)\frac{9.33}{3} = 0.4 \times 3.11 = 1.24$
+
+---
+
+## Interchangeable R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Load survey library and set seed
+library(survey)
+set.seed(42)
+
+# Define finite population parameters
+N <- 1000
+n <- 100
+
+# Generate population data
+population <- data.frame(
+  id = 1:N,
+  value = rnorm(N, mean = 50, sd = 10)
+)
+
+# Extract true population parameters
+true_mean <- mean(population$value)
+true_var <- var(population$value)
+
+# Draw Simple Random Sample without replacement
+sampled_indices <- sample(1:N, size = n, replace = FALSE)
+sample_data <- population[sampled_indices, ]
+sample_data$fpc <- N # 'survey' package requires population size for FPC
+
+# Define the survey design object
+srs_design <- svydesign(ids = ~1, data = sample_data, fpc = ~fpc)
+
+# Estimate mean and total with standard errors
+est_mean <- svymean(~value, srs_design)
+est_total <- svytotal(~value, srs_design)
+
+# Print results
+cat("True Mean:", true_mean, "\n")
+cat("Estimated Mean:", coef(est_mean), " (SE:", SE(est_mean), ")\n")
+cat("Estimated Total:", coef(est_total), " (SE:", SE(est_total), ")\n")
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+np.random.seed(42)
+N = 1000
+n = 100
+
+# Generate population data
+pop_values = np.random.normal(loc=50, scale=10, size=N)
+true_mean = np.mean(pop_values)
+true_variance = np.var(pop_values, ddof=1)
+
+# Draw Simple Random Sample without replacement
+sample_values = np.random.choice(pop_values, size=n, replace=False)
+
+# Manual estimation of mean, variance, and standard errors
+y_bar = np.mean(sample_values)
+s2 = np.var(sample_values, ddof=1)
+fpc = 1.0 - (n / N)
+
+# Estimated variance of the mean
+var_y_bar = fpc * (s2 / n)
+se_y_bar = np.sqrt(var_y_bar)
+
+# Estimated variance of the total
+var_total = (N**2) * var_y_bar
+se_total = np.sqrt(var_total)
+
+# 95% Confidence Interval for the Mean
+t_crit = stats.t.ppf(0.975, df=n-1)
+ci_lower = y_bar - t_crit * se_y_bar
+ci_upper = y_bar + t_crit * se_y_bar
+
+print(f"True Mean: {true_mean:.4f}")
+print(f"Estimated Mean: {y_bar:.4f} (SE: {se_y_bar:.4f})")
+print(f"Estimated Total: {N * y_bar:.4f} (SE: {se_total:.4f})")
+print(f"95% CI for Mean: ({ci_lower:.4f}, {ci_upper:.4f})")
+```
+:::
+
+## References
+
+- Cochran, W. G. (1977). *Sampling Techniques* (3rd ed.). John Wiley & Sons.
+- Scheaffer, R. L., Mendenhall, W., Ott, R. L., & Gerow, K. G. (2012). *Elementary Survey Sampling* (7th ed.). Cengage Learning.
+- Latpate, R., Kshirsagar, J., Gupta, V. K., & Chandra, G. (2020). *Advanced Sampling Methods*. Springer.
+

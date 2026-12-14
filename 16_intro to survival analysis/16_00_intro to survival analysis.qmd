@@ -1,0 +1,89 @@
+# Intro to Survival Analysis
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Survival analysis is a collection of statistical procedures for data analysis where the outcome variable of interest is time until an event occurs. By "event," we usually mean death, disease occurrence, relapse, or any other binary response. 
+
+## Mathematical Foundation
+
+The foundation of survival analysis relies on three interrelated functions: the survival function $S(t)$, the probability density function $f(t)$, and the hazard function $h(t)$.
+
+### Survival Function $S(t)$
+The survival function gives the probability that an individual survives beyond time $t$:
+$$ S(t) = P(T > t) $$
+where $T$ is a random variable denoting the time of event. It has the following properties:
+- $S(0) = 1$
+- As $t \to \infty$, $S(t) \to 0$
+- It is a non-increasing function of $t$.
+
+### Probability Density Function $f(t)$
+If $T$ is a continuous random variable, the density function is:
+$$ f(t) = \lim_{\Delta t \to 0} \frac{P(t \le T < t + \Delta t)}{\Delta t} = -S'(t) $$
+
+### Hazard Function $h(t)$
+The hazard function $h(t)$ assesses the instantaneous risk of demise at time $t$, conditional on survival up to that time:
+$$ h(t) = \lim_{\Delta t \to 0} \frac{P(t \le T < t + \Delta t \mid T \ge t)}{\Delta t} $$
+It relates to the survival and density functions as follows:
+$$ h(t) = \frac{f(t)}{S(t)} $$
+
+The cumulative hazard function $H(t)$ is the integral of the hazard function:
+$$ H(t) = \int_0^t h(u) \, du $$
+This yields another critical relationship:
+$$ S(t) = \exp(-H(t)) $$
+
+## Right Censoring
+
+A fundamental characteristic of survival data is **censoring**, typically right censoring. Censoring occurs when we have some information about individual survival time, but we don't know the exact survival time. For example, a patient might drop out of a study before the event occurs or the study ends before the event happens.
+
+In our dataset, the survival time is often represented by a pair $(T_i, \delta_i)$ where:
+- $T_i = \min(T_i^*, C_i)$ is the observed time, with $T_i^*$ as the true event time and $C_i$ as the censoring time.
+- $\delta_i$ is the event indicator: 1 if the event occurred ($T_i^* \le C_i$), 0 if censored ($T_i^* > C_i$).
+
+## Implementation
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Standard library for survival analysis
+library(survival)
+
+# Simulate basic survival data
+set.seed(42)
+time <- rexp(10, rate = 0.1)
+status <- sample(c(0, 1), 10, replace = TRUE)
+df <- data.frame(time = time, status = status)
+
+# Create a survival object
+surv_obj <- Surv(time = df$time, event = df$status)
+head(surv_obj)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+import numpy as np
+from lifelines import KaplanMeierFitter
+
+# Simulate basic survival data
+np.random.seed(42)
+time = np.random.exponential(scale=10, size=10)
+status = np.random.choice([0, 1], size=10)
+df = pd.DataFrame({'time': time, 'status': status})
+
+df.head()
+```
+
+:::
+
+## References
+
+- David G. Kleinbaum, Mitchel Klein. *Survival Analysis: A Self-Learning Text, Third Edition*.

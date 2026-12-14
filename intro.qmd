@@ -1,47 +1,95 @@
 # Introduction {.unnumbered}
 
-Statistic is a wonderful field that deals with data. The goal of R Book for Undergraduate Statistic is to aid to student in their study of statistic by applying their knowledge.
+Statistics and data science sit at the intersection of probability theory, mathematical optimization, and computational implementation. The goal of this handbook is to help students, researchers, and practitioners master statistical methodology **from first principles to dual-language execution** in both **R** and **Python**.
 
-## What will you learn
+---
 
-In this book you will learn how to code and applied statistical method for the following classes
+## Pedagogical Design: How Each Chapter Works
 
-1.  Intro to R
-2.  Intro to Statistic
-3.  Intro to Probability
-4.  Numerical Analysis
-5.  Regression Analysis
-6.  Experimental Design
-7.  Sampling And Survey
-8.  Mathemathical Statistic
-9.  Official Statistic
-10. Nonparametric Analysis
-11. Stochastic Process
-12. Intro to Econometrics
-13. Applied Multivariate Analysis
-14. Categorical Analysis
-15. Intro to Survival Analysis
-16. Intro to Time Series Analysis
-17. Statistical Quality Control
-18. Data Mining And Vizualization
-19. Simulation Techniques
-20. Statistical Machine Learning
-21. Data Analysis
-22. Intro to Spatial Statistic
-23. Computational Bayesian Analysis
+Every subchapter follows a consistent four-part blueprint:
 
-## Prerequisetes
+1. **Theoretical Intuition and Mathematical Foundation:** Motivation for why the method exists, formal definitions, assumptions, and rigorous LaTeX derivations or proofs.
+2. **Step-by-Step Manual Numerical Calculation:** Small-scale worked examples evaluated explicitly by hand to bridge symbolic notation and numerical output.
+3. **Side-by-Side R and Python Tabsets:** Interactive `R` and `Python` code tabs implementing the identical calculation or simulation, using native R pipes (`|>`) and standard scientific Python libraries (`numpy`, `pandas`, `scipy`, `statsmodels`, `scikit-learn`).
+4. **Verified Textbook References:** Curated citations pointing to foundational textbooks for deeper theoretical study.
 
-You are assumed enrolling in a statistics major or some equivalent. You are also assumed to have access to a laptop and computer with R and R Studio installed. If not here is the following link to install them. Also, you are assumed to be numerically literate.
+---
 
-## What you won't learn
+## Curriculum Overview (5 Parts, 35 Chapters)
 
-This book will not go in depth on theory and math. Focusing more on their application instead.
+### Part I — Foundation & Classical Statistics (Chapters 01–08)
+1. **Intro to R and Python:** Data types, manipulation (`dplyr`/`pandas`), data import, control flow, loops, and functions.
+2. **Intro to Statistics:** Descriptive summaries, mean and variance tests, correlation, linear regression, and ANOVA.
+3. **Intro to Probability:** Discrete and continuous distributions, moments, expectation, parameter estimation, and distributional relationships.
+4. **Numerical Analysis:** Root finding, numerical linear algebra, interpolation, numerical integration/differentiation, and differential equations.
+5. **Regression Analysis:** Simple and multiple linear regression, dummy variables, heteroscedasticity, multicollinearity, and nonlinear regression.
+6. **Experimental Design:** Single-factor designs, randomized blocks, factorial and fractional factorial designs, and split-plot experiments.
+7. **Sampling and Survey:** Simple random, stratified, systematic, cluster sampling, and ratio/regression estimators.
+8. **Mathematical Statistics:** Order statistics, sufficiency and data reduction, point estimation, hypothesis testing theory, and asymptotics.
 
-## About me
+### Part II — Specialized Statistical Domains (Chapters 09–20)
+9. **Official Statistics:** Demographic indicators, national accounts (GDP/GNI), price indexes (CPI/PPI), and poverty/inequality measures (Gini).
+10. **Nonparametric Analysis:** One-sample, two-sample, paired, $k$-sample permutation tests, kernel smoothing, and splines.
+11. **Stochastic Processes:** Discrete- and continuous-time Markov chains, Poisson and renewal processes, martingales, Brownian motion/SDEs, and queuing theory.
+12. **Intro to Econometrics:** Cross-sectional models, panel data (fixed/random effects), and cointegration/error-correction time series models.
+13. **Causal Inference and Double Machine Learning:** Matching, propensity scores, instrumental variables (2SLS), difference-in-differences, synthetic control, and Neyman-orthogonal DML.
+14. **Applied Multivariate Analysis:** Multivariate normal theory, Hotelling's $T^2$, multivariate regression, PCA, and clustering.
+15. **Categorical Analysis:** Contingency tables, binary/multinomial/ordinal logistic regression, and log-linear models.
+16. **Intro to Survival Analysis:** Kaplan–Meier estimation, Cox proportional hazards, AFT models, competing risks, and frailty models.
+17. **Intro to Time Series Analysis:** Time series EDA, regression, ARIMA modeling, and exponential smoothing.
+18. **Statistical Quality Control:** Variable and attribute control charts, process capability, CUSUM/EWMA, and multivariate control charts.
+19. **Data Mining and Visualization:** Association rules, network/graph analysis, recommender systems, and advanced visualization.
+20. **Simulation Techniques:** Monte Carlo integration, variance reduction, and resampling methods (bootstrap/jackknife).
 
-Hi i'm Aufar, if you like this book feel free to say "Hi!" on [LinkedIn](https://www.linkedin.com/in/akhmad-aufar-romeo-bakhtiar-04210326b/)
+### Part III — Advanced Modeling & Spatial Analysis (Chapters 21–27)
+21. **Statistical Machine Learning:** Neural networks, SVMs, decision trees, bagging, random forests, gradient boosting, and ML forecasting.
+22. **Interpretable Machine Learning:** Inherently interpretable models (GLM, GAM, trees), PDP/ICE/ALE plots, LIME, and SHAP.
+23. **Applied Data Analysis:** End-to-end case studies, feature engineering, A/B testing, interactive dashboards, and model deployment.
+24. **Intro to Spatial Statistics:** Point patterns, geostatistics/kriging, areal data & disease mapping, spatial regression (CAR/SAR), and GWR.
+25. **Computational Bayesian Analysis:** Conjugate priors, MCMC (Metropolis–Hastings, Gibbs, HMC), and probabilistic programming.
+26. **Actuarial Statistics:** Loss distributions, life contingencies, insurance GLMs, and ruin theory.
+27. **High-Dimensional Statistics:** Regularization (Ridge/Lasso/Elastic Net), sparsity & oracle properties, post-selection inference, and FDR control.
 
-Also if you find any error in this book feel free to contact me using my email aufarromeo\@gmail.com
+### Part IV — Modern AI & Deep Learning (Chapters 28–31)
+28. **Probabilistic Machine Learning:** Gaussian processes, variational inference (ELBO/CAVI), and latent variable models (EM, GMM, LDA).
+29. **Deep Learning:** Computational graphs, backpropagation and adaptive optimizers, regularization, and generative models (VAEs/GANs).
+30. **Natural Language Processing:** Text representation, word embeddings, RNNs/LSTMs, Transformers/self-attention, and Large Language Models.
+31. **Computer Vision:** Image representation, convolutional neural networks, modern backbones, object detection, segmentation, and generative vision.
+
+### Part V — Advanced & Specialized Topics (Chapters 32–35)
+32. **Optimization and Mathematical Programming:** Continuous convex/nonconvex solvers, stochastic/global optimization, and linear/integer programming.
+33. **Nonparametric Bayesian Models:** Dirichlet Processes, Chinese Restaurant Processes, Polya Trees, and Indian Buffet Processes.
+34. **Advanced Time Series:** Multivariate VAR/VECM, hierarchical reconciliation, frequency-domain spectral analysis, anomaly detection, Bayesian time series, classification/clustering (DTW), state-space models, and nonlinear threshold models.
+35. **Advanced Spatial and Spatio-Temporal Modeling:** Spatio-temporal point patterns, geostatistics, areal panel models, SPDE modeling with R-INLA, and trajectory/movement analysis.
+
+---
+
+## Prerequisites and Environment Setup
+
+Readers are assumed to have foundational familiarity with calculus, linear algebra, and introductory statistics, along with access to a computer running **R**, **Python**, and **Quarto**:
+
+* **R & RStudio:** Install R from [CRAN](https://cloud.r-project.org) and optionally [RStudio Desktop](https://posit.co/download/rstudio-desktop/).
+* **Python (Conda):** Install Python via [Miniconda](https://docs.conda.io/en/latest/miniconda.html) or Anaconda.
+* **Quarto:** Install [Quarto CLI](https://quarto.org/docs/get-started/) to render `.qmd` chapters into HTML or PDF.
+
+All executable chapters share a Conda environment named `andat` bridged to R via `reticulate`:
+
+```r
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+---
+
+## About the Author
+
+Hi, I'm **Akhmad Aufar Romeo Bakhtiar**. If you find this handbook helpful, feel free to connect on [LinkedIn](https://www.linkedin.com/in/akhmad-aufar-romeo-bakhtiar-04210326b/).
+
+If you spot any mathematical typos, code discrepancies, or improvements, please reach out by email at `aufarromeo@gmail.com`.
 
 ## Acknowledgments
+
+I gratefully acknowledge the **Department of Statistics at Institut Teknologi Sepuluh Nopember (ITS)**, whose curriculum inspired the original structure of this book; the textbook authors whose canonical works form the theoretical backbone cited throughout each chapter; and the global **R**, **Python**, and **Quarto** open-source communities for creating the ecosystem that makes reproducible bilingual statistical computing possible.

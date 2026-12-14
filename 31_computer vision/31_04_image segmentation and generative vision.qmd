@@ -1,0 +1,160 @@
+# Image Segmentation and Generative Vision
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+While object detection draws bounding boxes around objects, **Image Segmentation** takes a more granular approach by assigning a class label to every single pixel in the image. **Generative Vision**, on the other hand, involves creating entirely new images from noise, guided by learned probability distributions.
+
+### Image Segmentation and U-Net
+
+Segmentation is broadly categorized into:
+1. **Semantic Segmentation**: Classifies each pixel into a category (e.g., person, car, background) without distinguishing instances of the same category.
+2. **Instance Segmentation**: Categorizes pixels and distinguishes between individual instances (e.g., Person 1 vs. Person 2).
+
+A common architecture for segmentation is the **U-Net** (Ronneberger et al., 2015), which consists of:
+- **Contracting Path (Encoder)**: A standard CNN that captures context by applying convolutions and max pooling, which reduces spatial resolution while increasing channel depth.
+- **Expanding Path (Decoder)**: Recovers spatial resolution using **Transposed Convolutions** (also known as fractionally strided convolutions or up-convolutions).
+- **Skip Connections**: To recover fine-grained spatial details lost during pooling, high-resolution feature maps from the contracting path are concatenated directly to the corresponding feature maps in the expanding path.
+
+#### Transposed Convolutions Spatial Mapping
+A transposed convolution maps a lower-resolution feature map to a higher-resolution one by placing kernel weights on shifted grids. For an input dimension $H_{\text{in}}$, kernel size $K$, padding $P$, and stride $S$, the output dimension $H_{\text{out}}$ is:
+$$ H_{\text{out}} = S \cdot (H_{\text{in}} - 1) + K - 2P $$
+
+**Step-by-Step Sample Calculation**:
+Suppose we have a low-resolution input layer of size $H_{\text{in}} = 2 \times 2$. We apply a transposed convolutional layer with stride $S = 2$, kernel size $K = 3 \times 3$, and padding $P = 1$.
+1. Compute the output spatial dimension:
+   $$ H_{\text{out}} = 2 \cdot (2 - 1) + 3 - 2(1) = 2 \cdot (1) + 3 - 2 = 2 + 3 - 2 = 3 $$
+Thus, the output feature map size is $3 \times 3$.
+
+#### Segmentation Loss Functions: Dice and mIoU Loss
+
+Standard Cross-Entropy loss suffers from class imbalance in segmentation (e.g., when the background occupies 99% of the pixels). Custom loss functions are used to optimize pixel overlaps:
+
+- **Dice Loss**: Directly optimizes the Dice coefficient (overlap). For predictions $p_i \in [0, 1]$ and ground truth binary pixels $g_i \in \{0, 1\}$:
+  $$ \mathcal{L}_{\text{Dice}} = 1 - \frac{2 \sum_i p_i g_i + \epsilon}{\sum_i p_i + \sum_i g_i + \epsilon} $$
+  where $\epsilon$ is a small smoothing factor to prevent division by zero.
+- **Mean Intersection over Union (mIoU) / Jaccard Loss**: Measures the average IoU over all classes. For a single class, the IoU loss is:
+  $$ \mathcal{L}_{\text{IoU}} = 1 - \frac{\sum_i p_i g_i + \epsilon}{\sum_i p_i + \sum_i g_i - \sum_i p_i g_i + \epsilon} $$
+
+### Generative Vision
+
+Generative models learn the underlying probability distribution $p_{\text{data}}(\mathbf{x})$ of a training set. 
+
+1. **Generative Adversarial Networks (GANs)**: A minimax game between a Generator $G$ and a Discriminator $D$:
+   $$ \min_G \max_D V(D, G) = \mathbb{E}_{\mathbf{x} \sim p_{\text{data}}}[\log D(\mathbf{x})] + \mathbb{E}_{\mathbf{z} \sim p_z}[\log(1 - D(G(\mathbf{z})))] $$
+
+2. **Denoising Diffusion Probabilistic Models (DDPM)**:
+   Diffusion models (Ho et al., 2020) define a Markov chain of forward noising steps and learn a reverse denoising process.
+
+   - **Forward Process (Noising)**: Gradually adds Gaussian noise to a clean image $\mathbf{x}_0$ over $T$ steps according to a variance schedule $\beta_1, \beta_2, \dots, \beta_T$:
+     $$ q(\mathbf{x}_t | \mathbf{x}_{t-1}) = \mathcal{N}(\mathbf{x}_t; \sqrt{1 - \beta_t} \mathbf{x}_{t-1}, \beta_t \mathbf{I}) $$
+     Letting $\alpha_t = 1 - \beta_t$ and $\bar{\alpha}_t = \prod_{s=1}^t \alpha_s$, we can express $\mathbf{x}_t$ directly at any arbitrary timestep $t$ in closed form:
+     $$ \mathbf{x}_t = \sqrt{\bar{\alpha}_t} \mathbf{x}_0 + \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon}, \quad \text{where } \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \mathbf{I}) $$
+     So, $q(\mathbf{x}_t | \mathbf{x}_0) = \mathcal{N}(\mathbf{x}_t; \sqrt{\bar{\alpha}_t} \mathbf{x}_0, (1 - \bar{\alpha}_t) \mathbf{I})$.
+
+   - **Backward Process (Denoising)**: The joint distribution $p_\theta(\mathbf{x}_{0:T})$ is defined as a Markov chain with learnable transitions starting from standard Gaussian noise $\mathbf{x}_T \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$:
+     $$ p_\theta(\mathbf{x}_{t-1} | \mathbf{x}_t) = \mathcal{N}(\mathbf{x}_{t-1}; \boldsymbol{\mu}_\theta(\mathbf{x}_t, t), \boldsymbol{\Sigma}_\theta(\mathbf{x}_t, t)) $$
+     The mean $\boldsymbol{\mu}_\theta(\mathbf{x}_t, t)$ is parameterized to predict the noise $\boldsymbol{\epsilon}_\theta(\mathbf{x}_t, t)$ added at step $t$:
+     $$ \boldsymbol{\mu}_\theta(\mathbf{x}_t, t) = \frac{1}{\sqrt{\alpha_t}} \left( \mathbf{x}_t - \frac{\beta_t}{\sqrt{1 - \bar{\alpha}_t}} \boldsymbol{\epsilon}_\theta(\mathbf{x}_t, t) \right) $$
+     and the variance is typically fixed to $\boldsymbol{\Sigma}_\theta(\mathbf{x}_t, t) = \sigma_t^2 \mathbf{I}$ where $\sigma_t^2 \approx \beta_t$.
+     
+     The simplified training objective for the noise prediction network $\boldsymbol{\epsilon}_\theta$ is:
+     $$ \mathcal{L}_{\text{simple}}(\theta) = \mathbb{E}_{t, \mathbf{x}_0, \boldsymbol{\epsilon}} \left[ \| \boldsymbol{\epsilon} - \boldsymbol{\epsilon}_\theta(\sqrt{\bar{\alpha}_t} \mathbf{x}_0 + \sqrt{1 - \bar{\alpha}_t} \boldsymbol{\epsilon}, t) \|^2 \right] $$
+
+## Manual Calculation: Dice Coefficient
+
+Let us evaluate a $3 \times 3$ binary segmentation mask.
+Ground Truth Mask ($G$):
+$$
+G = \begin{bmatrix} 1 & 1 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & 0 \end{bmatrix}
+$$
+Predicted Mask ($P$):
+$$
+P = \begin{bmatrix} 1 & 0 & 0 \\ 1 & 1 & 0 \\ 0 & 0 & 0 \end{bmatrix}
+$$
+
+Step 1: Calculate the intersection $P \cap G$. This is the element-wise multiplication.
+$$
+P \cap G = \begin{bmatrix} 1\cdot1 & 1\cdot0 & 0\cdot0 \\ 1\cdot1 & 0\cdot1 & 0\cdot0 \\ 0\cdot0 & 0\cdot0 & 0\cdot0 \end{bmatrix} = \begin{bmatrix} 1 & 0 & 0 \\ 1 & 0 & 0 \\ 0 & 0 & 0 \end{bmatrix}
+$$
+Sum of intersection $|P \cap G| = 1 + 1 = 2$.
+
+Step 2: Calculate the sum of elements in $G$ and $P$.
+$|G| = 1 + 1 + 1 = 3$
+$|P| = 1 + 1 + 1 = 3$
+
+Step 3: Calculate the Dice Coefficient.
+$$
+\text{Dice} = \frac{2 \times 2}{3 + 3} = \frac{4}{6} \approx 0.6667
+$$
+
+## Implementation
+
+We implement the Dice Coefficient calculation for two matrices representing binary masks in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Define Ground Truth and Predicted Masks
+G <- matrix(c(1, 1, 0,
+              1, 0, 0,
+              0, 0, 0), nrow=3, byrow=TRUE)
+
+P <- matrix(c(1, 0, 0,
+              1, 1, 0,
+              0, 0, 0), nrow=3, byrow=TRUE)
+
+# Dice Coefficient Function
+calculate_dice <- function(mask_true, mask_pred) {
+  intersection <- sum(mask_true * mask_pred)
+  total_sum <- sum(mask_true) + sum(mask_pred)
+  
+  if (total_sum == 0) return(1.0) # Handle empty masks
+  
+  return(2 * intersection / total_sum)
+}
+
+dice_score <- calculate_dice(G, P)
+cat(sprintf("Dice Coefficient: %.4f\n", dice_score))
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Define Ground Truth and Predicted Masks
+G = np.array([[1, 1, 0],
+              [1, 0, 0],
+              [0, 0, 0]])
+
+P = np.array([[1, 0, 0],
+              [1, 1, 0],
+              [0, 0, 0]])
+
+# Dice Coefficient Function
+def calculate_dice(mask_true, mask_pred):
+    intersection = np.sum(mask_true * mask_pred)
+    total_sum = np.sum(mask_true) + np.sum(mask_pred)
+    
+    if total_sum == 0:
+        return 1.0 # Handle empty masks
+        
+    return 2 * intersection / total_sum
+
+dice_score = calculate_dice(G, P)
+print(f"Dice Coefficient: {dice_score:.4f}")
+```
+:::
+
+## References
+
+- Simon J.D. Prince. *Computer vision: models, learning and inference*.

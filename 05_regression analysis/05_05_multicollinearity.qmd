@@ -1,0 +1,199 @@
+# Multicollinearity
+
+Multicollinearity occurs when two or more independent variables in a regression model are highly correlated with one another. While it does not affect the predictive power of the model as a whole, it makes it extremely difficult to determine the individual effect of each predictor. 
+
+The standard errors of the affected coefficients become inflated, leading to unstable estimates and non-significant p-values for variables that should theoretically be significant.
+
+## Mathematical Derivation of the Variance Inflation Factor (VIF)
+
+The Variance Inflation Factor (VIF) measures the severity of multicollinearity by quantifying how much the variance of an estimated coefficient is inflated compared to a hypothetical model where the predictors are perfectly orthogonal.
+
+Let's standardize the variables. For each variable $X_j$, let $X_j^* = (X_{ji} - \bar{X}_j)/s_j$ so that they have a mean of 0 and a variance of 1. The OLS estimator of the standardized coefficients $\boldsymbol{\beta}^*$ is:
+$$\hat{\boldsymbol{\beta}}^* = \mathbf{R}_{XX}^{-1} \mathbf{R}_{XY}$$
+where $\mathbf{R}_{XX}$ is the $k \times k$ correlation matrix of the independent variables and $\mathbf{R}_{XY}$ is the correlation vector between the independent variables and the response $Y$.
+
+The covariance matrix of $\hat{\boldsymbol{\beta}}^*$ is:
+$$\text{Cov}(\hat{\boldsymbol{\beta}}^*) = \frac{\sigma_*^2}{n-1} \mathbf{R}_{XX}^{-1}$$
+where $\sigma_*^2$ is the error variance of the standardized model. Thus, the variance of the $j$-th standardized coefficient $\hat{\beta}_j^*$ is:
+$$\text{Var}(\hat{\beta}_j^*) = \frac{\sigma_*^2}{n-1} r^{jj}$$
+where $r^{jj}$ is the $j$-th diagonal element of $\mathbf{R}_{XX}^{-1}$.
+
+### The Partitioned Matrix Proof
+
+To prove that $r^{jj} = \frac{1}{1 - R_j^2}$, we partition the correlation matrix $\mathbf{R}_{XX}$ so that the variable $X_j$ is grouped first, and the remaining $k-1$ variables are grouped together:
+$$\mathbf{R}_{XX} = \begin{bmatrix} 1 & \mathbf{r}_j^T \\ \mathbf{r}_j & \mathbf{R}_{-j} \end{bmatrix}$$
+where $\mathbf{r}_j$ is the $(k-1) \times 1$ vector of correlations between $X_j$ and the other predictors, and $\mathbf{R}_{-j}$ is the $(k-1) \times (k-1)$ correlation matrix among the remaining predictors.
+
+Using the partitioned matrix inversion formula, the top-left element $r^{jj}$ of $\mathbf{R}_{XX}^{-1}$ is:
+$$r^{jj} = (1 - \mathbf{r}_j^T \mathbf{R}_{-j}^{-1} \mathbf{r}_j)^{-1} = \frac{1}{1 - \mathbf{r}_j^T \mathbf{R}_{-j}^{-1} \mathbf{r}_j}$$
+
+In linear regression, the coefficient of determination $R_j^2$ obtained from regressing the predictor $X_j$ on the remaining $k-1$ predictors is given by the quadratic form:
+$$R_j^2 = \mathbf{r}_j^T \mathbf{R}_{-j}^{-1} \mathbf{r}_j$$
+
+Substituting this into the expression for $r^{jj}$, we establish the identity:
+$$VIF_j = r^{jj} = \frac{1}{1 - R_j^2}$$
+
+This proves that the diagonal elements of the inverse correlation matrix are precisely the Variance Inflation Factors. A VIF $> 10$ indicates that the variance of the coefficient estimate is ten times larger than it would be under orthogonality.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(car)
+library(glmnet)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+from sklearn.linear_model import Ridge
+```
+
+## Detection and Diagnostics
+
+
+The most reliable way to detect multicollinearity is calculating the Variance Inflation Factor (VIF) for each predictor. A VIF measures how much the variance of an estimated regression coefficient increases because of collinearity.
+$$VIF_j = \frac{1}{1 - R_j^2}$$
+where $R_j^2$ is the $R^2$ obtained by regressing predictor $X_j$ on all other predictors.
+A general rule of thumb is that a VIF $> 10$ indicates severe multicollinearity.
+
+Let's simulate a scenario where $X_1$ and $X_2$ are highly correlated.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(99)
+n <- 100
+X1 <- rnorm(n, 50, 10)
+# X2 is highly correlated with X1
+X2 <- X1 * 2 + rnorm(n, 0, 2) 
+Y <- 10 + 3*X1 + 1.5*X2 + rnorm(n, 0, 5)
+
+df_multi <- data.frame(Y, X1, X2)
+model_multi <- lm(Y ~ X1 + X2, data = df_multi)
+summary(model_multi) # Note high standard errors
+
+# Calculate VIF using 'car' library
+library(car)
+cat("--- VIF using car package ---\n")
+vif(model_multi)
+
+# --- Manual VIF Calculations ---
+# Method A: Auxiliary regressions
+r_sq_x1 <- summary(lm(X1 ~ X2, data = df_multi))$r.squared
+vif_x1_manual <- 1 / (1 - r_sq_x1)
+
+r_sq_x2 <- summary(lm(X2 ~ X1, data = df_multi))$r.squared
+vif_x2_manual <- 1 / (1 - r_sq_x2)
+
+cat("\n--- Manual VIF (Method A: Auxiliary Regressions) ---\n")
+cat("VIF for X1:", vif_x1_manual, "\n")
+cat("VIF for X2:", vif_x2_manual, "\n")
+
+# Method B: Inverse correlation matrix
+R_mat <- cor(df_multi[, c("X1", "X2")])
+R_inv <- solve(R_mat)
+vifs_inv_manual <- diag(R_inv)
+
+cat("\n--- Manual VIF (Method B: Inverse Correlation Matrix) ---\n")
+print(vifs_inv_manual)
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+np.random.seed(99)
+n = 100
+X1_py = np.random.normal(50, 10, n)
+X2_py = X1_py * 2 + np.random.normal(0, 2, n)
+Y_py = 10 + 3*X1_py + 1.5*X2_py + np.random.normal(0, 5, n)
+
+df_multi_py = pd.DataFrame({'Y': Y_py, 'X1': X1_py, 'X2': X2_py})
+
+X_const = sm.add_constant(df_multi_py[['X1', 'X2']])
+model_multi_py = sm.OLS(df_multi_py['Y'], X_const).fit()
+
+# Calculate VIF using statsmodels
+vif_data = pd.DataFrame()
+vif_data["Variable"] = X_const.columns
+vif_data["VIF"] = [variance_inflation_factor(X_const.values, i) for i in range(X_const.shape[1])]
+print("--- VIF using statsmodels ---")
+print(vif_data)
+
+# --- Manual VIF Calculations ---
+# Method A: Auxiliary regressions
+# Regress X1 on X2
+fit_x1 = sm.OLS(df_multi_py['X1'], sm.add_constant(df_multi_py['X2'])).fit()
+vif_x1_manual = 1 / (1 - fit_x1.rsquared)
+
+# Regress X2 on X1
+fit_x2 = sm.OLS(df_multi_py['X2'], sm.add_constant(df_multi_py['X1'])).fit()
+vif_x2_manual = 1 / (1 - fit_x2.rsquared)
+
+print("\n--- Manual VIF (Method A: Auxiliary Regressions) ---")
+print(f"VIF for X1: {vif_x1_manual:.4f}")
+print(f"VIF for X2: {vif_x2_manual:.4f}")
+
+# Method B: Inverse correlation matrix
+R_mat_py = df_multi_py[['X1', 'X2']].corr().values
+R_inv_py = np.linalg.inv(R_mat_py)
+vifs_inv_manual_py = np.diag(R_inv_py)
+
+print("\n--- Manual VIF (Method B: Inverse Correlation Matrix) ---")
+print(f"VIF for [X1, X2]: {vifs_inv_manual_py}")
+```
+:::
+
+## Remediation: Ridge Regression
+
+There are several ways to fix multicollinearity:
+1. **Drop a variable**: If $X_1$ and $X_2$ convey the same information, simply remove one.
+2. **Principal Component Analysis (PCA)**: Create uncorrelated composite components.
+3. **Ridge Regression**: Adds a penalty term ($\lambda$) to the OLS cost function that shrinks coefficients, reducing their variance.
+
+The Ridge cost function is: $\sum (Y_i - \hat{Y}_i)^2 + \lambda \sum \beta_j^2$
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+library(glmnet)
+
+# glmnet requires matrix inputs
+X_matrix <- as.matrix(df_multi[, c("X1", "X2")])
+Y_vec <- df_multi$Y
+
+# Alpha = 0 means Ridge Regression
+ridge_model <- cv.glmnet(X_matrix, Y_vec, alpha = 0)
+
+# Display coefficients at the optimal lambda penalty
+coef(ridge_model, s = "lambda.min")
+```
+
+## Python
+```{python}
+from sklearn.linear_model import Ridge
+
+# Scikit-Learn's Ridge implementation
+# alpha is the penalty term (equivalent to lambda in R)
+ridge_model_py = Ridge(alpha=1.0) 
+ridge_model_py.fit(df_multi_py[['X1', 'X2']], df_multi_py['Y'])
+
+print("Intercept:", ridge_model_py.intercept_)
+print("Coefficients:", ridge_model_py.coef_)
+```
+:::
+
+## References
+
+- Alvin C. Rencher and G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.

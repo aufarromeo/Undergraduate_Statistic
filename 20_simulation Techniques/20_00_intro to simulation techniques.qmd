@@ -1,0 +1,81 @@
+# Intro to Simulation Techniques
+
+Simulation techniques are powerful tools in modern statistics. They allow us to computationally approximate complex mathematical models and probability distributions that might be analytically intractable. In a broad sense, simulation involves generating random samples from a specified probability distribution and using these samples to compute integrals, estimate parameters, and perform inferential statistics.
+
+The core idea relies on the Law of Large Numbers (LLN). Let $X_1, X_2, \dots, X_n$ be independent and identically distributed random variables from a distribution with expected value $\mu$. As the sample size $n$ approaches infinity, the sample average converges to the true expected value:
+
+$$ \frac{1}{n} \sum_{i=1}^n X_i \xrightarrow{p} \mathbb{E}[X] = \mu $$
+
+This foundational mathematical theorem tells us that if we can simulate enough random variables from a distribution, we can estimate its properties with high precision.
+
+### Random Number Generation
+
+At the heart of any simulation lies the ability to generate random numbers, specifically uniformly distributed random numbers between 0 and 1, $U \sim \text{Uniform}(0, 1)$. Using transformations like the Inverse Transform Theorem, we can turn uniform random variables into random variables from any desired distribution if its cumulative distribution function (CDF) $F(x)$ is invertible:
+
+$$ X = F^{-1}(U) $$
+
+Let's simulate random variables from an Exponential distribution, which has CDF $F(x) = 1 - e^{-\lambda x}$. Setting $U = 1 - e^{-\lambda x}$ and solving for $x$, we get $x = -\frac{\ln(1 - U)}{\lambda}$. Since $1-U$ is also uniformly distributed, we can simply use $X = -\frac{\ln(U)}{\lambda}$. Let's simulate this with $\lambda = 2$.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+# Set seed for reproducibility
+set.seed(123)
+
+# Number of samples
+n <- 10000
+lambda <- 2
+
+# Generate uniform random numbers
+u <- runif(n)
+
+# Inverse transform to get exponential samples
+x <- -log(u) / lambda
+
+# Calculate sample mean and theoretical mean
+sample_mean <- mean(x)
+theoretical_mean <- 1 / lambda
+
+cat("Sample Mean:", sample_mean, "\n")
+cat("Theoretical Mean:", theoretical_mean, "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+
+# Set seed for reproducibility
+np.random.seed(123)
+
+# Number of samples
+n = 10000
+lambda_val = 2
+
+# Generate uniform random numbers
+u = np.random.uniform(0, 1, n)
+
+# Inverse transform to get exponential samples
+x = -np.log(u) / lambda_val
+
+# Calculate sample mean and theoretical mean
+sample_mean = np.mean(x)
+theoretical_mean = 1 / lambda_val
+
+print(f"Sample Mean: {sample_mean}")
+print(f"Theoretical Mean: {theoretical_mean}")
+```
+:::
+
+The simulation verifies our theoretical intuition: the sample mean is extremely close to the theoretical mean.
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

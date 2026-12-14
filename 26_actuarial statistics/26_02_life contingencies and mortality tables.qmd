@@ -1,0 +1,175 @@
+# Life Contingencies and Mortality Tables
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+Life contingencies represent the branch of actuarial science dealing with financial events contingent upon human life, such as life insurance, annuities, and pensions. Unlike property and casualty insurance where claims are based on unpredictable events, life insurance deals with the certainty of death, but the exact timing remains a random variable.
+
+To model this uncertainty, actuaries rely on **mortality tables** (or life tables). These tables summarize the survivorship of a cohort of individuals over time.
+
+### 1. Key Mortality Functions and Probability Calculations
+
+Let $T_x$ be the future lifetime random variable of an individual currently aged $x$. 
+* The **Survival Probability** ${}_{t}p_x$ is the probability that a person aged $x$ survives for at least $t$ more years:
+  $$ {}_{t}p_x = P(T_x > t) $$
+* The **Mortality Probability** ${}_{t}q_x$ is the probability that a person aged $x$ dies within $t$ years:
+  $$ {}_{t}q_x = P(T_x \le t) = 1 - {}_{t}p_x $$
+* For one year ($t=1$), we drop the prefix: $p_x = {}_{1}p_x$ and $q_x = {}_{1}q_x$.
+
+Using a cohort starting with $l_0$ newborns, the expected number of survivors at age $x$ is $l_x$, and the expected number of deaths between age $x$ and $x+1$ is $d_x = l_x - l_{x+1}$. The discrete annual death probability is:
+$$ q_x = \frac{d_x}{l_x} $$
+
+For any integer $k \ge 0$, the probability that a person aged $x$ survives for $k$ years and dies during the $(k+1)$-th year (curtate future lifetime $K_x = k$) is:
+$$ P(K_x = k) = {}_{k}p_x \cdot q_{x+k} $$
+where:
+$$ {}_{k}p_x = \prod_{j=0}^{k-1} p_{x+j} \quad (\text{with } {}_{0}p_x = 1) $$
+
+---
+
+### 2. Actuarial Present Value of Whole Life Insurance
+
+A discrete whole life insurance policy pays $1$ at the end of the year of death. Using the discount factor $v = \frac{1}{1+i}$ where $i$ is the interest rate, the present value of this payment is the random variable $Z = v^{K_x+1}$.
+The Expected Present Value (or Actuarial Present Value, APV) is denoted as $A_x$:
+$$ A_x = \mathbb{E}[Z] = \sum_{k=0}^{\infty} v^{k+1} P(K_x = k) = \sum_{k=0}^{\infty} v^{k+1} {}_{k}p_x q_{x+k} $$
+
+---
+
+### 3. Actuarial Present Value of Life Annuities
+
+A **life annuity** is a contract that pays a series of periodic payments while the policyholder is alive.
+* A **Whole Life Annuity Due** ($\ddot{a}_x$) pays $1$ at the beginning of each year for life:
+  $$ \ddot{a}_x = \sum_{k=0}^{\infty} v^k {}_{k}p_x $$
+* A **Temporary Life Annuity Due** ($\ddot{a}_{x:\overline{n}|}$) pays $1$ at the beginning of each year for at most $n$ years:
+  $$ \ddot{a}_{x:\overline{n}|} = \sum_{k=0}^{n-1} v^k {}_{k}p_x $$
+
+---
+
+### 4. Step-by-Step Proof of the Insurance-Annuity Duality
+
+Actuaries utilize a foundational duality relationship to convert between life insurance premiums and annuity values. Let the annual effective discount rate be $d = 1 - v = \frac{i}{1+i}$.
+
+**Theorem:**
+$$ A_x = 1 - d \ddot{a}_x $$
+
+**Proof:**
+Consider a random variable representing the present value of a whole life annuity due of $d$ per year. If the individual dies in year $k$ ($K_x = k$), they receive $k+1$ payments at times $0, 1, \dots, k$. The present value of these payments is:
+$$ Y = d \ddot{a}_{\overline{k+1}|} = d \sum_{j=0}^{k} v^j = d \left( \frac{1 - v^{k+1}}{1 - v} \right) $$
+
+Since $d = 1 - v$ by definition:
+$$ Y = 1 - v^{k+1} \implies v^{k+1} = 1 - Y $$
+
+Taking mathematical expectations of both sides:
+$$ \mathbb{E}[v^{K_x + 1}] = 1 - \mathbb{E}[Y] $$
+
+Recognizing that $\mathbb{E}[v^{K_x + 1}] = A_x$ and $\mathbb{E}[Y] = d \mathbb{E}[\ddot{a}_{\overline{K_x+1}|}] = d \ddot{a}_x$:
+$$ A_x = 1 - d \ddot{a}_x \quad \blacksquare $$
+
+This duality reflects the financial equivalence: buying a unit insurance policy is equivalent to starting with 1 unit of capital, paying out the interest ($d$) at the start of each year lived, and returning the remaining capital at the end of the year of death.
+
+## Implementation and Calculation
+
+Below we simulate a Gompertz-Makeham curve of mortality and calculate both the whole life insurance APV $A_x$ and the life annuity due APV $\ddot{a}_x$, verifying the duality relation.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Parameters
+interest_rate <- 0.05
+v <- 1 / (1 + interest_rate)
+d <- 1 - v
+issue_age <- 40
+omega <- 100 # Maximum age
+
+# Simulate a simple q_x curve (increasing exponentially with age)
+age <- 0:(omega - 1)
+q_x <- 0.001 * exp(0.08 * age)
+q_x[q_x > 1] <- 1 # Cap at 1
+q_x[omega] <- 1   # Must die by omega
+
+p_x <- 1 - q_x
+
+# Compute k_px (survivorship probability)
+k_max <- omega - issue_age - 1
+k_px <- numeric(k_max + 1)
+k_px[1] <- 1.0 # 0px = 1
+
+for (k in 1:k_max) {
+  k_px[k + 1] <- prod(p_x[(issue_age + 1):(issue_age + k)])
+}
+
+# 1. Whole Life Annuity Due (a_due_x)
+discount_annuity <- v^(0:k_max)
+a_due_x <- sum(discount_annuity * k_px)
+
+# 2. Whole Life Insurance (A_x)
+# k|q_x = k_px * q_x[issue_age + k + 1]
+k_q_x <- k_px * q_x[(issue_age + 1):omega]
+discount_insurance <- v^(1:(k_max + 1))
+A_x <- sum(discount_insurance * k_q_x)
+
+# 3. Verify Duality Relation
+duality_val <- 1 - d * a_due_x
+
+# Print results
+cat("Whole Life Annuity Due (a_due_40):", round(a_due_x, 6), "\n")
+cat("Whole Life Insurance (A_40)      :", round(A_x, 6), "\n")
+cat("Duality Check (1 - d * a_due_40) :", round(duality_val, 6), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Parameters
+interest_rate = 0.05
+v = 1 / (1 + interest_rate)
+d = 1 - v
+issue_age = 40
+omega = 100
+
+# Simulate q_x curve
+age = np.arange(omega)
+q_x = 0.001 * np.exp(0.08 * age)
+q_x = np.clip(q_x, 0, 1)
+q_x[-1] = 1.0
+
+p_x = 1 - q_x
+
+k_max = omega - issue_age - 1
+k_px = np.zeros(k_max + 1)
+k_px[0] = 1.0
+
+for k in range(1, k_max + 1):
+    k_px[k] = np.prod(p_x[issue_age : issue_age + k])
+
+# 1. Whole Life Annuity Due (a_due)
+discount_annuity = v**np.arange(k_max + 1)
+a_due_x = np.sum(discount_annuity * k_px)
+
+# 2. Whole Life Insurance (A_x)
+k_q_x = k_px * q_x[issue_age:]
+discount_insurance = v**np.arange(1, k_max + 2)
+A_x = np.sum(discount_insurance * k_q_x)
+
+# 3. Verify Duality
+duality_val = 1 - d * a_due_x
+
+print(f"Whole Life Annuity Due (a_due_40): {a_due_x:.6f}")
+print(f"Whole Life Insurance (A_40)      : {A_x:.6f}")
+print(f"Duality Check (1 - d * a_due_40) : {duality_val:.6f}")
+```
+:::
+
+## References
+
+- Mario V. Wüthrich, Michael Merz. *Statistical Foundations of Actuarial Learning and its Applications*.
+- George Casella, Roger L. Berger. *Statistical Inference, Second Edition*.

@@ -1,0 +1,217 @@
+# Ratio and Regression Estimators
+
+In many survey scenarios, we want to estimate the population total $\tau_y$ or mean $\mu_y$ of a variable $Y$. However, we might have access to an auxiliary variable $X$ whose population total $\tau_x$ (or mean $\mu_x$) is perfectly known from a census or administrative records. 
+
+If $X$ is highly correlated with $Y$, we can use the known population values of $X$ to adjust our sample estimate of $Y$, drastically reducing the variance compared to a standard Simple Random Sample (SRS) estimator.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(survey)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+```
+
+## The Ratio Estimator: Theory and Derivation
+
+Let $X$ be an auxiliary variable whose population mean $\bar{X}$ is known. In a simple random sample of size $n$, the ratio estimator of the population mean $\bar{Y}$ is:
+$$\bar{y}_{R} = r \bar{X} = \frac{\bar{y}}{\bar{x}} \bar{X}$$
+where $r = \bar{y}/\bar{x}$ is the sample ratio.
+
+### Taylor Series Approximation for Bias and Variance
+The ratio estimator is a non-linear function of $\bar{y}$ and $\bar{x}$. To approximate its bias and variance, we expand $r = \bar{y}/\bar{x}$ about the population values $(\bar{Y}, \bar{X})$ using a Taylor series.
+
+Let $e_y = \frac{\bar{y} - \bar{Y}}{\bar{Y}}$ and $e_x = \frac{\bar{x} - \bar{X}}{\bar{X}}$. Note that $\mathbb{E}[e_y] = \mathbb{E}[e_x] = 0$, and:
+$$\mathbb{E}[e_y^2] = \frac{1-f}{n} C_{yy}, \quad \mathbb{E}[e_x^2] = \frac{1-f}{n} C_{xx}, \quad \mathbb{E}[e_y e_x] = \frac{1-f}{n} C_{yx}$$
+where $C_{yy} = S_y^2 / \bar{Y}^2$, $C_{xx} = S_x^2 / \bar{X}^2$, and $C_{yx} = S_{yx} / (\bar{Y}\bar{X})$ are the relative variances and relative covariance.
+
+We can express $r$ as:
+$$r = \frac{\bar{Y}(1 + e_y)}{\bar{X}(1 + e_x)} = R (1 + e_y)(1 + e_x)^{-1}$$
+where $R = \bar{Y}/\bar{X}$. Using the binomial expansion $(1+e_x)^{-1} \approx 1 - e_x + e_x^2 - \dots$:
+$$r \approx R (1 + e_y)(1 - e_x + e_x^2) = R (1 + e_y - e_x - e_y e_x + e_x^2)$$
+$$r - R \approx R (e_y - e_x - e_y e_x + e_x^2)$$
+
+#### Theorem: Asymptotic Bias of the Ratio Estimator
+Taking the expectation of the approximation:
+$$\mathbb{E}[r - R] \approx R \left( \mathbb{E}[e_x^2] - \mathbb{E}[e_y e_x] \right) = \frac{1-f}{n} R \left( C_{xx} - C_{yx} \right)$$
+$$\text{Bias}(\bar{y}_R) \approx \frac{1-f}{n} \bar{X} R \left( C_{xx} - C_{yx} \right) = \frac{1-f}{n \bar{X}} \left( R S_x^2 - \rho S_y S_x \right)$$
+where $\rho$ is the correlation between $Y$ and $X$. The bias is of order $1/n$ and becomes negligible for large samples.
+
+#### Theorem: Asymptotic MSE (Variance) of the Ratio Estimator
+To first order, we have $r - R \approx R (e_y - e_x)$. The Mean Squared Error is:
+$$\text{MSE}(\bar{y}_R) \approx \bar{X}^2 \mathbb{E}[(r-R)^2] \approx \bar{X}^2 R^2 \mathbb{E}[(e_y - e_x)^2]$$
+$$\text{MSE}(\bar{y}_R) \approx \bar{Y}^2 \mathbb{E}[e_y^2 + e_x^2 - 2 e_y e_x]$$
+$$\text{MSE}(\bar{y}_R) \approx \frac{1-f}{n} \bar{Y}^2 \left( C_{yy} + C_{xx} - 2 C_{yx} \right) = \frac{1-f}{n} \left( S_y^2 + R^2 S_x^2 - 2 R \rho S_y S_x \right)$$
+
+---
+
+## The Regression Estimator: Theory and Derivation
+
+The linear regression estimator of the population mean is:
+$$\bar{y}_{L} = \bar{y} + b (\bar{X} - \bar{x})$$
+where $b$ is the sample least-squares regression slope:
+$$b = \frac{s_{yx}}{s_x^2}$$
+
+#### Theorem: Unbiasedness and Variance
+If the relationship between $Y$ and $X$ is linear, $\bar{y}_L$ is approximately unbiased. Its asymptotic variance is:
+$$\text{Var}(\bar{y}_L) \approx \frac{1-f}{n} S_y^2 \left( 1 - \rho^2 \right)$$
+where $\rho = S_{yx} / (S_y S_x)$.
+
+---
+
+## Comparison of SRS, Ratio, and Regression Estimators
+
+We compare the asymptotic variances under SRSWOR:
+1. **Ratio vs. SRS**:
+   $$\text{Var}(\bar{y}_R) < \text{Var}_{ran}(\bar{y}) \iff R^2 S_x^2 - 2 R \rho S_y S_x < 0 \iff \rho > \frac{1}{2} \frac{S_x / \bar{X}}{S_y / \bar{Y}} = \frac{1}{2} \frac{C_x}{C_y}$$
+   If $C_x \approx C_y$, the ratio estimator is more precise than SRS if $\rho > 0.5$.
+2. **Regression vs. Ratio and SRS**:
+   $$\text{Var}(\bar{y}_L) \le \text{Var}(\bar{y}_R) \quad \text{and} \quad \text{Var}(\bar{y}_L) \le \text{Var}_{ran}(\bar{y})$$
+   The regression estimator is always asymptotically as precise as, or more precise than, both the simple mean and the ratio estimator, since it optimizes the slope $b$ rather than forcing it to be $R$ or $0$.
+
+---
+
+## Stratified Ratio Estimators
+
+When sampling is stratified, there are two ways to construct a ratio estimator:
+
+### 1. Separate Ratio Estimator ($\bar{y}_{Rs}$)
+A ratio estimate is calculated within each stratum and then weighted:
+$$\bar{y}_{Rs} = \sum_{h=1}^L W_h r_h \bar{X}_h = \sum_{h=1}^L W_h \frac{\bar{y}_h}{\bar{x}_h} \bar{X}_h$$
+* **Variance**: $\text{Var}(\bar{y}_{Rs}) \approx \sum_{h=1}^L W_h^2 \frac{1-f_h}{n_h} \left( S_{yh}^2 + R_h^2 S_{xh}^2 - 2 R_h S_{yxh} \right)$
+* **Trade-off**: More precise if the stratum ratios $R_h$ differ substantially, but subject to high cumulative bias if strata sample sizes $n_h$ are small.
+
+### 2. Combined Ratio Estimator ($\bar{y}_{Rc}$)
+A single combined ratio is calculated across all strata:
+$$\bar{y}_{Rc} = \frac{\bar{y}_{st}}{\bar{x}_{st}} \bar{X}$$
+where $\bar{y}_{st} = \sum W_h \bar{y}_h$ and $\bar{x}_{st} = \sum W_h \bar{x}_h$.
+* **Variance**: $\text{Var}(\bar{y}_{Rc}) \approx \sum_{h=1}^L W_h^2 \frac{1-f_h}{n_h} \left( S_{yh}^2 + R^2 S_{xh}^2 - 2 R S_{yxh} \right)$
+* **Trade-off**: Much less subject to bias; recommended when $n_h$ are small.
+
+---
+
+## Manual Step-by-Step Calculation
+
+Suppose we have a sample of $n = 3$ units from a population with a known mean $\bar{X} = 10$.
+Our sample values for $X$ and $Y$ are:
+* $X = \{8, 10, 12\} \implies \bar{x} = 10$, $s_x^2 = 4$
+* $Y = \{18, 22, 26\} \implies \bar{y} = 22$, $s_y^2 = 16$
+* Covariance: $s_{yx} = 8$
+
+1. **Ratio Estimator**:
+   * Sample ratio: $r = 22 / 10 = 2.2$
+   * Ratio estimate: $\bar{y}_R = r \bar{X} = 2.2 \times 10 = 22$
+
+2. **Regression Estimator**:
+   * Slope: $b = s_{yx} / s_x^2 = 8 / 4 = 2.0$
+   * Regression estimate: $\bar{y}_L = \bar{y} + b (\bar{X} - \bar{x}) = 22 + 2.0 (10 - 10) = 22$
+
+---
+
+## Interchangeable R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+library(survey)
+set.seed(42)
+
+N <- 1000
+n <- 50
+
+# Simulate Population
+X_pop <- rnorm(N, mean = 500000, sd = 100000)
+Y_pop <- X_pop * 1.1 + rnorm(N, mean = 0, sd = 50000)
+
+mu_X <- mean(X_pop)
+
+# Draw sample
+sampled_idx <- sample(1:N, n)
+sample_data <- data.frame(Y = Y_pop[sampled_idx], X = X_pop[sampled_idx])
+sample_data$fpc <- N
+
+# Define survey design
+design <- svydesign(ids = ~1, data = sample_data, fpc = ~fpc)
+
+# 1. Simple expansion (SRS)
+est_srs <- svymean(~Y, design)
+
+# 2. Ratio estimator
+est_ratio <- svyratio(~Y, ~X, design)
+est_ratio_mean <- predict(est_ratio, total = mu_X)
+
+# Print results
+cat("True Mean Y:", mean(Y_pop), "\n")
+cat("SRS Estimate:", coef(est_srs), " (SE:", SE(est_srs), ")\n")
+cat("Ratio Estimate:", coef(est_ratio_mean), " (SE:", SE(est_ratio_mean), ")\n")
+```
+
+## Python
+```{python}
+import numpy as np
+from scipy import stats
+
+np.random.seed(42)
+N = 1000
+n = 50
+
+# Simulate Population
+X_pop = np.random.normal(loc=500000, scale=100000, size=N)
+Y_pop = X_pop * 1.1 + np.random.normal(loc=0, scale=50000, size=N)
+
+mu_X = np.mean(X_pop)
+true_mean_Y = np.mean(Y_pop)
+
+# Draw Sample
+sampled_idx = np.random.choice(N, n, replace=False)
+sample_X = X_pop[sampled_idx]
+sample_Y = Y_pop[sampled_idx]
+
+# Estimates
+y_bar = np.mean(sample_Y)
+x_bar = np.mean(sample_X)
+r = y_bar / x_bar
+y_bar_R = r * mu_X
+
+# Regression Slope and Estimator
+slope, intercept, r_val, p_val, std_err = stats.linregress(sample_X, sample_Y)
+y_bar_L = y_bar + slope * (mu_X - x_bar)
+
+# Variance calculations (asymptotic approximations)
+s2_y = np.var(sample_Y, ddof=1)
+s2_x = np.var(sample_X, ddof=1)
+s_yx = np.cov(sample_X, sample_Y)[0, 1]
+fpc = 1.0 - (n / N)
+
+# Ratio variance
+var_ratio = fpc * (s2_y + (r**2)*s2_x - 2*r*s_yx) / n
+se_ratio = np.sqrt(var_ratio)
+
+# Regression variance
+rho = s_yx / (np.sqrt(s2_x) * np.sqrt(s2_y))
+var_reg = fpc * s2_y * (1.0 - rho**2) / n
+se_reg = np.sqrt(var_reg)
+
+print(f"True Mean Y: {true_mean_Y:.2f}")
+print(f"SRS Estimate: {y_bar:.2f}")
+print(f"Ratio Estimate: {y_bar_R:.2f} (SE: {se_ratio:.2f})")
+print(f"Regression Estimate: {y_bar_L:.2f} (SE: {se_reg:.2f})")
+```
+:::
+
+## References
+
+- Cochran, W. G. (1977). *Sampling Techniques* (3rd ed.). John Wiley & Sons.
+- Scheaffer, R. L., Mendenhall, W., Ott, R. L., & Gerow, K. G. (2012). *Elementary Survey Sampling* (7th ed.). Cengage Learning.
+- Hartley, H. O., & Ross, A. (1954). Unbiased ratio estimators. *Nature*, 174(4422), 270-271.
+- Latpate, R., Kshirsagar, J., Gupta, V. K., & Chandra, G. (2020). *Advanced Sampling Methods*. Springer.
+

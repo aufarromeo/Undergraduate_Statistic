@@ -1,0 +1,353 @@
+# Hierarchical Time Series Forecasting
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Many operational time series obey exact linear aggregation constraints across hierarchical or grouped dimensions. For example, national retail sales equal the sum of regional sales, which in turn equal the sum of store-level sales. When independent univariate models forecast each node separately, the resulting **base forecasts** almost never satisfy the summing constraints across levels. Hierarchical reconciliation projects those base forecasts onto the coherent subspace so that decisions at national, regional, and local levels remain mutually consistent.
+
+---
+
+## Mathematical Foundations
+
+### 1. Structural Aggregation Representation
+
+Consider a hierarchy with $m$ bottom-level series collected in $\mathbf{b}_t \in \mathbb{R}^m$ and $n_a$ aggregated series collected in $\mathbf{a}_t \in \mathbb{R}^{n_a}$, giving $n = n_a + m$ total series in $\mathbf{y}_t = (\mathbf{a}_t^T, \mathbf{b}_t^T)^T \in \mathbb{R}^n$. Because every aggregate series is a linear sum of bottom-level components, the entire hierarchy satisfies:
+
+$$ \mathbf{y}_t = \mathbf{S}\mathbf{b}_t, \qquad \mathbf{S} = \begin{pmatrix} \mathbf{C} \\ \mathbf{I}_m \end{pmatrix} \in \{0, 1\}^{n \times m} $$
+
+where $\mathbf{S}$ is the **summing (structural) matrix** and $\mathbf{C} \in \{0,1\}^{n_a \times m}$ specifies which bottom-level nodes aggregate into each upper-level node. Equivalently, $\mathbf{y}_t$ lies in the $m$-dimensional coherent subspace $\mathfrak{s} = \operatorname{col}(\mathbf{S}) \subset \mathbb{R}^n$.
+
+### 2. Linear Coherent Projection and Unbiasedness
+
+Let $\hat{\mathbf{y}}_h \in \mathbb{R}^n$ denote the vector of $h$-step-ahead base forecasts produced independently at each node. In general, $\hat{\mathbf{y}}_h \notin \mathfrak{s}$. Any linear reconciliation method maps $\hat{\mathbf{y}}_h$ to a vector of **reconciled bottom-level forecasts** $\tilde{\mathbf{b}}_h = \mathbf{G}\hat{\mathbf{y}}_h$ via a mapping matrix $\mathbf{G} \in \mathbb{R}^{m \times n}$, and aggregates them to obtain coherent forecasts across all levels:
+
+$$ \tilde{\mathbf{y}}_h = \mathbf{S}\mathbf{G}\hat{\mathbf{y}}_h = \mathbf{P}\hat{\mathbf{y}}_h $$
+
+where $\mathbf{P} = \mathbf{S}\mathbf{G} \in \mathbb{R}^{n \times n}$. Suppose the base forecasts are unbiased, so $\mathbb{E}[\hat{\mathbf{y}}_h] = \mathbb{E}[\mathbf{y}_{T+h}] = \mathbf{S}\mathbb{E}[\mathbf{b}_{T+h}]$. Then $\tilde{\mathbf{y}}_h$ is unbiased for all $\mathbb{E}[\mathbf{b}_{T+h}]$ if and only if:
+
+$$ \mathbb{E}[\tilde{\mathbf{y}}_h] = \mathbf{S}\mathbf{G}\mathbb{E}[\hat{\mathbf{y}}_h] = \mathbf{S}\mathbf{G}\mathbf{S}\mathbb{E}[\mathbf{b}_{T+h}] = \mathbf{S}\mathbb{E}[\mathbf{b}_{T+h}] \iff \mathbf{S}\mathbf{G}\mathbf{S} = \mathbf{S} $$
+
+Because $\mathbf{S}$ has full column rank $m$, left-multiplying by $(\mathbf{S}^T\mathbf{S})^{-1}\mathbf{S}^T$ shows that unbiasedness is equivalent to $\mathbf{G}\mathbf{S} = \mathbf{I}_m$. Under this constraint, $\mathbf{P}^2 = \mathbf{S}(\mathbf{G}\mathbf{S})\mathbf{G} = \mathbf{S}\mathbf{G} = \mathbf{P}$, meaning $\mathbf{P}$ is an oblique (or orthogonal) projection onto the coherent subspace $\mathfrak{s}$.
+
+### 3. Classical Special Cases
+
+1. **Bottom-Up (BU):** Forecasts only the $m$ bottom-level series and aggregates upward using:
+   $$ \mathbf{G}_{\text{BU}} = \begin{pmatrix} \mathbf{0}_{m \times n_a} & \mathbf{I}_m \end{pmatrix}, \qquad \tilde{\mathbf{y}}_h = \mathbf{S}\hat{\mathbf{b}}_h $$
+   Since $\mathbf{G}_{\text{BU}}\mathbf{S} = \mathbf{I}_m$, Bottom-Up is unbiased, though it ignores high signal-to-noise macro patterns visible at aggregated levels.
+
+2. **Top-Down (TD):** Forecasts only the top series $\hat{y}_{\text{Total},h}$ and disaggregates downward using a vector of proportions $\mathbf{p} = (p_1, \dots, p_m)^T$ summing to $1$:
+   $$ \mathbf{G}_{\text{TD}} = \begin{pmatrix} \mathbf{p} & \mathbf{0}_{m \times (n-1)} \end{pmatrix} $$
+   Notice that $\mathbf{G}_{\text{TD}}\mathbf{S} = \mathbf{p}\mathbf{1}_m^T \neq \mathbf{I}_m$ (for $m > 1$), so Top-Down generally produces **biased** forecasts at lower levels even when base forecasts are unbiased.
+
+3. **Middle-Out:** Combines Bottom-Up above a chosen intermediate level and Top-Down below that level.
+
+### 4. Minimum Trace (MinT) Optimal Reconciliation
+
+Let $\hat{\mathbf{e}}_h = \mathbf{y}_{T+h} - \hat{\mathbf{y}}_h$ be the base forecast errors with $h$-step covariance matrix $\mathbf{W}_h = \operatorname{Var}(\hat{\mathbf{e}}_h)$, and let $\tilde{\mathbf{e}}_h = \mathbf{y}_{T+h} - \tilde{\mathbf{y}}_h$ be the reconciled forecast errors. Under unbiasedness ($\mathbf{S}\mathbf{G}\mathbf{S} = \mathbf{S}$):
+
+$$ \tilde{\mathbf{e}}_h = \mathbf{S}\mathbf{b}_{T+h} - \mathbf{S}\mathbf{G}\hat{\mathbf{y}}_h = \mathbf{S}\mathbf{G}\mathbf{S}\mathbf{b}_{T+h} - \mathbf{S}\mathbf{G}\hat{\mathbf{y}}_h = \mathbf{S}\mathbf{G}\hat{\mathbf{e}}_h $$
+
+Therefore, the covariance matrix of the reconciled forecast errors is:
+
+$$ \mathbf{V}_h = \operatorname{Var}(\tilde{\mathbf{e}}_h) = \mathbf{S}\mathbf{G}\mathbf{W}_h\mathbf{G}^T\mathbf{S}^T $$
+
+Wickramasuriya et al. (2019) showed that minimizing the sum of error variances across the entire hierarchy—i.e., minimizing the trace $\operatorname{tr}(\mathbf{V}_h) = \operatorname{tr}(\mathbf{S}\mathbf{G}\mathbf{W}_h\mathbf{G}^T\mathbf{S}^T)$ subject to $\mathbf{G}\mathbf{S} = \mathbf{I}_m$—yields the **Minimum Trace (MinT)** generalized least squares (GLS) solution:
+
+$$ \mathbf{G}_{\text{MinT}} = \left(\mathbf{S}^T \mathbf{W}_h^{-1} \mathbf{S}\right)^{-1} \mathbf{S}^T \mathbf{W}_h^{-1} $$
+
+$$ \tilde{\mathbf{y}}_h = \mathbf{S}\left(\mathbf{S}^T \mathbf{W}_h^{-1} \mathbf{S}\right)^{-1} \mathbf{S}^T \mathbf{W}_h^{-1} \hat{\mathbf{y}}_h $$
+
+Different structural and empirical approximations for $\mathbf{W}_h$ define standard reconciliation estimators:
+
+| Estimator | Specification of $\mathbf{W}_h$ | Interpretation |
+| :--- | :--- | :--- |
+| **OLS** | $\mathbf{W}_h = k_h \mathbf{I}_n$ | Orthogonal projection onto $\operatorname{col}(\mathbf{S})$; treats all node error variances as equal. |
+| **Structural WLS ($\text{WLS}_s$)** | $\mathbf{W}_h = k_h \operatorname{diag}(\mathbf{S}\mathbf{1}_m)$ | Assumes bottom-level errors are equivariant and uncorrelated; each node's variance scales with its bottom-node count. |
+| **Variance-Scaled WLS ($\text{WLS}_v$)** | $\mathbf{W}_h = k_h \operatorname{diag}(\hat{\mathbf{W}}_1)$ | Scales each node by its estimated in-sample one-step-ahead base residual variance. |
+| **MinT Shrinkage** | $\mathbf{W}_h = k_h \hat{\mathbf{W}}_{1,\text{shrink}}$ | Uses a shrunk full covariance matrix of one-step base residuals to exploit cross-node error correlations. |
+
+---
+
+## Step-by-Step Manual Calculation
+
+Consider a 3-node hierarchy where $\text{Total} = A + B$, so $m = 2$, $n_a = 1$, and $n = 3$. Suppose the incoherent base forecasts are $\hat{\mathbf{y}} = (100, 60, 50)^T$.
+
+The aggregation matrix and base incoherence are:
+
+$$ \mathbf{S} = \begin{pmatrix} 1 & 1 \\ 1 & 0 \\ 0 & 1 \end{pmatrix}, \qquad \hat{y}_{\text{Total}} - (\hat{y}_A + \hat{y}_B) = 100 - (60 + 50) = -10 $$
+
+### Case 1: OLS Reconciliation ($\mathbf{W} = \mathbf{I}_3$)
+
+1. **Compute $\mathbf{S}^T \mathbf{W}^{-1} \mathbf{S} = \mathbf{S}^T \mathbf{S}$:**
+   $$ \mathbf{S}^T \mathbf{S} = \begin{pmatrix} 1 & 1 & 0 \\ 1 & 0 & 1 \end{pmatrix} \begin{pmatrix} 1 & 1 \\ 1 & 0 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} $$
+
+2. **Solve the $2 \times 2$ inverse $(\mathbf{S}^T \mathbf{S})^{-1}$ explicitly:**
+   $$ \det(\mathbf{S}^T \mathbf{S}) = (2)(2) - (1)(1) = 3 $$
+   $$ (\mathbf{S}^T \mathbf{S})^{-1} = \frac{1}{3} \begin{pmatrix} 2 & -1 \\ -1 & 2 \end{pmatrix} = \begin{pmatrix} 2/3 & -1/3 \\ -1/3 & 2/3 \end{pmatrix} $$
+
+3. **Compute $\mathbf{G}_{\text{OLS}} = (\mathbf{S}^T \mathbf{S})^{-1} \mathbf{S}^T$:**
+   $$ \mathbf{G}_{\text{OLS}} = \frac{1}{3} \begin{pmatrix} 2 & -1 \\ -1 & 2 \end{pmatrix} \begin{pmatrix} 1 & 1 & 0 \\ 1 & 0 & 1 \end{pmatrix} = \frac{1}{3} \begin{pmatrix} 1 & 2 & -1 \\ 1 & -1 & 2 \end{pmatrix} $$
+   We can verify unbiasedness directly: $\mathbf{G}_{\text{OLS}}\mathbf{S} = \frac{1}{3}\begin{pmatrix} 1+2 & 1-1 \\ 1-1 & 1+2 \end{pmatrix} = \mathbf{I}_2$.
+
+4. **Compute reconciled forecasts $\tilde{\mathbf{b}}_{\text{OLS}} = \mathbf{G}_{\text{OLS}}\hat{\mathbf{y}}$ and $\tilde{\mathbf{y}}_{\text{OLS}} = \mathbf{S}\tilde{\mathbf{b}}_{\text{OLS}}$:**
+   $$ \tilde{\mathbf{b}}_{\text{OLS}} = \frac{1}{3} \begin{pmatrix} 1(100) + 2(60) - 1(50) \\ 1(100) - 1(60) + 2(50) \end{pmatrix} = \frac{1}{3} \begin{pmatrix} 170 \\ 140 \end{pmatrix} \approx \begin{pmatrix} 56.6667 \\ 46.6667 \end{pmatrix} $$
+   $$ \tilde{\mathbf{y}}_{\text{OLS}} = \begin{pmatrix} 1 & 1 \\ 1 & 0 \\ 0 & 1 \end{pmatrix} \begin{pmatrix} 170/3 \\ 140/3 \end{pmatrix} = \begin{pmatrix} 310/3 \\ 170/3 \\ 140/3 \end{pmatrix} \approx \begin{pmatrix} 103.3333 \\ 56.6667 \\ 46.6667 \end{pmatrix} $$
+   OLS distributes the $-10$ discrepancy equally in magnitude across all three nodes ($+10/3$ to Total, $-10/3$ to $A$, $-10/3$ to $B$), yielding $56.6667 + 46.6667 = 103.3333$.
+
+### Case 2: Structural WLS Reconciliation ($\mathbf{W} = \operatorname{diag}(\mathbf{S}\mathbf{1}_2) = \operatorname{diag}(2, 1, 1)$)
+
+1. **Form $\mathbf{W}$ and $\mathbf{W}^{-1}$:**
+   Since $\mathbf{S}\mathbf{1}_2 = (2, 1, 1)^T$, we have:
+   $$ \mathbf{W} = \begin{pmatrix} 2 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{pmatrix}, \qquad \mathbf{W}^{-1} = \begin{pmatrix} 1/2 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{pmatrix} $$
+
+2. **Compute $\mathbf{S}^T \mathbf{W}^{-1} \mathbf{S}$:**
+   $$ \mathbf{S}^T \mathbf{W}^{-1} = \begin{pmatrix} 1 & 1 & 0 \\ 1 & 0 & 1 \end{pmatrix} \begin{pmatrix} 1/2 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{pmatrix} = \begin{pmatrix} 1/2 & 1 & 0 \\ 1/2 & 0 & 1 \end{pmatrix} $$
+   $$ \mathbf{S}^T \mathbf{W}^{-1} \mathbf{S} = \begin{pmatrix} 1/2 & 1 & 0 \\ 1/2 & 0 & 1 \end{pmatrix} \begin{pmatrix} 1 & 1 \\ 1 & 0 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 3/2 & 1/2 \\ 1/2 & 3/2 \end{pmatrix} $$
+
+3. **Solve the $2 \times 2$ inverse $(\mathbf{S}^T \mathbf{W}^{-1} \mathbf{S})^{-1}$ explicitly:**
+   $$ \det(\mathbf{S}^T \mathbf{W}^{-1} \mathbf{S}) = \left(\frac{3}{2}\right)\left(\frac{3}{2}\right) - \left(\frac{1}{2}\right)\left(\frac{1}{2}\right) = \frac{9}{4} - \frac{1}{4} = 2 $$
+   $$ (\mathbf{S}^T \mathbf{W}^{-1} \mathbf{S})^{-1} = \frac{1}{2} \begin{pmatrix} 3/2 & -1/2 \\ -1/2 & 3/2 \end{pmatrix} = \begin{pmatrix} 3/4 & -1/4 \\ -1/4 & 3/4 \end{pmatrix} $$
+
+4. **Compute $\mathbf{G}_{\text{WLS}} = (\mathbf{S}^T \mathbf{W}^{-1} \mathbf{S})^{-1} \mathbf{S}^T \mathbf{W}^{-1}$:**
+   $$ \mathbf{G}_{\text{WLS}} = \frac{1}{4}\begin{pmatrix} 3 & -1 \\ -1 & 3 \end{pmatrix} \begin{pmatrix} 1/2 & 1 & 0 \\ 1/2 & 0 & 1 \end{pmatrix} = \frac{1}{4} \begin{pmatrix} 1 & 3 & -1 \\ 1 & -1 & 3 \end{pmatrix} = \begin{pmatrix} 0.25 & 0.75 & -0.25 \\ 0.25 & -0.25 & 0.75 \end{pmatrix} $$
+
+5. **Compute reconciled forecasts $\tilde{\mathbf{b}}_{\text{WLS}} = \mathbf{G}_{\text{WLS}}\hat{\mathbf{y}}$ and $\tilde{\mathbf{y}}_{\text{WLS}} = \mathbf{S}\tilde{\mathbf{b}}_{\text{WLS}}$:**
+   $$ \tilde{\mathbf{b}}_{\text{WLS}} = \begin{pmatrix} 0.25(100) + 0.75(60) - 0.25(50) \\ 0.25(100) - 0.25(60) + 0.75(50) \end{pmatrix} = \begin{pmatrix} 25 + 45 - 12.5 \\ 25 - 15 + 37.5 \end{pmatrix} = \begin{pmatrix} 57.5 \\ 47.5 \end{pmatrix} $$
+   $$ \tilde{\mathbf{y}}_{\text{WLS}} = \begin{pmatrix} 1 & 1 \\ 1 & 0 \\ 0 & 1 \end{pmatrix} \begin{pmatrix} 57.5 \\ 47.5 \end{pmatrix} = \begin{pmatrix} 105.0 \\ 57.5 \\ 47.5 \end{pmatrix} $$
+   Because Structural WLS assigns twice the error variance to the aggregate node ($w_{\text{Total}} = 2$ vs. $w_A = w_B = 1$), the aggregate node absorbs twice the adjustment ($+5.0$, moving $100 \to 105.0$) compared to each bottom node ($-2.5$, moving $60 \to 57.5$ and $50 \to 47.5$), while achieving exact coherence $57.5 + 47.5 = 105.0$.
+
+---
+
+## Practical Implementation
+
+Below we verify the 3-node OLS vs. Structural WLS manual calculations and evaluate reconciliation across a 7-node multi-horizon hierarchy ($\text{Total} = \text{East} + \text{West}$, with $\text{East} = E_1 + E_2$ and $\text{West} = W_1 + W_2$) over $H = 12$ forecast horizons.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Helper for optimal linear reconciliation
+reconcile_forecasts <- function(y_hat, S, W) {
+  W_inv <- solve(W)
+  G <- solve(t(S) %*% W_inv %*% S) %*% t(S) %*% W_inv
+  t(S %*% G %*% t(y_hat))
+}
+
+# --- Part 1: Verify 3-Node Manual Calculation ---
+S3 <- matrix(c(1, 1,
+               1, 0,
+               0, 1), nrow = 3, byrow = TRUE)
+y_hat3 <- matrix(c(100, 60, 50), nrow = 1)
+
+ols3 <- y_hat3 |> reconcile_forecasts(S3, diag(3))
+wls3 <- y_hat3 |> reconcile_forecasts(S3, diag(as.numeric(S3 %*% rep(1, 2))))
+
+manual_check <- data.frame(
+  Node = c("Total", "A", "B"),
+  Base = as.numeric(y_hat3),
+  OLS = round(as.numeric(ols3), 4),
+  WLS_Structural = round(as.numeric(wls3), 4)
+)
+print(manual_check)
+
+# --- Part 2: Multi-Horizon 7-Node Hierarchy ---
+set.seed(42)
+n <- 132
+t_idx <- seq_len(n)
+season <- 3 * sin(2 * pi * t_idx / 12)
+macro <- cumsum(rnorm(n, mean = 0.25, sd = 0.5))
+
+e1 <- 25 + 0.30 * macro + season + as.numeric(arima.sim(list(ar = 0.65), n = n, sd = 1.5))
+e2 <- 20 + 0.25 * macro + season - as.numeric(arima.sim(list(ar = 0.50), n = n, sd = 1.5))
+w1 <- 30 + 0.30 * macro + season + as.numeric(arima.sim(list(ar = 0.70), n = n, sd = 2.0))
+w2 <- 15 + 0.15 * macro + season - as.numeric(arima.sim(list(ar = 0.45), n = n, sd = 2.0))
+
+S7 <- matrix(c(
+  1, 1, 1, 1,
+  1, 1, 0, 0,
+  0, 0, 1, 1,
+  1, 0, 0, 0,
+  0, 1, 0, 0,
+  0, 0, 1, 0,
+  0, 0, 0, 1
+), nrow = 7, byrow = TRUE)
+
+Y_all <- cbind(e1, e2, w1, w2) |>
+  t() |>
+  (\(B) S7 %*% B)() |>
+  t()
+colnames(Y_all) <- c("Total", "East", "West", "E1", "E2", "W1", "W2")
+
+H <- 12
+train <- Y_all[1:(n - H), ]
+test  <- Y_all[(n - H + 1):n, ]
+
+base_fc <- matrix(0, nrow = H, ncol = 7)
+res_mat <- matrix(0, nrow = nrow(train) - 1, ncol = 7)
+
+for (j in seq_len(7)) {
+  fit <- train[, j] |> diff() |> stats::arima(order = c(2, 0, 0))
+  fc_diff <- stats::predict(fit, n.ahead = H)$pred |> as.numeric()
+  base_fc[, j] <- train[nrow(train), j] + cumsum(fc_diff)
+  res_mat[, j] <- as.numeric(fit$residuals)
+}
+
+fc_bu   <- t(S7 %*% t(base_fc[, 4:7]))
+fc_ols  <- base_fc |> reconcile_forecasts(S7, diag(7))
+fc_wlss <- base_fc |> reconcile_forecasts(S7, diag(as.numeric(S7 %*% rep(1, 4))))
+fc_wlsv <- base_fc |> reconcile_forecasts(S7, diag(colMeans(res_mat^2)))
+
+calc_rmse <- function(actual, pred) sqrt(colMeans((actual - pred)^2))
+rmse_table <- rbind(
+  Base  = calc_rmse(test, base_fc),
+  BU    = calc_rmse(test, fc_bu),
+  OLS   = calc_rmse(test, fc_ols),
+  WLS_s = calc_rmse(test, fc_wlss),
+  WLS_v = calc_rmse(test, fc_wlsv)
+)
+colnames(rmse_table) <- colnames(Y_all)
+print(round(cbind(rmse_table, Mean_RMSE = rowMeans(rmse_table)), 4))
+
+cat(sprintf("Max Base Incoherence (|Total - Sum Bottom|): %.4f\n",
+            max(abs(base_fc[, 1] - rowSums(base_fc[, 4:7])))))
+cat(sprintf("Max WLS_s Incoherence: %.2e\n",
+            max(abs(fc_wlss[, 1] - rowSums(fc_wlss[, 4:7])))))
+
+# Plot Total series forecasts
+h_seq <- (n - H + 1):n
+plot(t_idx[90:n], Y_all[90:n, "Total"], type = "l", lwd = 2,
+     ylim = range(c(Y_all[90:n, "Total"], base_fc[, 1], fc_wlss[, 1])),
+     main = "Total Series: Base vs. Reconciled Forecasts",
+     xlab = "Month", ylab = "Total Value")
+lines(h_seq, base_fc[, 1], col = "red", lty = 2, lwd = 2)
+lines(h_seq, fc_ols[, 1], col = "darkgreen", lty = 3, lwd = 2)
+lines(h_seq, fc_wlss[, 1], col = "blue", lwd = 2)
+legend("topleft",
+       legend = c("Actual", "Incoherent Base", "OLS Reconciled", "Structural WLS"),
+       col = c("black", "red", "darkgreen", "blue"),
+       lty = c(1, 2, 3, 1), lwd = 2)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from statsmodels.tsa.arima.model import ARIMA
+
+def reconcile_forecasts(y_hat, S, W):
+    W_inv = np.linalg.inv(W)
+    G = np.linalg.inv(S.T @ W_inv @ S) @ S.T @ W_inv
+    return (S @ G @ y_hat.T).T
+
+# --- Part 1: Verify 3-Node Manual Calculation ---
+S3 = np.array([[1.0, 1.0],
+               [1.0, 0.0],
+               [0.0, 1.0]])
+y_hat3 = np.array([[100.0, 60.0, 50.0]])
+
+ols3 = reconcile_forecasts(y_hat3, S3, np.eye(3))
+wls3 = reconcile_forecasts(y_hat3, S3, np.diag(S3 @ np.ones(2)))
+
+manual_check = pd.DataFrame({
+    "Node": ["Total", "A", "B"],
+    "Base": y_hat3.ravel(),
+    "OLS": np.round(ols3.ravel(), 4),
+    "WLS_Structural": np.round(wls3.ravel(), 4)
+})
+print(manual_check.to_string(index=False))
+
+# --- Part 2: Multi-Horizon 7-Node Hierarchy ---
+np.random.seed(42)
+n = 132
+t_idx = np.arange(1, n + 1)
+season = 3.0 * np.sin(2.0 * np.pi * t_idx / 12.0)
+macro = np.cumsum(np.random.normal(0.25, 0.5, n))
+
+def sim_ar1(phi, sd, length):
+    x = np.zeros(length)
+    eps = np.random.normal(0.0, sd, length)
+    for i in range(1, length):
+        x[i] = phi * x[i - 1] + eps[i]
+    return x
+
+e1 = 25.0 + 0.30 * macro + season + sim_ar1(0.65, 1.5, n)
+e2 = 20.0 + 0.25 * macro + season - sim_ar1(0.50, 1.5, n)
+w1 = 30.0 + 0.30 * macro + season + sim_ar1(0.70, 2.0, n)
+w2 = 15.0 + 0.15 * macro + season - sim_ar1(0.45, 2.0, n)
+
+S7 = np.array([
+    [1, 1, 1, 1],
+    [1, 1, 0, 0],
+    [0, 0, 1, 1],
+    [1, 0, 0, 0],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+    [0, 0, 0, 1]
+], dtype=float)
+names = ["Total", "East", "West", "E1", "E2", "W1", "W2"]
+
+B = np.column_stack([e1, e2, w1, w2])
+Y_all = B @ S7.T
+
+H = 12
+train = Y_all[:-H]
+test = Y_all[-H:]
+
+base_fc = np.zeros((H, 7))
+res_mat = np.zeros((len(train) - 1, 7))
+
+for j in range(7):
+    d_y = np.diff(train[:, j])
+    fit = ARIMA(d_y, order=(2, 0, 0)).fit()
+    fc_diff = fit.forecast(steps=H)
+    base_fc[:, j] = train[-1, j] + np.cumsum(fc_diff)
+    res_mat[:, j] = fit.resid
+
+fc_bu   = base_fc[:, 3:7] @ S7.T
+fc_ols  = reconcile_forecasts(base_fc, S7, np.eye(7))
+fc_wlss = reconcile_forecasts(base_fc, S7, np.diag(S7 @ np.ones(4)))
+fc_wlsv = reconcile_forecasts(base_fc, S7, np.diag(np.mean(res_mat**2, axis=0)))
+
+def calc_rmse(actual, pred):
+    return np.sqrt(np.mean((actual - pred) ** 2, axis=0))
+
+rmse_df = pd.DataFrame({
+    "Base":  calc_rmse(test, base_fc),
+    "BU":    calc_rmse(test, fc_bu),
+    "OLS":   calc_rmse(test, fc_ols),
+    "WLS_s": calc_rmse(test, fc_wlss),
+    "WLS_v": calc_rmse(test, fc_wlsv)
+}, index=names).T
+rmse_df["Mean_RMSE"] = rmse_df.mean(axis=1)
+print("\n", rmse_df.round(4))
+
+print(f"\nMax Base Incoherence (|Total - Sum Bottom|): {np.max(np.abs(base_fc[:, 0] - np.sum(base_fc[:, 3:7], axis=1))):.4f}")
+print(f"Max WLS_s Incoherence: {np.max(np.abs(fc_wlss[:, 0] - np.sum(fc_wlss[:, 3:7], axis=1))):.2e}")
+
+h_seq = t_idx[-H:]
+plt.figure(figsize=(8, 4.5))
+plt.plot(t_idx[89:], Y_all[89:, 0], color="black", linewidth=2, label="Actual")
+plt.plot(h_seq, base_fc[:, 0], color="red", linestyle="--", linewidth=2, label="Incoherent Base")
+plt.plot(h_seq, fc_ols[:, 0], color="green", linestyle=":", linewidth=2, label="OLS Reconciled")
+plt.plot(h_seq, fc_wlss[:, 0], color="blue", linewidth=2, label="Structural WLS")
+plt.title("Total Series: Base vs. Reconciled Forecasts")
+plt.xlabel("Month")
+plt.ylabel("Total Value")
+plt.legend()
+plt.tight_layout()
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.
+- Wickramasuriya, S. L., Athanasopoulos, G., & Hyndman, R. J. (2019). Optimal Forecast Reconciliation for Hierarchical and Grouped Time Series Through Trace Minimization. *Journal of the American Statistical Association*, 114(526), 804–819.
+- Hyndman, R. J., & Athanasopoulos, G. (2021). *Forecasting: Principles and Practice* (3rd ed.). OTexts.

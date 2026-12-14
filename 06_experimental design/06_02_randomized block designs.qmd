@@ -1,0 +1,251 @@
+
+# Randomized Block Designs
+
+When experimental units are not homogeneous, the Completely Randomized
+Design (CRD) will have a very large experimental error variance
+($\sigma^2$), making it difficult to detect true treatment differences.
+**Blocking** is a technique used to systematically eliminate the effect
+of nuisance factors on the comparison among treatments.
+
+## Mathematical Formulation of RCBD
+
+The Randomized Complete Block Design (RCBD) is used when there is a
+single nuisance factor. The experimental units are grouped into blocks
+such that the units within each block are as homogeneous as possible.
+Every treatment is applied exactly once in each block.
+
+The statistical model for a balanced RCBD is:
+$$y_{ij} = \mu + \tau_i + \beta_j + \epsilon_{ij}, \quad i = 1, \dots, a, \quad j = 1, \dots, b$$
+where:
+
+- $\mu$ is the grand mean.
+- $\tau_i$ is the effect of treatment
+$i$ (with sum constraint $\sum_{i=1}^a \tau_i = 0$). - $\beta_j$ is the
+effect of block $j$ (with sum constraint $\sum_{j=1}^b \beta_j = 0$). -
+$\epsilon_{ij}$ is the random error term, assumed
+$\epsilon_{ij} \overset{iid}{\sim} N(0, \sigma^2)$.
+
+We assume there is **no interaction** between treatments and blocks.
+This assumption is necessary because there is only one observation per
+treatment-block combination ($n = 1$), which leaves zero degrees of
+freedom to estimate an interaction term.
+
+### The Sum of Squares Partition
+
+The total sum of squares ($SS_{Total}$) is partitioned as:
+$$SS_{Total} = SS_{Treatments} + SS_{Blocks} + SS_{Error}$$ We can
+derive this by expanding the identity:
+$$(y_{ij} - \bar{y}_{\cdot\cdot}) = (\bar{y}_{i\cdot} - \bar{y}_{\cdot\cdot}) + (\bar{y}_{\cdot j} - \bar{y}_{\cdot\cdot}) + (y_{ij} - \bar{y}_{i\cdot} - \bar{y}_{\cdot j} + \bar{y}_{\cdot\cdot})$$
+where:
+
+- $\bar{y}_{i\cdot} = \frac{1}{b}\sum_{j=1}^b y_{ij}$ is the mean
+of treatment $i$. - $\bar{y}_{\cdot j} = \frac{1}{a}\sum_{i=1}^a y_{ij}$
+is the mean of block $j$. -
+$\bar{y}_{\cdot\cdot} = \frac{1}{ab}\sum_{i=1}^a\sum_{j=1}^b y_{ij}$ is
+the grand mean.
+
+Squaring both sides and summing over all $i$ and $j$, the cross-product
+terms sum to zero, leaving:
+$$SS_{Total} = b\sum_{i=1}^a (\bar{y}_{i\cdot} - \bar{y}_{\cdot\cdot})^2 + a\sum_{j=1}^b (\bar{y}_{\cdot j} - \bar{y}_{\cdot\cdot})^2 + \sum_{i=1}^a \sum_{j=1}^b (y_{ij} - \bar{y}_{i\cdot} - \bar{y}_{\cdot j} + \bar{y}_{\cdot\cdot})^2$$
+where: -
+$SS_{Treatments} = b\sum_{i=1}^a (\bar{y}_{i\cdot} - \bar{y}_{\cdot\cdot})^2$
+(DF = $a - 1$) -
+$SS_{Blocks} = a\sum_{j=1}^b (\bar{y}_{\cdot j} - \bar{y}_{\cdot\cdot})^2$
+(DF = $b - 1$) -
+$SS_{Error} = \sum_{i=1}^a \sum_{j=1}^b (y_{ij} - \bar{y}_{i\cdot} - \bar{y}_{\cdot j} + \bar{y}_{\cdot\cdot})^2$
+(DF = $(a-1)(b-1)$)
+
+### Mean Squares and Hypothesis Testing
+
+Mean squares are computed by dividing each sum of squares by its degrees
+of freedom: $$MS_{Treatments} = \frac{SS_{Treatments}}{a - 1}$$
+$$MS_{Blocks} = \frac{SS_{Blocks}}{b - 1}$$
+$$MS_{Error} = \frac{SS_{Error}}{(a - 1)(b - 1)}$$
+
+The expected mean squares are:
+
+- $E[MS_{Error}] = \sigma^2$ -
+$E[MS_{Treatments}] = \sigma^2 + \frac{b\sum_{i=1}^a \tau_i^2}{a - 1}$ -
+$E[MS_{Blocks}] = \sigma^2 + \frac{a\sum_{j=1}^b \beta_j^2}{b - 1}$
+
+To test the null hypothesis of no treatment differences
+($H_0: \tau_i = 0$ for all $i$), we use the test statistic:
+$$F_0 = \frac{MS_{Treatments}}{MS_{Error}} \sim F_{a-1, (a-1)(b-1)}$$ We
+reject $H_0$ if $F_0 > F_{\alpha, a-1, (a-1)(b-1)}$.
+
+To test the null hypothesis of no block differences ($H_0: \beta_j = 0$
+for all $j$), we use:
+$$F_{Blocks} = \frac{MS_{Blocks}}{MS_{Error}} \sim F_{b-1, (a-1)(b-1)}$$
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.formula.api import ols
+```
+
+## RCBD Implementation
+
+Let's simulate an experiment testing 4 different algorithms (Treatments)
+across 5 different datasets (Blocks). Datasets vary wildly in
+complexity, so blocking is essential.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(42)
+algorithms <- factor(rep(c("A", "B", "C", "D"), times = 5))
+datasets <- factor(rep(c("D1", "D2", "D3", "D4", "D5"), each = 4))
+
+# Simulate Execution Time. D5 is very slow, D1 is very fast. Alg C is the fastest.
+base_time <- 10
+block_eff <- c(D1=-5, D2=0, D3=2, D4=8, D5=15)
+trt_eff <- c(A=2, B=0, C=-3, D=1)
+
+times <- base_time + trt_eff[algorithms] + block_eff[datasets] + rnorm(20, 0, 1)
+df_rcbd <- data.frame(Algorithm = algorithms, Dataset = datasets, Time = times)
+
+# Fit ANOVA model for RCBD using aov
+model_rcbd_r <- aov(Time ~ Algorithm + Dataset, data = df_rcbd)
+summary(model_rcbd_r)
+
+# --- Manual RCBD ANOVA calculations ---
+grand_mean <- mean(df_rcbd$Time)
+trt_means <- tapply(df_rcbd$Time, df_rcbd$Algorithm, mean)
+block_means <- tapply(df_rcbd$Time, df_rcbd$Dataset, mean)
+
+a <- length(trt_means)
+b <- length(block_means)
+
+# Sum of Squares
+ss_total <- sum((df_rcbd$Time - grand_mean)^2)
+ss_trt <- b * sum((trt_means - grand_mean)^2)
+ss_blk <- a * sum((block_means - grand_mean)^2)
+ss_err <- ss_total - ss_trt - ss_blk
+
+# Degrees of freedom
+df_trt <- a - 1
+df_blk <- b - 1
+df_err <- df_trt * df_blk
+
+# Mean Squares
+ms_trt <- ss_trt / df_trt
+ms_blk <- ss_blk / df_blk
+ms_err <- ss_err / df_err
+
+# F-statistics and p-values
+f_trt <- ms_trt / ms_err
+p_val_trt <- 1 - pf(f_trt, df_trt, df_err)
+
+f_blk <- ms_blk / ms_err
+p_val_blk <- 1 - pf(f_blk, df_blk, df_err)
+
+cat("\n--- Manual RCBD ANOVA Table ---\n")
+cat("SS Algorithm (Treatments):", ss_trt, "DF:", df_trt, "MS:", ms_trt, "F:", f_trt, "p-value:", p_val_trt, "\n")
+cat("SS Dataset (Blocks):", ss_blk, "DF:", df_blk, "MS:", ms_blk, "F:", f_blk, "p-value:", p_val_blk, "\n")
+cat("SS Error:", ss_err, "DF:", df_err, "MS:", ms_err, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.formula.api import ols
+from scipy.stats import f
+
+np.random.seed(42)
+algorithms_py = np.tile(['A', 'B', 'C', 'D'], 5)
+datasets_py = np.repeat(['D1', 'D2', 'D3', 'D4', 'D5'], 4)
+
+base_time = 10
+block_eff = {'D1':-5, 'D2':0, 'D3':2, 'D4':8, 'D5':15}
+trt_eff = {'A':2, 'B':0, 'C':-3, 'D':1}
+
+times_py = [base_time + trt_eff[a] + block_eff[d] + np.random.normal(0, 1) 
+            for a, d in zip(algorithms_py, datasets_py)]
+
+df_rcbd_py = pd.DataFrame({'Algorithm': algorithms_py, 'Dataset': datasets_py, 'Time': times_py})
+
+# Fit ANOVA model for RCBD using statsmodels
+model_rcbd_py = ols('Time ~ C(Algorithm) + C(Dataset)', data=df_rcbd_py).fit()
+anova_table_rcbd = sm.stats.anova_lm(model_rcbd_py, typ=2)
+print("--- Statsmodels RCBD ANOVA Table ---")
+print(anova_table_rcbd)
+
+# --- Manual RCBD ANOVA calculations ---
+grand_mean_py = df_rcbd_py['Time'].mean()
+trt_summary = df_rcbd_py.groupby('Algorithm')['Time'].mean()
+block_summary = df_rcbd_py.groupby('Dataset')['Time'].mean()
+
+a_py = len(trt_summary)
+b_py = len(block_summary)
+
+# Sum of Squares
+ss_total_py = np.sum((df_rcbd_py['Time'] - grand_mean_py)**2)
+ss_trt_py = b_py * np.sum((trt_summary - grand_mean_py)**2)
+ss_blk_py = a_py * np.sum((block_summary - grand_mean_py)**2)
+ss_err_py = ss_total_py - ss_trt_py - ss_blk_py
+
+# Degrees of freedom
+df_trt_py = a_py - 1
+df_blk_py = b_py - 1
+df_err_py = df_trt_py * df_blk_py
+
+# Mean Squares
+ms_trt_py = ss_trt_py / df_trt_py
+ms_blk_py = ss_blk_py / df_blk_py
+ms_err_py = ss_err_py / df_err_py
+
+# F-statistics and p-values
+f_trt_py = ms_trt_py / ms_err_py
+p_val_trt_py = 1 - f.cdf(f_trt_py, df_trt_py, df_err_py)
+
+f_blk_py = ms_blk_py / ms_err_py
+p_val_blk_py = 1 - f.cdf(f_blk_py, df_blk_py, df_err_py)
+
+print("\n--- Manual RCBD ANOVA Table ---")
+print(f"SS Algorithm: {ss_trt_py:.4f}, DF: {df_trt_py}, MS: {ms_trt_py:.4f}, F: {f_trt_py:.4f}, p-value: {p_val_trt_py:.4e}")
+print(f"SS Dataset (Blocks): {ss_blk_py:.4f}, DF: {df_blk_py}, MS: {ms_blk_py:.4f}, F: {f_blk_py:.4f}, p-value: {p_val_blk_py:.4e}")
+print(f"SS Error: {ss_err_py:.4f}, DF: {df_err_py}, MS: {ms_err_py:.4f}")
+```
+:::
+
+*Notice the huge Sum of Squares for the 'Dataset' block. If we hadn't
+blocked by dataset, all that variance would have gone into the Error
+(Residuals), making it impossible to detect the differences between
+Algorithms!*
+
+## Latin Square Design
+
+When you need to control for **two** nuisance factors simultaneously,
+you can use a Latin Square Design. It is a square matrix where every
+treatment appears exactly once in every row (Block 1) and exactly once
+in every column (Block 2).
+
+This requires the number of rows, columns, and treatments to all be
+equal (e.g., a $4 \times 4$ Latin Square tests 4 treatments across 4
+rows and 4 columns, requiring only 16 runs instead of the 64 a full
+factorial would require).
+
+The model is:
+$$y_{ijk} = \mu + \alpha_i + \tau_j + \beta_k + \epsilon_{ijk}$$ (Row
+effect $\alpha_i$, Treatment effect $\tau_j$, Column effect $\beta_k$).
+
+## References
+
+-   Larry Wasserman. *All of Statistics (A Concise Course in Statistical
+    Inference)*.

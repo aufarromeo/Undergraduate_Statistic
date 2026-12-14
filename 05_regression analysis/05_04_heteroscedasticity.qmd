@@ -1,0 +1,212 @@
+# Heteroscedasticity
+
+One of the core assumptions of Ordinary Least Squares (OLS) is **homoscedasticity**—that the variance of the error terms is constant across all levels of the independent variables. When the variance of errors increases or decreases with the predicted values, the model suffers from **heteroscedasticity**.
+
+While heteroscedasticity does not cause the OLS coefficient estimates ($\hat{\boldsymbol{\beta}}$) to be biased, it *does* render them inefficient (they are no longer BLUE) and makes the estimated standard errors biased. This invalidates confidence intervals and hypothesis tests (p-values).
+
+## Mathematical Framework of Diagnostics
+
+Assume the regression model $Y_i = \mathbf{x}_i^T \boldsymbol{\beta} + \epsilon_i$, where the error term variance is non-constant: $\text{Var}(\epsilon_i) = \sigma_i^2$. The null hypothesis of homoscedasticity is:
+$$H_0: \sigma_1^2 = \sigma_2^2 = \dots = \sigma_n^2 = \sigma^2$$
+
+### 1. Breusch-Pagan Test
+The Breusch-Pagan test models the error variance as a function of $p$ auxiliary variables $\mathbf{z}_i = (1, z_{1i}, \dots, z_{pi})^T$ (often the model's independent variables):
+$$\sigma_i^2 = h(\mathbf{z}_i^T \boldsymbol{\gamma})$$
+where $h(\cdot)$ is a positive function and $\boldsymbol{\gamma} = (\gamma_0, \gamma_1, \dots, \gamma_p)^T$. The null hypothesis $H_0$ is equivalent to:
+$$H_0: \gamma_1 = \gamma_2 = \dots = \gamma_p = 0$$
+
+To test this:
+1. Fit the OLS model to obtain the residuals $e_i = Y_i - \mathbf{x}_i^T \hat{\boldsymbol{\beta}}$.
+2. Estimate the mean squared residual $\tilde{\sigma}^2 = \frac{1}{n} \sum_{i=1}^n e_i^2$.
+3. Run an auxiliary OLS regression of the squared residuals $e_i^2$ on the auxiliary variables $\mathbf{z}_i$:
+   $$e_i^2 = \gamma_0 + \gamma_1 z_{1i} + \dots + \gamma_p z_{pi} + u_i$$
+4. Compute the test statistic. Under $H_0$, the Lagrange Multiplier (LM) statistic is:
+   $$LM = n R^2_{aux}$$
+   where $R^2_{aux}$ is the coefficient of determination from the auxiliary regression. Under $H_0$, $LM \sim \chi^2_p$.
+
+### 2. White's Test
+White's test is a variation of the Breusch-Pagan test designed to detect non-linear heteroscedasticity. The auxiliary variables $\mathbf{z}_i$ are set to include the original predictors, their squares, and all unique cross-products (e.g., for predictors $X_1, X_2$, the regressors are $X_1, X_2, X_1^2, X_2^2, X_1 X_2$). The test statistic is calculated identically as $LM = n R^2_{aux} \sim \chi^2_m$, where $m$ is the number of regressors in the auxiliary regression (excluding the intercept).
+
+## Weighted Least Squares (WLS) Derivation
+
+When heteroscedasticity is present and the diagonal error structure is known up to a scalar constant, we write:
+$$\text{Cov}(\boldsymbol{\epsilon}) = \sigma^2 \mathbf{V}$$
+where $\mathbf{V} = \text{diag}(v_1, v_2, \dots, v_n)$ is a known diagonal matrix containing variance proportions.
+
+Because $\mathbf{V}$ is positive definite, we can define its inverse square root $\mathbf{P} = \mathbf{V}^{-1/2} = \text{diag}(1/\sqrt{v_1}, \dots, 1/\sqrt{v_n})$. Pre-multiplying the regression model by $\mathbf{P}$:
+$$\mathbf{P}\mathbf{Y} = \mathbf{P}\mathbf{X}\boldsymbol{\beta} + \mathbf{P}\boldsymbol{\epsilon} \implies \mathbf{Y}^* = \mathbf{X}^*\boldsymbol{\beta} + \boldsymbol{\epsilon}^*$$
+
+Evaluating the covariance matrix of the transformed errors:
+$$\text{Cov}(\boldsymbol{\epsilon}^*) = \text{Cov}(\mathbf{P}\boldsymbol{\epsilon}) = \mathbf{P} \text{Cov}(\boldsymbol{\epsilon}) \mathbf{P}^T = \mathbf{V}^{-1/2} (\sigma^2 \mathbf{V}) \mathbf{V}^{-1/2} = \sigma^2 \mathbf{I}$$
+
+The transformed model satisfies the homoscedasticity assumption. Applying standard OLS to the transformed variables:
+$$\hat{\boldsymbol{\beta}}_{WLS} = (\mathbf{X}^{*T}\mathbf{X}^*)^{-1}\mathbf{X}^{*T}\mathbf{Y}^*$$
+Substituting $\mathbf{X}^* = \mathbf{V}^{-1/2}\mathbf{X}$ and $\mathbf{Y}^* = \mathbf{V}^{-1/2}\mathbf{Y}$:
+$$\hat{\boldsymbol{\beta}}_{WLS} = \left( \mathbf{X}^T \mathbf{V}^{-1/2} \mathbf{V}^{-1/2} \mathbf{X} \right)^{-1} \mathbf{X}^T \mathbf{V}^{-1/2} \mathbf{V}^{-1/2} \mathbf{Y} = \left( \mathbf{X}^T \mathbf{V}^{-1} \mathbf{X} \right)^{-1} \mathbf{X}^T \mathbf{V}^{-1} \mathbf{Y}$$
+
+Let $\mathbf{W} = \mathbf{V}^{-1} = \text{diag}(w_1, \dots, w_n)$ where $w_i = 1/v_i$ represents the weights. The estimator simplifies to:
+$$\hat{\boldsymbol{\beta}}_{WLS} = \left( \mathbf{X}^T \mathbf{W} \mathbf{X} \right)^{-1} \mathbf{X}^T \mathbf{W} \mathbf{Y}$$
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+library(lmtest)
+library(sandwich)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.stats.diagnostic import het_breuschpagan
+import matplotlib.pyplot as plt
+```
+
+## Detection and Diagnostics
+
+
+Heteroscedasticity is typically detected visually using a Residuals vs. Fitted plot, or formally using the Breusch-Pagan test. A funnel shape in the residual plot is a classic indicator.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+x <- 1:100
+# Generate errors with variance proportional to x
+errors <- rnorm(100, mean = 0, sd = x * 0.5)
+y <- 10 + 2 * x + errors
+df_het <- data.frame(X = x, Y = y)
+
+model_het <- lm(Y ~ X, data = df_het)
+
+# Visual Detection
+plot(fitted(model_het), resid(model_het), main = "Residuals vs Fitted",
+     xlab = "Fitted Values", ylab = "Residuals", pch = 16)
+abline(h = 0, col = "red", lwd = 2)
+
+# Formal Test: Breusch-Pagan Test (using lmtest)
+library(lmtest)
+bptest(model_het)
+
+# --- Manual Breusch-Pagan Test ---
+residuals_sq <- resid(model_het)^2
+aux_fit <- lm(residuals_sq ~ X, data = df_het)
+bp_lm_manual <- nrow(df_het) * summary(aux_fit)$r.squared
+bp_p_manual <- 1 - pchisq(bp_lm_manual, df = 1)
+cat("Manual Breusch-Pagan LM Statistic:", bp_lm_manual, ", p-value:", bp_p_manual, "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.stats.diagnostic import het_breuschpagan
+import matplotlib.pyplot as plt
+from scipy.stats import chi2
+
+np.random.seed(42)
+x_py = np.arange(1, 101)
+errors_py = np.random.normal(0, x_py * 0.5, 100)
+y_py = 10 + 2 * x_py + errors_py
+df_het_py = pd.DataFrame({'X': x_py, 'Y': y_py})
+
+X_const = sm.add_constant(df_het_py['X'])
+model_het_py = sm.OLS(df_het_py['Y'], X_const).fit()
+
+# Visual Detection
+plt.figure(figsize=(6, 4))
+plt.scatter(model_het_py.fittedvalues, model_het_py.resid)
+plt.axhline(0, color='red', lw=2)
+plt.title("Residuals vs Fitted")
+plt.xlabel("Fitted Values")
+plt.ylabel("Residuals")
+plt.show()
+
+# Formal Test: Breusch-Pagan Test
+bp_test = het_breuschpagan(model_het_py.resid, X_const)
+print(f"Statsmodels Breusch-Pagan LM Statistic: {bp_test[0]}, p-value: {bp_test[1]}")
+
+# --- Manual Breusch-Pagan Test ---
+residuals_sq_py = model_het_py.resid ** 2
+aux_model_py = sm.OLS(residuals_sq_py, X_const).fit()
+bp_lm_manual_py = len(df_het_py) * aux_model_py.rsquared
+bp_p_manual_py = 1 - chi2.cdf(bp_lm_manual_py, df=1)
+print(f"Manual Breusch-Pagan LM Statistic: {bp_lm_manual_py:.4f}, p-value: {bp_p_manual_py:.4f}")
+```
+:::
+
+If the p-value of the Breusch-Pagan test is less than 0.05, we reject the null hypothesis of homoscedasticity and conclude heteroscedasticity is present.
+
+## Remediation
+
+### 1. Robust Standard Errors
+
+If you don't care about efficiency and just want valid p-values, you can use Heteroscedasticity-Consistent (HC) standard errors (often called White's standard errors). This corrects the standard errors without changing the $\hat{\beta}$ estimates.
+
+### 2. Weighted Least Squares (WLS)
+
+WLS is a mathematical correction where we weight each observation inversely proportional to its variance ($w_i = 1 / \sigma_i^2$). This minimizes the weighted sum of squared residuals: $\sum w_i(Y_i - \hat{Y}_i)^2$.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# 1. Robust Standard Errors
+library(sandwich)
+library(lmtest)
+# HC3 is typically recommended for small samples
+coeftest(model_het, vcov = vcovHC(model_het, type = "HC3"))
+
+# 2. Weighted Least Squares (WLS)
+# Assume we know the variance is proportional to X^2, so weights = 1/X^2
+weights_r <- 1 / (df_het$X^2)
+model_wls <- lm(Y ~ X, data = df_het, weights = weights_r)
+summary(model_wls)
+
+# --- Manual WLS matrix calculation ---
+X_mat <- cbind(1, df_het$X)
+Y_vec <- df_het$Y
+W_mat <- diag(weights_r)
+
+# beta_wls = (X^T W X)^-1 X^T W Y
+beta_wls_manual <- solve(t(X_mat) %*% W_mat %*% X_mat) %*% t(X_mat) %*% W_mat %*% Y_vec
+cat("\nManual WLS Coefficients (Intercept, X):\n")
+print(beta_wls_manual)
+```
+
+## Python
+```{python}
+# 1. Robust Standard Errors
+# HC3 is specified as 'HC3'
+robust_model = model_het_py.get_robustcov_results(cov_type='HC3')
+print("Robust Standard Errors Summary:")
+print(robust_model.summary())
+
+# 2. Weighted Least Squares (WLS)
+weights_py = 1 / (df_het_py['X']**2)
+model_wls_py = sm.WLS(df_het_py['Y'], X_const, weights=weights_py).fit()
+print("\nWeighted Least Squares Summary:")
+print(model_wls_py.summary())
+
+# --- Manual WLS matrix calculation ---
+X_mat_py = np.column_stack((np.ones(len(df_het_py)), df_het_py['X'].values))
+Y_vec_py = df_het_py['Y'].values
+W_mat_py = np.diag(weights_py)
+
+# beta_wls = (X^T W X)^-1 X^T W Y
+beta_wls_manual_py = np.linalg.inv(X_mat_py.T @ W_mat_py @ X_mat_py) @ X_mat_py.T @ W_mat_py @ Y_vec_py
+print("\nManual WLS Coefficients (Intercept, X):")
+print(beta_wls_manual_py)
+```
+:::
+
+## References
+
+- Alvin C. Rencher and G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.

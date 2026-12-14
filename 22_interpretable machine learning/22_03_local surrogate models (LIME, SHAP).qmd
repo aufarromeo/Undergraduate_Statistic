@@ -1,0 +1,145 @@
+# Local Surrogate Models (LIME, SHAP)
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Introduction
+
+While PDP and ALE explain the global behavior of a model, local methods aim to explain individual predictions. Why did the model deny a specific loan application? Why did it diagnose a specific image as cancer?
+
+Two of the most prominent frameworks for local interpretability are LIME (Local Interpretable Model-agnostic Explanations) and SHAP (SHapley Additive exPlanations).
+
+## LIME (Local Interpretable Model-agnostic Explanations)
+
+### Mathematical Foundation
+
+LIME explains individual predictions by approximating the complex black-box model locally with an interpretable surrogate model.
+
+Let:
+- $f: \mathbb{R}^p \rightarrow \mathbb{R}$ be the complex black-box model.
+- $x \in \mathbb{R}^p$ be the specific instance we want to explain.
+- $g \in G$ be an inherently interpretable model (e.g., a sparse linear regression model $g(z') = \phi_0 + \sum_{j=1}^M \phi_j z'_j$), where $G$ is the class of interpretable models.
+- $z' \in \{0, 1\}^d$ be a simplified representation of a perturbed instance $z$ in the neighborhood of $x$.
+- $\Omega(g)$ be the complexity penalty of the surrogate model $g$ (e.g., the number of non-zero coefficients in a linear model).
+
+The explanation model is obtained by solving:
+$$ \text{explanation}(x) = \arg\min_{g \in G} \mathcal{L}(f, g, \pi_x) + \Omega(g) $$
+
+#### Proximity Measure $\pi_x(z)$
+The proximity between the perturbed point $z$ and the original point $x$ is defined using an exponential kernel on a distance metric $d(x, z)$:
+$$ \pi_x(z) = \exp \left( -\frac{d(x, z)^2}{\sigma^2} \right) $$
+where $\sigma$ is the kernel width.
+
+#### Local Fidelity Loss $\mathcal{L}(f, g, \pi_x)$
+The fidelity loss measures how well the surrogate model $g$ approximates the black-box model $f$ within the weighted neighborhood of $x$:
+$$ \mathcal{L}(f, g, \pi_x) = \sum_{z, z' \in \mathcal{Z}} \pi_x(z) \left( f(z) - g(z') \right)^2 $$
+where $\mathcal{Z}$ is a set of perturbed samples generated around $x$. In practice, Lasso is used to select a small subset of features (controlling $\Omega(g)$), and then weighted ordinary least squares is fit to minimize $\mathcal{L}$.
+
+## SHAP (SHapley Additive exPlanations)
+
+### Mathematical Foundation
+
+SHAP is based on cooperative game theory. It treats the features of an instance as players in a coalition, where the player's cooperative goal is to achieve the prediction outcome. The Shapley value $\phi_j$ represents the fair payout (contribution) attributed to feature $j$.
+
+The Shapley value $\phi_j(f, x)$ for feature $j$ is the weighted average of its marginal contributions across all possible feature subsets (coalitions) $S$:
+$$ \phi_j(f, x) = \sum_{S \subseteq F \setminus \{j\}} \frac{|S|!(|F| - |S| - 1)!}{|F|!} \left[ f_x(S \cup \{j\}) - f_x(S) \right] $$
+where:
+- $F$ is the set of all available features.
+- $S$ is a subset of features excluding feature $j$.
+- $|F|!$ is the number of permutations of features.
+- $f_x(S) = \mathbb{E}[f(X) \mid X_S = x_S]$ is the expected prediction of the model given the feature values in $S$.
+
+### The Shapley Axioms
+Shapley values are the *only* attribution method that satisfies the following four properties, guaranteeing a fair and unique attribution:
+
+1.  **Efficiency (Additivity to Target):** The sum of the feature attributions must equal the difference between the prediction $f(x)$ and the expected baseline prediction $\mathbb{E}[f(X)]$:
+    $$ \sum_{j=1}^{|F|} \phi_j(f, x) = f(x) - \mathbb{E}[f(X)] $$
+2.  **Symmetry:** If two features $j$ and $k$ make identical marginal contributions to all coalitions:
+    $$ f_x(S \cup \{j\}) = f_x(S \cup \{k\}) \quad \forall S \subseteq F \setminus \{j, k\} $$
+    then their attributions are equal: $\phi_j(f, x) = \phi_k(f, x)$.
+3.  **Dummy (Null Player):** If feature $j$ makes no marginal contribution to any coalition:
+    $$ f_x(S \cup \{j\}) = f_x(S) \quad \forall S \subseteq F \setminus \{j\} $$
+    then its attribution is zero: $\phi_j(f, x) = 0$.
+4.  **Additivity:** For a model whose prediction is the sum of two models ($f + h$), the attributions add up:
+    $$ \phi_j(f + h, x) = \phi_j(f, x) + \phi_j(h, x) $$
+
+SHAP unifies this formulation with additive feature attribution models by expressing the explanation model as:
+$$ g(z') = \phi_0 + \sum_{j=1}^M \phi_j z'_j $$
+where $\phi_0 = \mathbb{E}[f(X)]$ is the baseline expectation, and $z'_j \in \{0, 1\}$ represents whether feature $j$ is observed.
+
+## Implementation Example
+
+We will use a Random Forest to predict a synthetic binary outcome and explain a single prediction using SHAP.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| message: false
+set.seed(123)
+n <- 200
+x1 <- rnorm(n)
+x2 <- rnorm(n)
+prob <- 1 / (1 + exp(-(x1 + 2 * x2)))
+y <- as.factor(ifelse(runif(n) < prob, 1, 0))
+
+df <- data.frame(y, x1, x2)
+
+library(randomForest)
+rf_model <- randomForest(y ~ x1 + x2, data = df, ntree = 100)
+
+library(iml)
+predictor <- Predictor$new(rf_model, data = df[,-1], type = "prob", class = "1")
+
+# Explaining the first instance using Shapley
+instance <- df[1, -1]
+shapley <- Shapley$new(predictor, x.interest = instance)
+plot(shapley)
+
+# Explaining using LIME (LocalModel in iml)
+lime <- LocalModel$new(predictor, x.interest = instance, k = 2)
+plot(lime)
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+import shap
+
+np.random.seed(123)
+n = 200
+x1 = np.random.normal(size=n)
+x2 = np.random.normal(size=n)
+prob = 1 / (1 + np.exp(-(x1 + 2 * x2)))
+y = (np.random.uniform(size=n) < prob).astype(int)
+
+df = pd.DataFrame({'y': y, 'x1': x1, 'x2': x2})
+
+rf_model = RandomForestClassifier(n_estimators=100, random_state=123)
+rf_model.fit(df[['x1', 'x2']], df['y'])
+
+# Explain using SHAP TreeExplainer
+explainer = shap.TreeExplainer(rf_model)
+shap_values = explainer.shap_values(df[['x1', 'x2']])
+
+# Explanation for the first instance
+# Since it's a binary classification, shap_values[1] is for class 1
+print(f"Base value: {explainer.expected_value[1]}")
+print(f"SHAP values for instance 0: {shap_values[1][0]}")
+
+# (In an interactive notebook, you would use shap.initjs() and shap.force_plot)
+```
+:::
+
+## References
+
+- Christoph Molnar. *Interpretable Machine Learning: A Guide for Making Black Box Models Explainable*.
+- Scott Cunningham. *Causal Inference: The Mixtape*.
+- Kevin P. Murphy. *Machine Learning: A Probabilistic Perspective*.
+

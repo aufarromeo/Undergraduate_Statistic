@@ -1,0 +1,234 @@
+# Time Series Anomaly Detection
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Anomaly detection in time series identifies observations or sequences that deviate sharply from expected temporal dynamics. Unlike cross-sectional outlier detection, sequential anomaly detection must account for trend, seasonality, and autocorrelation: an ordinary summer value may be severely anomalous in winter, while a sequence of individually mild observations may jointly constitute a structural break.
+
+---
+
+## Mathematical Foundations
+
+### 1. Taxonomy of Time Series Anomalies
+
+1. **Point Anomalies (Additive Outliers):** Isolated spikes or drops at a single time index $t^*$ modeled as $Y_t = X_t + \omega\,\mathbb{I}(t = t^*)$, where $\{X_t\}$ is the clean underlying process and $|\omega|$ is large relative to innovation noise.
+2. **Contextual Anomalies:** Observations that fall within the global range $[\min_t Y_t, \max_t Y_t]$ of the series yet strongly violate conditional expectations given temporal context (time of year, phase of cycle, or trend level).
+3. **Collective Anomalies:** Contiguous subsequences $\{Y_t\}_{t=t_1}^{t_2}$—such as level shifts, temporary changes, or variance bursts—whose joint trajectory deviates from normal system behavior even if individual timestamps do not appear extreme in isolation.
+
+### 2. Seasonal-Trend Decomposition using Loess (STL)
+
+To evaluate observations relative to their temporal context, **STL** (Cleveland et al., 1990) additively decomposes a seasonal series with period $m$ into trend ($T_t$), seasonal ($S_t$), and remainder ($R_t$) components:
+
+$$ Y_t = T_t + S_t + R_t $$
+
+STL iterates two nested loops:
+- **Inner loop:** Fits Loess smoothers across seasonal cycle-subseries to extract $S_t$, applies low-pass filtering to remove seasonal leakage, and fits a Loess trend curve to $Y_t - S_t$ to extract $T_t$.
+- **Outer robustness loop:** Computes robustness weights from the current remainder $R_t = Y_t - T_t - S_t$ using Tukey's bisquare function:
+  $$ \rho_t = B\!\left(\frac{|R_t|}{6 \cdot \operatorname{median}(|R|)}\right), \qquad B(u) = \begin{cases} (1 - u^2)^2, & 0 \le u < 1 \\ 0, & u \ge 1 \end{cases} $$
+  Downweighting severe residuals ($\rho_t \approx 0$) prevents extreme point spikes from distorting the estimated trend $T_t$ and seasonal profile $S_t$.
+
+### 3. Robust Standardized Residual Scoring (MAD & Modified $z$-Score)
+
+Classical $z$-scores $z_t = (R_t - \bar{R}) / s_R$ have a **0% breakdown point**: a single massive spike inflates $s_R$ and pulls $\bar{R}$, causing **masking** (failing to flag true outliers) and **swamping** (misclassifying normal points). To achieve a **50% breakdown point**, we measure location via the sample median $\tilde{R} = \operatorname{median}(R_1, \dots, R_n)$ and scale via the **Median Absolute Deviation (MAD)**:
+
+$$ \text{MAD} = \operatorname{median}\!\left(|R_t - \tilde{R}|\right) $$
+
+For normally distributed residuals $R_t \sim \mathcal{N}(\mu, \sigma^2)$, $\operatorname{median}(|R_t - \mu|) = \sigma\,\Phi^{-1}(0.75) \approx 0.67449\,\sigma$, which gives the consistent scale estimator and the Iglewicz–Hoaglin **modified $z$-score**:
+
+$$ \hat{\sigma}_{\text{MAD}} = \frac{\text{MAD}}{\Phi^{-1}(0.75)} \approx 1.4826 \times \text{MAD}, \qquad M_t = \frac{0.6745\,(R_t - \tilde{R})}{\text{MAD}} \approx \frac{R_t - \tilde{R}}{\hat{\sigma}_{\text{MAD}}} $$
+
+An observation is flagged as anomalous whenever $|M_t| > \tau$ (standard robust threshold $\tau = 3.5$).
+
+### 4. Generalized ESD and AR Innovation Residual Scoring
+
+When multiple anomalies may coexist or when short-range serial correlation remains in $R_t$, two complementary formal tests refine detection:
+
+1. **Generalized Extreme Studentized Deviate (ESD) Test (Rosner, 1983):** Given an upper bound $k_{\max}$ on the number of anomalies, sequentially remove the most extreme observation $r^{(j)} = \arg\max_t |R_t - \bar{R}^{(j)}|$ for $j = 1, \dots, k_{\max}$ and compute the test statistic:
+   $$ G_j = \max_{t \in \mathcal{I}_j} \frac{|R_t - \bar{R}^{(j)}|}{s^{(j)}}, \qquad \lambda_j = \frac{(n - j)\, t_{p_j,\, n-j-1}}{\sqrt{\left(n - j - 1 + t_{p_j,\, n-j-1}^2\right)(n - j + 1)}} $$
+   where $p_j = 1 - \frac{\alpha}{2(n - j + 1)}$ and $\mathcal{I}_j$ is the remaining index set. The estimated number of anomalies is the largest $j$ such that $G_j > \lambda_j$. Replacing $(\bar{R}^{(j)}, s^{(j)})$ with $(\tilde{R}^{(j)}, \hat{\sigma}_{\text{MAD}}^{(j)})$ yields **Seasonal Hybrid ESD (S-H-ESD)**.
+
+2. **AR Innovation Residual Scoring:** If $R_t$ retains short-memory serial dependence, fit a robust $\text{AR}(p)$ filter $R_t = \sum_{i=1}^p \hat{\phi}_i R_{t-i} + e_t$ and standardize the one-step-ahead innovation residuals:
+   $$ z_t = \frac{e_t}{\hat{\sigma}_e}, \qquad e_t = R_t - \sum_{i=1}^p \hat{\phi}_i R_{t-i} $$
+   Whitening the remainder isolates sudden structural shocks from predictable autoregressive momentum.
+
+---
+
+## Step-by-Step Manual Calculation
+
+Suppose STL decomposition produces the $n = 7$ remainder residuals:
+
+$$ R = [0.2,\; -0.4,\; 0.1,\; 0.3,\; -0.2,\; 6.5,\; 0.0] $$
+
+We compute the median $\tilde{R}$, $\text{MAD}$, consistent scale $\hat{\sigma}_{\text{MAD}}$, and modified $z$-scores $M_t$ explicitly by hand to test for anomalies at threshold $|M_t| > 3.5$.
+
+1. **Sort $R$ to find the median $\tilde{R}$:**
+   $$ R_{(1:7)} = [-0.4,\; -0.2,\; 0.0,\; \mathbf{0.1},\; 0.2,\; 0.3,\; 6.5] $$
+   Since $n = 7$, the median is the $4$-th order statistic:
+   $$ \tilde{R} = 0.1 $$
+
+2. **Compute absolute deviations $|R_t - \tilde{R}|$:**
+   - $|0.2 - 0.1| = 0.1$
+   - $|-0.4 - 0.1| = 0.5$
+   - $|0.1 - 0.1| = 0.0$
+   - $|0.3 - 0.1| = 0.2$
+   - $|-0.2 - 0.1| = 0.3$
+   - $|6.5 - 0.1| = 6.4$
+   - $|0.0 - 0.1| = 0.1$
+
+3. **Sort the absolute deviations to obtain $\text{MAD}$:**
+   $$ [0.0,\; 0.1,\; 0.1,\; \mathbf{0.2},\; 0.3,\; 0.5,\; 6.4] \implies \text{MAD} = 0.2 $$
+
+4. **Compute the consistent scale estimator $\hat{\sigma}_{\text{MAD}}$:**
+   $$ \hat{\sigma}_{\text{MAD}} = 1.4826 \times \text{MAD} = 1.4826 \times 0.2 = 0.29652 $$
+
+5. **Compute the modified $z$-scores $M_t = \frac{0.6745(R_t - \tilde{R})}{\text{MAD}}$:**
+   Using the scale factor $\frac{0.6745}{0.2} = 3.3725$:
+   - $t = 1$: $M_1 = 3.3725 \times (0.2 - 0.1) = +0.33725$
+   - $t = 2$: $M_2 = 3.3725 \times (-0.4 - 0.1) = -1.68625$
+   - $t = 3$: $M_3 = 3.3725 \times (0.1 - 0.1) = 0.00000$
+   - $t = 4$: $M_4 = 3.3725 \times (0.3 - 0.1) = +0.67450$
+   - $t = 5$: $M_5 = 3.3725 \times (-0.2 - 0.1) = -1.01175$
+   - $t = 6$: $M_6 = 3.3725 \times (6.5 - 0.1) = 3.3725 \times 6.4 = \mathbf{+21.58400}$
+   - $t = 7$: $M_7 = 3.3725 \times (0.0 - 0.1) = -0.33725$
+
+6. **Decision & Masking Comparison:**
+   Only $t = 6$ ($R_6 = 6.5$) exceeds $|M_t| > 3.5$, with $M_6 = 21.584$. By contrast, classical non-robust scoring gives $\bar{R} = 6.5/7 \approx 0.9286$ and sample SD $s_R \approx 2.4683$, yielding $z_6 = (6.5 - 0.9286)/2.4683 \approx 2.2572 < 3$—completely masking the obvious spike!
+
+---
+
+## Practical Implementation
+
+Below we verify the $n = 7$ manual MAD scores and run robust STL decomposition plus modified $z$-score detection on a 120-month seasonal series with an injected spike at month $t = 60$.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# --- Part 1: Verify n = 7 Manual MAD Calculation ---
+R_manual <- c(0.2, -0.4, 0.1, 0.3, -0.2, 6.5, 0.0)
+med_R <- median(R_manual)
+mad_raw <- median(abs(R_manual - med_R))
+sigma_mad <- 1.4826 * mad_raw
+M_manual <- 0.6745 * (R_manual - med_R) / mad_raw
+Z_classical <- (R_manual - mean(R_manual)) / sd(R_manual)
+
+manual_df <- data.frame(
+  t = seq_along(R_manual),
+  R = R_manual,
+  Modified_Z = round(M_manual, 5),
+  Classical_Z = round(Z_classical, 4),
+  Flagged = abs(M_manual) > 3.5
+)
+cat(sprintf("Manual Median: %.2f | Raw MAD: %.2f | Sigma_MAD: %.5f\n",
+            med_R, mad_raw, sigma_mad))
+print(manual_df)
+
+# --- Part 2: STL + Robust MAD Scoring on 120-Month Series ---
+set.seed(123)
+t <- seq_len(120)
+Y_t <- 10 + 0.05 * t + 5 * sin(2 * pi * t / 12) + rnorm(120, 0, 1)
+Y_t[60] <- Y_t[60] + 15
+
+decomp <- Y_t |>
+  ts(frequency = 12) |>
+  stats::stl(s.window = "periodic", robust = TRUE)
+
+remainder <- decomp$time.series[, "remainder"] |> as.numeric()
+med_rem <- median(remainder)
+mad_rem <- median(abs(remainder - med_rem))
+mod_z <- 0.6745 * (remainder - med_rem) / mad_rem
+
+threshold <- 3.5
+anomalies <- which(abs(mod_z) > threshold)
+
+detected_df <- data.frame(
+  Time_Index = anomalies,
+  Observed_Y = round(Y_t[anomalies], 4),
+  Remainder_R = round(remainder[anomalies], 4),
+  Modified_Z = round(mod_z[anomalies], 4)
+)
+cat("\nDetected Anomalies (|M_t| > 3.5):\n")
+print(detected_df)
+
+plot(t, Y_t, type = "l", col = "steelblue", lwd = 1.5,
+     main = "Time Series Anomaly Detection via Robust STL + MAD",
+     xlab = "Month (t)", ylab = "Y_t")
+points(anomalies, Y_t[anomalies], col = "red", pch = 19, cex = 1.5)
+legend("topleft", legend = c("Observed Series", "Detected Anomaly"),
+       col = c("steelblue", "red"), lty = c(1, NA), pch = c(NA, 19))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import STL
+
+# --- Part 1: Verify n = 7 Manual MAD Calculation ---
+R_manual = np.array([0.2, -0.4, 0.1, 0.3, -0.2, 6.5, 0.0])
+med_R = np.median(R_manual)
+mad_raw = np.median(np.abs(R_manual - med_R))
+sigma_mad = 1.4826 * mad_raw
+M_manual = 0.6745 * (R_manual - med_R) / mad_raw
+Z_classical = (R_manual - np.mean(R_manual)) / np.std(R_manual, ddof=1)
+
+manual_df = pd.DataFrame({
+    "t": np.arange(1, len(R_manual) + 1),
+    "R": R_manual,
+    "Modified_Z": np.round(M_manual, 5),
+    "Classical_Z": np.round(Z_classical, 4),
+    "Flagged": np.abs(M_manual) > 3.5
+})
+print(f"Manual Median: {med_R:.2f} | Raw MAD: {mad_raw:.2f} | Sigma_MAD: {sigma_mad:.5f}")
+print(manual_df.to_string(index=False))
+
+# --- Part 2: STL + Robust MAD Scoring on 120-Month Series ---
+np.random.seed(123)
+t = np.arange(1, 121)
+Y_t = 10.0 + 0.05 * t + 5.0 * np.sin(2.0 * np.pi * t / 12.0) + np.random.normal(0.0, 1.0, 120)
+Y_t[59] += 15.0  # Month t = 60 (1-based)
+
+res = STL(Y_t, period=12, robust=True).fit()
+remainder = res.resid
+
+med_rem = np.median(remainder)
+mad_rem = np.median(np.abs(remainder - med_rem))
+mod_z = 0.6745 * (remainder - med_rem) / mad_rem
+
+threshold = 3.5
+anomalies_idx = np.where(np.abs(mod_z) > threshold)[0]
+
+detected_df = pd.DataFrame({
+    "Time_Index": t[anomalies_idx],
+    "Observed_Y": np.round(Y_t[anomalies_idx], 4),
+    "Remainder_R": np.round(remainder[anomalies_idx], 4),
+    "Modified_Z": np.round(mod_z[anomalies_idx], 4)
+})
+print("\nDetected Anomalies (|M_t| > 3.5):")
+print(detected_df.to_string(index=False))
+
+plt.figure(figsize=(8, 4))
+plt.plot(t, Y_t, color="steelblue", linewidth=1.5, label="Observed Series")
+plt.scatter(t[anomalies_idx], Y_t[anomalies_idx], color="red", s=70, zorder=5, label="Detected Anomaly")
+plt.title("Time Series Anomaly Detection via Robust STL + MAD")
+plt.xlabel("Month (t)")
+plt.ylabel("Y_t")
+plt.legend()
+plt.tight_layout()
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.
+- Cleveland, R. B., Cleveland, W. S., McRae, J. E., & Terpenning, I. (1990). STL: A Seasonal-Trend Decomposition Procedure Based on Loess. *Journal of Official Statistics*, 6(1), 3–73.
+- Iglewicz, B., & Hoaglin, D. C. (1993). *How to Detect and Handle Outliers*. ASQC Quality Press.
+- Rosner, B. (1983). Percentage Points for a Generalized ESD Many-Outlier Procedure. *Technometrics*, 25(2), 165–172.

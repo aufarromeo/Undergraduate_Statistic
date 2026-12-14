@@ -1,0 +1,135 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Martingales
+
+A **martingale** is a stochastic process that mathematically formalizes the concept of a "fair game." If a process is a martingale, its expected future value, conditional on all available historical information, is exactly equal to its current value.
+
+---
+
+## Mathematical Foundations and the Optional Stopping Theorem
+
+Let $(\Omega, \mathcal{F}, P)$ be a probability space. A sequence of $\sigma$-algebras $\{\mathcal{F}_n, n \ge 0\}$ is a **filtration** if $\mathcal{F}_0 \subseteq \mathcal{F}_1 \subseteq \mathcal{F}_2 \subseteq \dots \subseteq \mathcal{F}$. A stochastic process $\{X_n, n \ge 0\}$ is adapted to the filtration if $X_n$ is $\mathcal{F}_n$-measurable for all $n$.
+
+### 1. Martingale Definitions
+An adapted process $\{X_n, n \ge 0\}$ is a **martingale** if:
+1. $\mathbb{E}[|X_n|] < \infty$ for all $n \ge 0$ (Integrability).
+2. $\mathbb{E}[X_{n+1} \mid \mathcal{F}_n] = X_n$ for all $n \ge 0$.
+
+If the equality is replaced by $\mathbb{E}[X_{n+1} \mid \mathcal{F}_n] \ge X_n$, it is a **submartingale** (favorable game). If $\mathbb{E}[X_{n+1} \mid \mathcal{F}_n] \le X_n$, it is a **supermartingale** (unfavorable game).
+
+### 2. Martingale Stopping Times and the Optional Stopping Theorem (OST)
+A random variable $T$ taking values in $\{0, 1, 2, \dots\} \cup \{\infty\}$ is a **stopping time** with respect to $\{\mathcal{F}_n\}$ if the event $\{T = n\} \in \mathcal{F}_n$ for all $n \ge 0$.
+
+**Theorem (Doob's Optional Stopping Theorem):**
+If $\{X_n, n \ge 0\}$ is a martingale and $T$ is a stopping time, then the stopped process $X_T$ satisfies:
+$$ \mathbb{E}[X_T] = \mathbb{E}[X_0] $$
+provided at least one of the following conditions holds:
+1. $T$ is almost surely bounded (i.e., $P(T \le K) = 1$ for some constant $K$).
+2. the process $\{X_n\}$ is uniformly bounded (i.e., $|X_n| \le M$ for all $n$ and some constant $M$), and $P(T < \infty) = 1$.
+3. $\mathbb{E}[T] < \infty$, and the increments $|X_{n+1} - X_n|$ are bounded by some constant $C$ for all $n$.
+
+---
+
+## Step-by-Step Manual Calculations (Gambler's Ruin via OST)
+
+Consider a gambler starting with a fortune of $X_0 = a$ playing a fair game. At each step, they win \$1 or lose \$1 with equal probability. They play until they reach \$0 (ruin) or \$N (victory), where $0 < a < N$.
+Let $X_n$ be their fortune at step $n$:
+$$ X_n = a + \sum_{i=1}^n Y_i $$
+where $Y_i$ are i.i.d. with $P(Y_i = 1) = P(Y_i = -1) = 0.5$.
+Since $\mathbb{E}[Y_i] = 0$, $\{X_n\}$ is a martingale. Let $T = \min\{n \ge 0 : X_n = 0 \text{ or } X_n = N\}$ be the stopping time.
+
+### 1. Verification of OST Conditions
+- The stopped process $X_{n \wedge T}$ is bounded between $0$ and $N$.
+- The probability of the game going on forever is 0, so $P(T < \infty) = 1$.
+Thus, Condition 2 of the OST is satisfied, meaning:
+$$ \mathbb{E}[X_T] = \mathbb{E}[X_0] = a $$
+
+### 2. Solving for the Winning Probability ($p$)
+Let $p = P(X_T = N)$ be the probability of reaching $\$N$ before $\$0$.
+$$ \mathbb{E}[X_T] = N \cdot P(X_T = N) + 0 \cdot P(X_T = 0) = N p $$
+Applying the OST:
+$$ N p = a \implies p = \frac{a}{N} $$
+
+For example, starting with $a = 10$ and aiming for $N = 50$, the probability of hitting $\$50$ before ruin is:
+$$ p = \frac{10}{50} = 0.20 \text{ (or } 20\% \text{)} $$
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side codes simulate the Gambler's Ruin martingale process to estimate the empirical winning probability.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+set.seed(42)
+n_sims <- 1000
+a <- 10
+N_goal <- 50
+
+simulate_gambler_ruin <- function(start, goal) {
+  fortune <- start
+  while (fortune > 0 && fortune < goal) {
+    step <- sample(c(1, -1), 1)
+    fortune <- fortune + step
+  }
+  return(fortune == goal)
+}
+
+# Run simulations
+results <- replicate(n_sims, simulate_gambler_ruin(a, N_goal))
+empirical_p <- mean(results)
+
+cat("Starting fortune (a):        ", a, "\n")
+cat("Goal fortune (N):            ", N_goal, "\n")
+cat("Empirical winning probability:", empirical_p, "\n")
+cat("Theoretical probability (a/N):", a / N_goal, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+np.random.seed(42)
+n_sims = 1000
+a = 10
+N_goal = 50
+
+def simulate_gambler_ruin(start, goal):
+    fortune = start
+    while fortune > 0 and fortune < goal:
+        step = np.random.choice([1, -1])
+        fortune += step
+    return fortune == goal
+
+results = [simulate_gambler_ruin(a, N_goal) for _ in range(n_sims)]
+empirical_p = np.mean(results)
+
+print(f"Starting fortune (a):         {a}")
+print(f"Goal fortune (N):             {N_goal}")
+print(f"Empirical winning probability: {empirical_p:.4f}")
+print(f"Theoretical probability (a/N): {a / N_goal:.4f}")
+```
+
+:::
+
+---
+
+## References
+
+- Pierre Del Moral, Spiridon Penev. *Stochastic Processes: From Applications to Theory*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.

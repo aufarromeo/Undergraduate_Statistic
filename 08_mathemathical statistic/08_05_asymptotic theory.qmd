@@ -1,0 +1,166 @@
+# Asymptotic Theory
+
+In Mathematical Statistics, we often encounter estimators whose exact, finite-sample distributions are mathematically intractable. In these cases, we evaluate their behavior as the sample size approaches infinity ($n \to \infty$). This is known as **Asymptotic Theory**.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import matplotlib.pyplot as plt
+```
+
+## Modes of Convergence and Classical Laws
+
+In asymptotic theory, we analyze the behavior of sequences of random variables $X_1, X_2, \dots$ as $n \to \infty$.
+
+### 1. Convergence in Probability
+A sequence $X_n$ converges in probability to a random variable $X$ (or constant $c$) if, for every $\epsilon > 0$:
+$$\lim_{n \to \infty} P(|X_n - X| \ge \epsilon) = 0$$
+We denote this as $X_n \xrightarrow{P} X$.
+
+#### Theorem: Weak Law of Large Numbers (WLLN)
+Let $X_1, \dots, X_n$ be iid with finite mean $\mu$. Then the sample mean $\bar{X}_n$ converges in probability to $\mu$:
+$$\bar{X}_n \xrightarrow{P} \mu$$
+Estimators that converge in probability to the true parameter value $\theta_0$ are called **Consistent** estimators.
+
+### 2. Convergence in Distribution
+A sequence $X_n$ converges in distribution to $X$ if the cumulative distribution functions $F_n(x)$ converge to the CDF $F_X(x)$ at all points $x$ where $F_X(x)$ is continuous:
+$$\lim_{n \to \infty} F_n(x) = F_X(x)$$
+We denote this as $X_n \xrightarrow{D} X$.
+
+#### Theorem: Central Limit Theorem (CLT)
+Let $X_1, \dots, X_n$ be iid with finite mean $\mu$ and finite variance $\sigma^2 > 0$. Then:
+$$\frac{\sqrt{n}(\bar{X}_n - \mu)}{\sigma} \xrightarrow{D} N(0, 1)$$
+
+---
+
+## Slutsky's Theorem
+
+Slutsky's Theorem allows us to find the limiting distribution of algebraic combinations of sequences.
+
+### Theorem (Slutsky's Theorem)
+Let $X_n \xrightarrow{D} X$ and $Y_n \xrightarrow{P} c$, where $c$ is a constant. Then:
+1. $X_n + Y_n \xrightarrow{D} X + c$
+2. $X_n Y_n \xrightarrow{D} c X$
+3. $X_n / Y_n \xrightarrow{D} X / c$, provided $c \neq 0$.
+
+A classic application is the Student's $t$-statistic. Let $S_n \xrightarrow{P} \sigma$ by consistency.
+$$\frac{\sqrt{n}(\bar{X}_n - \mu)}{S_n} = \left( \frac{\sqrt{n}(\bar{X}_n - \mu)}{\sigma} \right) \left( \frac{\sigma}{S_n} \right) \xrightarrow{D} Z \cdot 1 = Z \sim N(0, 1)$$
+
+---
+
+## The Delta Method: Derivations
+
+The Delta Method approximates the asymptotic distribution of a function of an estimator.
+
+### 1. First-Order Delta Method
+Let $Y_n$ be a sequence of random variables such that $\sqrt{n}(Y_n - \theta) \xrightarrow{D} N(0, \sigma^2)$. Let $g(y)$ be a function differentiable at $\theta$ with $g'(\theta) \neq 0$.
+
+#### Proof:
+Expanding $g(Y_n)$ in a first-order Taylor series around $\theta$:
+$$g(Y_n) = g(\theta) + g'(\theta)(Y_n - \theta) + R_n$$
+where the remainder $R_n \approx \frac{1}{2} g''(\tilde{Y}_n)(Y_n - \theta)^2$ for some $\tilde{Y}_n$ between $Y_n$ and $\theta$.
+Multiplying by $\sqrt{n}$:
+$$\sqrt{n}(g(Y_n) - g(\theta)) = g'(\theta) \sqrt{n}(Y_n - \theta) + \sqrt{n} R_n$$
+
+Since $\sqrt{n}(Y_n - \theta) \xrightarrow{D} N(0, \sigma^2)$ and $Y_n \xrightarrow{P} \theta$, the remainder term $\sqrt{n} R_n = \frac{1}{2} g''(\tilde{Y}_n) \sqrt{n}(Y_n - \theta) (Y_n - \theta)$ converges in probability to zero:
+$$\sqrt{n} R_n \xrightarrow{P} \frac{1}{2} g''(\theta) \cdot N(0, \sigma^2) \cdot 0 = 0$$
+By Slutsky's Theorem, the limiting distribution of $\sqrt{n}(g(Y_n) - g(\theta))$ is the same as the limiting distribution of $g'(\theta) \sqrt{n}(Y_n - \theta)$:
+$$\sqrt{n}(g(Y_n) - g(\theta)) \xrightarrow{D} N\left( 0, [g'(\theta)]^2 \sigma^2 \right) \quad \blacksquare$$
+
+### 2. Second-Order Delta Method
+If $g'(\theta) = 0$ but $g''(\theta) \neq 0$, the first-order approximation vanishes. We expand to second order:
+$$g(Y_n) = g(\theta) + g'(\theta)(Y_n - \theta) + \frac{1}{2} g''(\theta)(Y_n - \theta)^2 + R_n$$
+Since $g'(\theta) = 0$:
+$$g(Y_n) - g(\theta) \approx \frac{1}{2} g''(\theta)(Y_n - \theta)^2$$
+Multiplying by $n$:
+$$n(g(Y_n) - g(\theta)) \approx \frac{1}{2} g''(\theta) \left[ \sqrt{n}(Y_n - \theta) \right]^2$$
+Since $\sqrt{n}(Y_n - \theta) \xrightarrow{D} N(0, \sigma^2)$, the squared term converges to a Chi-squared distribution:
+$$\left[ \sqrt{n}(Y_n - \theta) \right]^2 \xrightarrow{D} \sigma^2 \chi^2_1$$
+Thus, the second-order Delta Method gives:
+$$n(g(Y_n) - g(\theta)) \xrightarrow{D} \frac{1}{2} g''(\theta) \sigma^2 \chi^2_1$$
+
+---
+
+## Asymptotic Properties of Maximum Likelihood Estimators
+
+Under standard regularity conditions, Maximum Likelihood Estimators (MLEs) possess three optimal asymptotic properties:
+
+1. **Consistency**: The MLE $\hat{\theta}_{MLE}$ converges in probability to the true parameter value $\theta_0$:
+   $$\hat{\theta}_{MLE} \xrightarrow{P} \theta_0$$
+2. **Asymptotic Efficiency**: The MLE achieves the Cramér-Rao Lower Bound asymptotically.
+3. **Asymptotic Normality**:
+   $$\sqrt{n}(\hat{\theta}_{MLE} - \theta_0) \xrightarrow{D} N\left( 0, \frac{1}{I(\theta_0)} \right)$$
+   where $I(\theta_0)$ is the Fisher Information of a single observation.
+
+---
+
+## Simulating the Delta Method
+
+We simulate the Delta Method on the odds $g(p) = \frac{p}{1-p}$ for $X_i \sim \text{Bernoulli}(p)$ with $n=100$, $p=0.3$.
+* Derivative: $g'(p) = \frac{1}{(1-p)^2}$.
+* Theoretical Variance: $\text{Var}(g(\bar{X}_n)) \approx \frac{p}{n (1-p)^3} = \frac{0.3}{100(0.7^3)} \approx 0.00875$.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+n <- 100
+p <- 0.3
+n_sim <- 10000
+
+# True Delta Method Variance
+true_var <- (p) / (n * (1-p)^3)
+
+# Simulate 10000 sample means
+samples <- rbinom(n_sim, size = n, prob = p) / n
+
+# Apply the function g(x) = x / (1-x)
+g_samples <- samples / (1 - samples)
+g_samples <- g_samples[is.finite(g_samples)]
+
+empirical_var <- var(g_samples)
+
+cat("Theoretical Delta Method Variance:", round(true_var, 5), "\n")
+cat("Empirical Simulated Variance:", round(empirical_var, 5), "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(42)
+n = 100
+p = 0.3
+n_sim = 10000
+
+true_var_py = p / (n * (1-p)**3)
+
+# Simulate binomial draws and calculate means
+samples_py = np.random.binomial(n, p, n_sim) / n
+
+# Apply g(x)
+g_samples_py = samples_py / (1 - samples_py)
+g_samples_py = g_samples_py[np.isfinite(g_samples_py)]
+
+empirical_var_py = np.var(g_samples_py, ddof=1)
+
+print(f"Theoretical Delta Method Variance: {true_var_py:.5f}")
+print(f"Empirical Simulated Variance: {empirical_var_py:.5f}")
+```
+:::
+
+## References
+
+- Casella, G., & Berger, R. L. (2002). *Statistical Inference* (2nd ed.). Duxbury.
+- Hogg, R. V., McKean, J. W., & Craig, A. T. (2019). *Introduction to Mathematical Statistics* (8th ed.). Pearson.
+- Slutsky, E. (1925). Über stochastische Asymptoten und Grenzwerte. *Metron*, 5, 3-89.

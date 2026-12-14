@@ -1,0 +1,136 @@
+# Ordinal Logistic Regression
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematical Foundation
+
+When the categorical response variable $Y$ has a natural ordering (e.g., "Poor", "Good", "Excellent"), ordinary nominal models disregard this ordering, resulting in a loss of statistical power. We model ordered categories using **Ordinal Logistic Regression**. The most standard specification is the **Cumulative Logit Model**, also known as the **Proportional Odds Model**.
+
+### Cumulative Logit Model
+Let $Y$ be an ordinal response variable with $J$ ordered categories, denoted by $1 < 2 < \dots < J$. The cumulative probability that the response falls in category $j$ or lower is:
+$$ P(Y \le j \mid \mathbf{x}) = \pi_1(\mathbf{x}) + \dots + \pi_j(\mathbf{x}) \quad \text{for } j = 1, \dots, J $$
+Clearly, $P(Y \le J \mid \mathbf{x}) = 1.0$. The cumulative logits are defined as the log odds of falling into category $j$ or below versus category $j+1$ or above:
+$$ \text{logit}[P(Y \le j \mid \mathbf{x})] = \log\left(\frac{P(Y \le j \mid \mathbf{x})}{1 - P(Y \le j \mid \mathbf{x})}\right) = \alpha_j - \mathbf{\beta}^T \mathbf{x} \quad \text{for } j = 1, \dots, J-1 $$
+
+Notice that the intercepts $\alpha_j$ vary across categories (and must satisfy $\alpha_1 \le \alpha_2 \le \dots \le \alpha_{J-1}$ to prevent negative probabilities), but the slope parameter vector $\mathbf{\beta}$ is constant. This is the **Proportional Odds Assumption**.
+
+### Latent Variable Formulation
+The proportional odds model can be derived from an underlying continuous latent variable:
+$$ Y^* = \mathbf{\beta}^T \mathbf{x} + \epsilon $$
+where $\epsilon$ is a random error following a standard logistic distribution with cumulative distribution function $F(t) = \frac{e^t}{1 + e^t}$.
+
+Suppose we observe the categorical variable $Y$ by thresholding $Y^*$ using cutpoints $-\infty = \alpha_0 < \alpha_1 < \dots < \alpha_{J-1} < \alpha_J = \infty$:
+$$ Y = j \quad \text{if } \alpha_{j-1} < Y^* \le \alpha_j $$
+The probability of falling into category $j$ or lower is:
+$$ \begin{aligned}
+P(Y \le j \mid \mathbf{x}) &= P(Y^* \le \alpha_j) = P(\mathbf{\beta}^T \mathbf{x} + \epsilon \le \alpha_j) \\
+&= P(\epsilon \le \alpha_j - \mathbf{\beta}^T \mathbf{x}) \\
+&= \frac{\exp(\alpha_j - \mathbf{\beta}^T \mathbf{x})}{1 + \exp(\alpha_j - \mathbf{\beta}^T \mathbf{x})}
+\end{aligned} $$
+Taking the logit of both sides yields the proportional odds model:
+$$ \text{logit}[P(Y \le j \mid \mathbf{x})] = \alpha_j - \mathbf{\beta}^T \mathbf{x} $$
+
+### Parameter Interpretation and Software Conventions
+There are two common parameterizations for cumulative logit models:
+1. **Subtracting the effect ($\alpha_j - \mathbf{\beta}^T \mathbf{x}$):** Used by R's `polr` and SAS. In this form, a positive $\beta_k$ means that as $X_k$ increases, the latent variable $Y^*$ increases, which decreases the probability of falling in category $j$ or lower ($P(Y \le j)$). This shifts the probability distribution toward higher categories of $Y$.
+   - The odds of falling in a higher category ($Y > j$) increase by a factor of $e^{\beta_k}$ for a one-unit increase in $X_k$.
+2. **Adding the effect ($\alpha_j + \mathbf{\beta}^T \mathbf{x}$):** Used by SPSS and some other tools. In this convention, a positive coefficient has the opposite meaning, and the estimated slopes will have the opposite sign.
+
+## Manual Step-by-Step Calculations
+
+Let's compute probabilities manually using a proportional odds model with $J=3$ categories ($\text{Low} = 1, \text{Medium} = 2, \text{High} = 3$) and a single continuous predictor $X$.
+
+We use the subtraction convention $\text{logit}[P(Y \le j)] = \alpha_j - \beta X$. Let the estimated parameters be:
+- Intercepts: $\alpha_1 = -1.5, \, \alpha_2 = 1.0$
+- Slope: $\beta = 0.5$
+
+We want to calculate the probability of each category for a subject with $X = 2$.
+
+### Step 1: Calculate cumulative logits
+- For category $1$ (Low):
+  $$ \eta_1 = \alpha_1 - \beta X = -1.5 - 0.5(2) = -2.5 $$
+- For category $2$ (Medium):
+  $$ \eta_2 = \alpha_2 - \beta X = 1.0 - 0.5(2) = 0.0 $$
+
+### Step 2: Calculate cumulative probabilities
+- For Low:
+  $$ P(Y \le 1 \mid X=2) = \frac{e^{-2.5}}{1 + e^{-2.5}} = \frac{0.0821}{1.0821} \approx 0.0759 $$
+- For Medium:
+  $$ P(Y \le 2 \mid X=2) = \frac{e^{0.0}}{1 + e^{0.0}} = \frac{1.0}{2.0} = 0.5000 $$
+- For High:
+  $$ P(Y \le 3 \mid X=2) = 1.0000 $$
+
+### Step 3: Calculate individual cell probabilities
+- $P(Y = 1 \mid X=2) = P(Y \le 1) \approx 0.0759$
+- $P(Y = 2 \mid X=2) = P(Y \le 2) - P(Y \le 1) = 0.5000 - 0.0759 = 0.4241$
+- $P(Y = 3 \mid X=2) = 1.0000 - P(Y \le 2) = 1.0000 - 0.5000 = 0.5000$
+
+*Check:* $P(Y=1) + P(Y=2) + P(Y=3) = 0.0759 + 0.4241 + 0.5000 = 1.0000$.
+
+*Interpretation:* Since $\beta = 0.5$ is positive, for a one-unit increase in $X$, the odds of falling into a higher category (e.g., $Y > 1$ or $Y > 2$) increase by a factor of $e^{0.5} \approx 1.6487$.
+
+
+
+## Examples in R and Python
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+#| warning: false
+library(MASS)
+
+# Generate synthetic ordinal data
+set.seed(42)
+n <- 300
+x <- rnorm(n, 50, 10)
+# Latent continuous variable
+y_star <- 0.1 * x + rnorm(n, 0, 2)
+# Cutpoints
+y <- ifelse(y_star < 4, "Low", ifelse(y_star < 6, "Medium", "High"))
+y <- factor(y, levels = c("Low", "Medium", "High"), ordered = TRUE)
+data_df <- data.frame(y = y, x = x)
+
+# Fit ordered logistic regression
+ord_model <- polr(y ~ x, data = data_df, Hess = TRUE)
+summary(ord_model)
+
+# Odds Ratios
+cat("\nOdds Ratios:\n")
+print(exp(coef(ord_model)))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+from statsmodels.miscmodels.ordinal_model import OrderedModel
+
+np.random.seed(42)
+n = 300
+x = np.random.normal(50, 10, n)
+y_star = 0.1 * x + np.random.normal(0, 2, n)
+y = np.where(y_star < 4, 0, np.where(y_star < 6, 1, 2))
+df = pd.DataFrame({'y': y, 'x': x})
+
+# Fit ordered logistic regression
+ord_model = OrderedModel(df['y'], df[['x']], distr='logit')
+res = ord_model.fit(method='bfgs', disp=False)
+print(res.summary())
+
+print("\nOdds Ratios:")
+print(np.exp(res.params['x']))
+```
+:::
+
+## References
+
+- Alan Agresti. *Categorical Data Analysis (Second Edition)*.
+- Ronald Christensen. *Log-Linear Models and Logistic Regression (Second Edition)*.

@@ -1,0 +1,155 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# K-Sample and Permutation Tests
+
+When comparing three or more groups, the classical parametric method is the One-Way Analysis of Variance (ANOVA), which assumes normality and homogeneity of variances. The nonparametric counterpart for independent samples is the **Kruskal-Wallis Test**, and for randomized block designs, it is the **Friedman Test**. Additionally, **Permutation Tests** offer exact, distribution-free inference by exploiting exchangeability under the null hypothesis.
+
+---
+
+## Mathematical Foundations and Derivations
+
+### 1. Kruskal-Wallis Test
+Let there be $k$ independent groups. Let $X_{ij}$ represent observation $j$ in group $i$, where $i = 1, \dots, k$ and $j = 1, \dots, n_i$. Let $N = \sum_{i=1}^k n_i$ be the total sample size. We test:
+$$ H_0: F_1(x) = F_2(x) = \dots = F_k(x) \quad \text{vs} \quad H_1: \text{at least one group differs} $$
+
+#### Derivation of the Test Statistic ($H$)
+Combine all $N$ observations and rank them from $1$ to $N$. Let $R_{ij}$ be the rank of $X_{ij}$. Let $R_i = \sum_{j=1}^{n_i} R_{ij}$ be the sum of ranks for group $i$, and $\bar{R}_i = R_i / n_i$ be the mean rank of group $i$. The overall mean rank is:
+$$ \bar{R} = \frac{N+1}{2} $$
+The variance of ranks (without ties) is:
+$$ \sigma^2_R = \frac{N^2 - 1}{12} $$
+The statistic $H$ measures the sum of squared deviations of the group mean ranks from the overall mean rank:
+$$ H = \frac{1}{\sigma^2_R} \sum_{i=1}^k n_i \left( \bar{R}_i - \bar{R} \right)^2 = \frac{12}{N^2 - 1} \sum_{i=1}^k n_i \left( \bar{R}_i - \frac{N+1}{2} \right)^2 $$
+
+We prove the standard computational formula for $H$ using algebraic expansion:
+$$ \sum_{i=1}^k n_i \left( \bar{R}_i - \frac{N+1}{2} \right)^2 = \sum_{i=1}^k n_i \left( \bar{R}_i^2 - (N+1)\bar{R}_i + \frac{(N+1)^2}{4} \right) $$
+$$ = \sum_{i=1}^k n_i \left( \frac{R_i}{n_i} \right)^2 - (N+1)\sum_{i=1}^k n_i \left( \frac{R_i}{n_i} \right) + \frac{(N+1)^2}{4}\sum_{i=1}^k n_i $$
+$$ = \sum_{i=1}^k \frac{R_i^2}{n_i} - (N+1)\sum_{i=1}^k R_i + \frac{N(N+1)^2}{4} $$
+Since the sum of all ranks $\sum_{i=1}^k R_i = \frac{N(N+1)}{2}$:
+$$ = \sum_{i=1}^k \frac{R_i^2}{n_i} - \frac{N(N+1)^2}{2} + \frac{N(N+1)^2}{4} = \sum_{i=1}^k \frac{R_i^2}{n_i} - \frac{N(N+1)^2}{4} $$
+Substituting this back into $H$:
+$$ H = \frac{12}{N^2 - 1} \left( \sum_{i=1}^k \frac{R_i^2}{n_i} - \frac{N(N+1)^2}{4} \right) \approx \frac{12}{N(N+1)} \sum_{i=1}^k \frac{R_i^2}{n_i} - 3(N+1) $$
+where we use the large-$N$ approximation $N^2 - 1 \approx N(N+1)$. Under $H_0$, $H \xrightarrow{d} \chi^2_{k-1}$ as $n_i \to \infty$.
+
+### 2. Friedman Test
+The Friedman test is a nonparametric alternative to the repeated-measures ANOVA. Suppose we have $b$ blocks and $k$ treatments. Observations within each block are ranked from $1$ to $k$. Let $R_{ij}$ be the rank of treatment $i$ in block $j$. Let $R_i = \sum_{j=1}^b R_{ij}$ be the total rank of treatment $i$. Under $H_0$, the ranks are assigned randomly within each block.
+The Friedman test statistic is:
+$$ Q = \frac{12}{b k (k+1)} \sum_{i=1}^k \left( R_i - \frac{b(k+1)}{2} \right)^2 = \frac{12}{b k (k+1)} \sum_{i=1}^k R_i^2 - 3b(k+1) $$
+Under $H_0$, $Q \xrightarrow{d} \chi^2_{k-1}$ as $b \to \infty$.
+
+### 3. Permutation Test Mechanics
+Permutation tests construct the exact distribution of a test statistic under $H_0$ by shuffling labels.
+1. Let $\mathbf{z} = (\mathbf{x}, \mathbf{y})$ be the pooled sample of size $N = n + m$.
+2. Under $H_0$, the group labels are exchangeable. There are $M = \binom{n+m}{n}$ possible partition combinations.
+3. Compute the test statistic $T(\mathbf{z}_j)$ (e.g., difference in means) for each partition $j = 1, \dots, M$.
+4. The exact two-sided p-value is:
+   $$ p = \frac{1}{M} \sum_{j=1}^M I(|T(\mathbf{z}_j)| \ge |T(\mathbf{z}_{\text{obs}})|) $$
+When $M$ is very large, a Monte Carlo approximation is used by sampling $B$ random permutations.
+
+---
+
+## Step-by-Step Manual Calculations
+
+Consider $k=3$ groups with independent observations:
+- Group 1: $X_1 = \{4, 8\}$ ($n_1 = 2$)
+- Group 2: $X_2 = \{9, 12, 11\}$ ($n_2 = 3$)
+- Group 3: $X_3 = \{5, 7\}$ ($n_3 = 2$)
+Total size $N = 7$.
+
+### 1. Combined Ranking
+Combine and sort: $\{4_{\text{G1}}, 5_{\text{G3}}, 7_{\text{G3}}, 8_{\text{G1}}, 9_{\text{G2}}, 11_{\text{G2}}, 12_{\text{G2}}\}$.
+Ranks:
+- $4 \implies 1$, $5 \implies 2$, $7 \implies 3$, $8 \implies 4$, $9 \implies 5$, $11 \implies 6$, $12 \implies 7$.
+
+Group Rank Sums:
+- $R_1 = 1 + 4 = 5$
+- $R_2 = 5 + 6 + 7 = 18$
+- $R_3 = 2 + 3 = 5$
+Sum check: $R_1 + R_2 + R_3 = 5 + 18 + 5 = 28 = \frac{7(8)}{2}$.
+
+### 2. Kruskal-Wallis H Statistic
+$$ \sum_{i=1}^3 \frac{R_i^2}{n_i} = \frac{5^2}{2} + \frac{18^2}{3} + \frac{5^2}{2} = 12.5 + 108 + 12.5 = 133 $$
+$$ H = \frac{12}{7 \times 8} (133) - 3(8) = \frac{12}{56} (133) - 24 = 28.5 - 24 = 4.5 $$
+For $df = 3-1 = 2$, comparing $H = 4.5$ to the Chi-square table gives a p-value: $P(\chi^2_2 \ge 4.5) \approx 0.1054$. We fail to reject $H_0$.
+
+---
+
+## Implementation in R and Python
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+# 1. Kruskal-Wallis Test
+set.seed(456)
+g1 <- rnorm(20, mean = 10, sd = 2)
+g2 <- rnorm(20, mean = 12, sd = 2)
+g3 <- rnorm(20, mean = 10, sd = 2)
+values <- c(g1, g2, g3)
+groups <- factor(rep(1:3, each = 20))
+
+kw_res <- kruskal.test(values ~ groups)
+print(kw_res)
+
+# 2. Permutation Test for two groups (g1 and g2)
+obs_diff <- mean(g2) - mean(g1)
+n_permutations <- 5000
+perm_diffs <- numeric(n_permutations)
+combined <- c(g1, g2)
+
+for (i in 1:n_permutations) {
+  perm_labels <- sample(length(combined))
+  perm_g1 <- combined[perm_labels[1:20]]
+  perm_g2 <- combined[perm_labels[21:40]]
+  perm_diffs[i] <- mean(perm_g2) - mean(perm_g1)
+}
+
+p_val_perm <- mean(abs(perm_diffs) >= abs(obs_diff))
+cat("\nPermutation Test p-value:", p_val_perm, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy import stats
+
+# 1. Kruskal-Wallis Test
+np.random.seed(456)
+g1 = np.random.normal(loc=10, scale=2, size=20)
+g2 = np.random.normal(loc=12, scale=2, size=20)
+g3 = np.random.normal(loc=10, scale=2, size=20)
+
+kw_stat, kw_pval = stats.kruskal(g1, g2, g3)
+print("Kruskal-Wallis Test:")
+print(f"Statistic (H): {kw_stat:.4f}")
+print(f"p-value: {kw_pval:.4f}")
+
+# 2. Permutation Test for two groups (g1 and g2)
+def mean_diff(x, y):
+    return np.mean(y) - np.mean(x)
+
+res_perm = stats.permutation_test((g1, g2), mean_diff, n_resamples=5000, alternative='two-sided')
+print(f"\nPermutation Test p-value: {res_perm.pvalue:.4f}")
+```
+
+:::
+
+---
+
+## References
+
+- Larry Wasserman. *All of Nonparametric Statistics*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.
+- Robert V. Hogg, Joseph W. McKean, Allen T. Craig. *Introduction to Mathematical Statistics, Eighth Edition*.

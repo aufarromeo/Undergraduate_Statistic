@@ -1,0 +1,237 @@
+# A/B Testing and Experimentation
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Intuition of A/B Testing
+
+A/B testing is a randomized experiment with two variants, A (control) and B (treatment). The goal is to determine if there is a statistically significant difference in a specific metric between the two variants.
+
+### The Two-Sample T-Test
+
+For a continuous metric, such as average order value (AOV), we use the independent two-sample t-test. The null hypothesis $H_0$ is that the true difference in means is zero ($\mu_2 - \mu_1 = 0$), against the alternative $H_1: \mu_2 - \mu_1 \neq 0$.
+
+The test statistic $t$ is calculated as:
+$$
+t = \frac{\bar{x}_2 - \bar{x}_1}{s_p \sqrt{\frac{1}{n_1} + \frac{1}{n_2}}}
+$$
+where $s_p$ is the pooled standard deviation:
+$$
+s_p = \sqrt{\frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1+n_2-2}}
+$$
+
+### Proportion Test (Z-Test)
+
+For conversion rates (binary outcomes), we use a two-proportion Z-test:
+$$
+Z = \frac{\hat{p}_2 - \hat{p}_1}{\sqrt{\hat{p}(1-\hat{p})\left(\frac{1}{n_1} + \frac{1}{n_2}\right)}}
+$$
+where $\hat{p} = \frac{x_1 + x_2}{n_1 + n_2}$ is the pooled sample proportion.
+
+---
+
+### Derivation of Sample Size and Statistical Power Formulas
+
+Let us derive the sample size required to detect a treatment effect with a specified Significance Level ($\alpha$) and Statistical Power ($1 - \beta$). Let $X_1 \sim \mathcal{N}(\mu_1, \sigma^2)$ and $X_2 \sim \mathcal{N}(\mu_2, \sigma^2)$ represent the metrics for control and treatment groups, respectively. Let the sample size for both groups be equal: $n_1 = n_2 = n$.
+
+The difference in sample means $\bar{D} = \bar{X}_2 - \bar{X}_1$ is distributed as:
+$$
+\bar{D} \sim \mathcal{N}\left(\delta, \frac{2\sigma^2}{n}\right)
+$$
+where $\delta = \mu_2 - \mu_1$ is the true treatment effect. Let $\sigma_D = \sqrt{\frac{2\sigma^2}{n}}$ be the standard error of the difference.
+
+1. **Under the Null Hypothesis $H_0: \delta = 0$:**
+   $$
+   \bar{D} \sim \mathcal{N}\left(0, \sigma_D^2\right)
+   $$
+   For a two-tailed test with significance level $\alpha$, we reject $H_0$ if:
+   $$
+   |\bar{D}| > z_{1-\alpha/2} \cdot \sigma_D
+   $$
+
+2. **Under the Alternative Hypothesis $H_1: \delta = \delta_{\text{MDE}} > 0$ (where MDE is the Minimum Detectable Effect):**
+   $$
+   \bar{D} \sim \mathcal{N}\left(\delta_{\text{MDE}}, \sigma_D^2\right)
+   $$
+   The statistical power $1 - \beta$ is the probability of correctly rejecting the null hypothesis under $H_1$:
+   $$
+   \text{Power} = P\left(\bar{D} > z_{1-\alpha/2} \cdot \sigma_D \;\middle|\; H_1\right) = 1 - \beta
+   $$
+   Standardizing $\bar{D}$ under $H_1$:
+   $$
+   P\left(\frac{\bar{D} - \delta_{\text{MDE}}}{\sigma_D} > \frac{z_{1-\alpha/2} \cdot \sigma_D - \delta_{\text{MDE}}}{\sigma_D}\right) = 1 - \beta
+   $$
+   Since $\frac{\bar{D} - \delta_{\text{MDE}}}{\sigma_D} \sim \mathcal{N}(0, 1)$, this implies:
+   $$
+   \frac{z_{1-\alpha/2} \cdot \sigma_D - \delta_{\text{MDE}}}{\sigma_D} = -z_{1-\beta}
+   $$
+   Solving for $\delta_{\text{MDE}}$:
+   $$
+   \delta_{\text{MDE}} = (z_{1-\alpha/2} + z_{1-\beta}) \cdot \sigma_D = (z_{1-\alpha/2} + z_{1-\beta}) \sqrt{\frac{2\sigma^2}{n}}
+   $$
+   Squaring both sides and solving for $n$ yields the required sample size per group:
+   $$
+   n = \frac{2\sigma^2 (z_{1-\alpha/2} + z_{1-\beta})^2}{\delta_{\text{MDE}}^2}
+   $$
+
+For binary metrics (proportions), we substitute the binomial variance $\sigma^2 \approx \bar{p}(1-\bar{p})$ where $\bar{p} = \frac{p_1 + p_2}{2}$:
+$$
+n = \frac{2\bar{p}(1-\bar{p}) (z_{1-\alpha/2} + z_{1-\beta})^2}{(p_2 - p_1)^2}
+$$
+
+---
+
+### Step-by-Step Manual Calculations
+
+#### Scenario A: Continuous Metric (Average Order Value)
+An e-commerce retailer wants to run an A/B test on a checkout flow layout. 
+- **Baseline AOV ($\mu_1$):** \$50.00
+- **Historical Standard Deviation ($\sigma$):** \$15.00
+- **Minimum Detectable Effect ($\delta_{\text{MDE}}$):** \$2.00 (an increase to \$52.00)
+- **Significance Level ($\alpha$):** 0.05 (two-tailed, $z_{0.975} = 1.96$)
+- **Power ($1-\beta$):** 0.80 ($z_{0.80} = 0.8416$)
+
+**Calculation Steps:**
+1. Sum the critical $z$-scores:
+   $$
+   z_{1-\alpha/2} + z_{1-\beta} = 1.96 + 0.8416 = 2.8016
+   $$
+2. Square the sum:
+   $$
+   (2.8016)^2 \approx 7.8490
+   $$
+3. Apply the sample size formula:
+   $$
+   n = \frac{2 \cdot (15)^2 \cdot 7.8490}{2^2} = \frac{2 \cdot 225 \cdot 7.8490}{4} = \frac{3532.05}{4} = 883.01
+   $$
+4. Rounding up to the next integer, the required sample size is **884 users per group**.
+
+#### Scenario B: Binary Metric (Conversion Rate)
+A SaaS company wants to test a call-to-action button color change.
+- **Baseline Conversion Rate ($p_1$):** 10% ($0.10$)
+- **Minimum Detectable Effect (Absolute change):** 1% ($0.01$, treatment conversion rate $p_2 = 0.11$)
+- **Significance Level ($\alpha$):** 0.05 ($z_{0.975} = 1.96$)
+- **Power ($1-\beta$):** 0.80 ($z_{0.80} = 0.8416$)
+
+**Calculation Steps:**
+1. Compute the pooled average conversion rate ($\bar{p}$):
+   $$
+   \bar{p} = \frac{0.10 + 0.11}{2} = 0.105
+   $$
+2. Calculate the pooled variance component:
+   $$
+   \bar{p}(1-\bar{p}) = 0.105 \cdot 0.895 = 0.093975
+   $$
+3. Apply the sample size formula:
+   $$
+   n = \frac{2 \cdot 0.093975 \cdot (1.96 + 0.8416)^2}{(0.11 - 0.10)^2} = \frac{0.18795 \cdot 7.8490}{0.0001} \approx 14752.1
+   $$
+4. Rounding up, the required sample size is **14,753 users per group**.
+
+---
+
+## Simulating and Analyzing an A/B Test
+
+Below, we write custom sample size calculators and run simulated proportion and t-tests in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(stats)
+
+# Custom Sample Size Calculator Functions
+calc_continuous_sample_size <- function(sigma, mde, alpha = 0.05, power = 0.80) {
+  z_alpha <- qnorm(1 - alpha / 2)
+  z_beta <- qnorm(power)
+  n <- (2 * (sigma^2) * (z_alpha + z_beta)^2) / (mde^2)
+  return(ceiling(n))
+}
+
+calc_proportion_sample_size <- function(p1, p2, alpha = 0.05, power = 0.80) {
+  z_alpha <- qnorm(1 - alpha / 2)
+  z_beta <- qnorm(power)
+  p_bar <- (p1 + p2) / 2
+  n <- (2 * p_bar * (1 - p_bar) * (z_alpha + z_beta)^2) / ((p2 - p1)^2)
+  return(ceiling(n))
+}
+
+# Calculate sample sizes
+n_cont <- calc_continuous_sample_size(sigma = 15.0, mde = 2.0)
+n_prop <- calc_proportion_sample_size(p1 = 0.10, p2 = 0.11)
+
+cat("Required sample size per group (Continuous):", n_cont, "\n")
+cat("Required sample size per group (Proportion):", n_prop, "\n\n")
+
+# Simulate a Binary A/B Test
+set.seed(123)
+n_sim <- 15000
+conv_A <- rbinom(1, n_sim, 0.10)
+conv_B <- rbinom(1, n_sim, 0.115) # Simulated 11.5% conversion in treatment
+
+# Proportion test
+test_result <- prop.test(
+  x = c(conv_A, conv_B), 
+  n = c(n_sim, n_sim), 
+  alternative = "two.sided", 
+  correct = FALSE
+)
+
+print(test_result)
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy import stats
+from statsmodels.stats.proportion import proportions_ztest
+
+# Custom Sample Size Calculator Functions
+def calc_continuous_sample_size(sigma, mde, alpha=0.05, power=0.80):
+    z_alpha = stats.norm.ppf(1 - alpha / 2)
+    z_beta = stats.norm.ppf(power)
+    n = (2 * (sigma**2) * (z_alpha + z_beta)**2) / (mde**2)
+    return int(np.ceil(n))
+
+def calc_proportion_sample_size(p1, p2, alpha=0.05, power=0.80):
+    z_alpha = stats.norm.ppf(1 - alpha / 2)
+    z_beta = stats.norm.ppf(power)
+    p_bar = (p1 + p2) / 2
+    n = (2 * p_bar * (1 - p_bar) * (z_alpha + z_beta)**2) / ((p2 - p1)**2)
+    return int(np.ceil(n))
+
+# Calculate sample sizes
+n_cont = calc_continuous_sample_size(sigma=15.0, mde=2.0)
+n_prop = calc_proportion_sample_size(p1=0.10, p2=0.01 + 0.10)
+
+print(f"Required sample size per group (Continuous): {n_cont}")
+print(f"Required sample size per group (Proportion): {n_prop}\n")
+
+# Simulate a Binary A/B Test
+np.random.seed(123)
+n_sim = 15000
+conv_A = np.random.binomial(n_sim, 0.10)
+conv_B = np.random.binomial(n_sim, 0.115) # Simulated 11.5% conversion in treatment
+
+count = np.array([conv_A, conv_B])
+nobs = np.array([n_sim, n_sim])
+
+# Proportion test
+stat, pval = proportions_ztest(count, nobs, alternative='two-sided')
+
+print(f"Z-statistic: {stat:.4f}")
+print(f"P-value: {pval:.4e}")
+```
+:::
+
+## References
+
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.
+- Douglas C. Montgomery. *Introduction to Statistical Quality Control (Eighth Edition)*.
+- Dean Abbott. *Applied Predictive Analytics*.

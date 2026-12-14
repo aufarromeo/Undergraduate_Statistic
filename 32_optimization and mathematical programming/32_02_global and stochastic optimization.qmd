@@ -1,0 +1,231 @@
+# Global and Stochastic Optimization
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Foundation
+
+Local optimization methods can get stuck in local minima if the objective function is highly non-convex or multimodal. Global optimization algorithms attempt to find the absolute best set of parameters over the entire parameter space, often using stochastic elements.
+
+### Gradient Descent (GD)
+
+Gradient Descent is a first-order optimization algorithm. To minimize a differentiable function $f: \mathbb{R}^n \to \mathbb{R}$, we start with an initial guess $x_0$ and update it iteratively in the direction of steepest descent (opposite to the gradient):
+$$ x_{k+1} = x_k - \alpha \nabla f(x_k) $$
+where $\alpha > 0$ is the learning rate (step size).
+
+#### Convergence Proof for $L$-Smooth Functions
+We prove that Gradient Descent converges to a stationary point for $L$-smooth functions.
+
+**Definition:** A function $f: \mathbb{R}^n \to \mathbb{R}$ is $L$-smooth if its gradient is Lipschitz continuous with constant $L > 0$:
+$$ \|\nabla f(x) - \nabla f(y)\| \leq L \|x - y\| \quad \forall x, y \in \mathbb{R}^n $$
+
+**Descent Lemma:** If $f$ is $L$-smooth, then for any $x, y \in \mathbb{R}^n$:
+$$ f(y) \leq f(x) + \nabla f(x)^T(y - x) + \frac{L}{2} \|y - x\|^2 $$
+
+**Proof of Convergence:**
+Let $y = x_{k+1} = x_k - \alpha \nabla f(x_k)$. Substitute this into the descent lemma:
+$$
+\begin{aligned}
+f(x_{k+1}) &\leq f(x_k) + \nabla f(x_k)^T (x_{k+1} - x_k) + \frac{L}{2} \|x_{k+1} - x_k\|^2 \\
+&= f(x_k) - \alpha \nabla f(x_k)^T \nabla f(x_k) + \frac{L \alpha^2}{2} \|\nabla f(x_k)\|^2 \\
+&= f(x_k) - \alpha \left(1 - \frac{L \alpha}{2}\right) \|\nabla f(x_k)\|^2
+\end{aligned}
+$$
+
+To ensure that the function value decreases at each iteration (i.e., $f(x_{k+1}) < f(x_k)$ whenever $\nabla f(x_k) \neq 0$), we choose the learning rate $\alpha$ such that:
+$$ 1 - \frac{L \alpha}{2} > 0 \implies 0 < \alpha < \frac{2}{L} $$
+
+If we choose the optimal constant step size $\alpha = \frac{1}{L}$:
+$$ f(x_{k+1}) \leq f(x_k) - \frac{1}{2L} \|\nabla f(x_k)\|^2 $$
+
+Summing this inequality for $k = 0, \dots, N-1$:
+$$ f(x_N) \leq f(x_0) - \frac{1}{2L} \sum_{k=0}^{N-1} \|\nabla f(x_k)\|^2 $$
+
+Rearranging the terms and using the fact that $f(x_N) \geq f(x^*)$ where $x^*$ is the global minimum:
+$$ \sum_{k=0}^{N-1} \|\nabla f(x_k)\|^2 \leq 2L (f(x_0) - f(x_N)) \leq 2L (f(x_0) - f(x^*)) $$
+
+Taking the minimum of the gradient norms over the iterations:
+$$ \min_{k=0,\dots,N-1} \|\nabla f(x_k)\|^2 \leq \frac{1}{N} \sum_{k=0}^{N-1} \|\nabla f(x_k)\|^2 \leq \frac{2L(f(x_0) - f(x^*))}{N} $$
+
+As $N \to \infty$, the minimum gradient norm converges to 0 at a rate of $\mathcal{O}(1/N)$. $\blacksquare$
+
+---
+
+### Stochastic Gradient Descent (SGD)
+
+In machine learning and statistics, the objective function is often an empirical risk (average loss over a dataset):
+$$ f(x) = \frac{1}{N} \sum_{i=1}^N f_i(x) $$
+
+Computing the full gradient $\nabla f(x)$ requires passing through all $N$ data points, which is computationally expensive for large datasets. Stochastic Gradient Descent (SGD) approximates the full gradient by sampling a single data point (or a mini-batch) $i_k \in \{1, \dots, N\}$ uniformly at random:
+$$ x_{k+1} = x_k - \alpha_k \nabla f_{i_k}(x_k) $$
+
+#### Unbiased Gradient Estimator
+The stochastic gradient is an unbiased estimator of the true gradient:
+$$ \mathbb{E}_{i_k} [\nabla f_{i_k}(x_k) \mid x_k] = \sum_{i=1}^N P(i_k = i) \nabla f_i(x_k) = \frac{1}{N} \sum_{i=1}^N \nabla f_i(x_k) = \nabla f(x_k) $$
+
+#### Convergence and the Robbins-Monro Conditions
+Because of the variance introduced by sampling, SGD does not converge to the exact minimum under a constant learning rate $\alpha$. Instead, it oscillates in a neighborhood of the minimum. To guarantee almost sure convergence to the minimum, the step sizes $\alpha_k$ must satisfy the **Robbins-Monro conditions**:
+$$ \sum_{k=0}^\infty \alpha_k = \infty \quad \text{and} \quad \sum_{k=0}^\infty \alpha_k^2 < \infty $$
+The first condition ensures the step sizes are large enough to reach the minimum from any distance, and the second condition ensures that the step sizes eventually decay fast enough to suppress the stochastic noise.
+
+---
+
+### Simulated Annealing (SA)
+
+Simulated Annealing is inspired by the metallurgical process of annealing, where a material is heated and then slowly cooled to decrease defects. The algorithm explores the parameter space by accepting new solutions according to a probability:
+$$ P(\text{accept}) = \begin{cases} 
+1 & \text{if } f(x_{new}) < f(x_{current}) \\
+\exp\left(-\frac{f(x_{new}) - f(x_{current})}{T}\right) & \text{if } f(x_{new}) \geq f(x_{current}) 
+\end{cases} $$
+where $T$ is the "temperature" that decreases over time.
+
+---
+
+## Implementation
+
+We will first implement the **Rastrigin function** minimization using Simulated Annealing, followed by a simulation comparing GD and SGD for finding the parameters of a simple linear regression model.
+
+### 1. Global Optimization: Rastrigin Function
+
+The Rastrigin function is:
+$$ f(x) = 10n + \sum_{i=1}^n [x_i^2 - 10 \cos(2 \pi x_i)] $$
+The global minimum is $f(x) = 0$ at $x = (0, \dots, 0)$.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+rastrigin <- function(x) {
+  n <- length(x)
+  return(10 * n + sum(x^2 - 10 * cos(2 * pi * x)))
+}
+
+# Optimize using Simulated Annealing (SANN) in base R
+set.seed(42)
+result_r_sann <- optim(
+  par = c(1, 1), 
+  fn = rastrigin, 
+  method = "SANN",
+  control = list(maxit = 5000, temp = 10)
+)
+
+cat("Optimal parameters:", round(result_r_sann$par, 4), "\n")
+cat("Minimum value:", result_r_sann$value, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.optimize import dual_annealing
+
+def rastrigin(x):
+    n = len(x)
+    return 10 * n + np.sum(x**2 - 10 * np.cos(2 * np.pi * x))
+
+# Optimize using Dual Annealing
+np.random.seed(42)
+bounds = [(-5.12, 5.12), (-5.12, 5.12)]
+result_py_sa = dual_annealing(rastrigin, bounds)
+
+print(f"Optimal parameters: {np.round(result_py_sa.x, 4)}")
+print(f"Minimum value: {result_py_sa.fun}")
+```
+:::
+
+### 2. Stochastic Optimization: Linear Regression via GD and SGD
+
+We simulate data $y = 2 x_1 + 3 x_2 + \epsilon$ and solve the Least Squares problem by minimizing the Mean Squared Error:
+$$ MSE(w) = \frac{1}{N} \sum_{i=1}^N (y_i - w^T x_i)^2 $$
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Generate synthetic data
+set.seed(42)
+N <- 1000
+X <- cbind(rnorm(N, mean = 0, sd = 1), rnorm(N, mean = 0, sd = 1))
+true_w <- c(2, 3)
+y <- X %*% true_w + rnorm(N, mean = 0, sd = 0.5)
+
+# Gradient of MSE for one or more samples
+mse_grad <- function(w, X_sub, y_sub) {
+  pred <- X_sub %*% w
+  error <- pred - y_sub
+  return(as.vector(2 * t(X_sub) %*% error / length(y_sub)))
+}
+
+# 1. Gradient Descent (GD)
+w_gd <- c(0, 0)
+lr_gd <- 0.1
+for (step in 1:100) {
+  w_gd <- w_gd - lr_gd * mse_grad(w_gd, X, y)
+}
+
+# 2. Stochastic Gradient Descent (SGD) with Decaying Learning Rate
+w_sgd <- c(0, 0)
+for (k in 1:1000) {
+  # Sample a single data point
+  idx <- sample(1:N, 1)
+  X_i <- X[idx, , drop = FALSE]
+  y_i <- y[idx]
+  # Robbins-Monro style learning rate decay
+  lr_sgd <- 1 / (k + 10)
+  w_sgd <- w_sgd - lr_sgd * mse_grad(w_sgd, X_i, y_i)
+}
+
+cat("GD Weights:", w_gd, "\n")
+cat("SGD Weights:", w_sgd, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Generate synthetic data
+np.random.seed(42)
+N = 1000
+X = np.random.normal(loc=0.0, scale=1.0, size=(N, 2))
+true_w = np.array([2.0, 3.0])
+y = X.dot(true_w) + np.random.normal(loc=0.0, scale=0.5, size=N)
+
+# Gradient of MSE for one or more samples
+def mse_grad(w, X_sub, y_sub):
+    pred = X_sub.dot(w)
+    error = pred - y_sub
+    return 2.0 * X_sub.T.dot(error) / len(y_sub)
+
+# 1. Gradient Descent (GD)
+w_gd = np.array([0.0, 0.0])
+lr_gd = 0.1
+for step in range(100):
+    w_gd = w_gd - lr_gd * mse_grad(w_gd, X, y)
+
+# 2. Stochastic Gradient Descent (SGD) with Decaying Learning Rate
+w_sgd = np.array([0.0, 0.0])
+for k in range(1, 1001):
+    # Sample a single data point
+    idx = np.random.randint(0, N)
+    X_i = X[idx:idx+1, :]
+    y_i = y[idx:idx+1]
+    # Robbins-Monro style learning rate decay
+    lr_sgd = 1.0 / (k + 10.0)
+    w_sgd = w_sgd - lr_sgd * mse_grad(w_sgd, X_i, y_i)
+
+print(f"GD Weights: {w_gd}")
+print(f"SGD Weights: {w_sgd}")
+```
+:::
+
+## References
+
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.
+- Kevin P. Murphy. *Probabilistic Machine Learning: An Introduction*.
+- Trevor Hastie, Robert Tibshirani, and Jerome Friedman. *The Elements of Statistical Learning*.

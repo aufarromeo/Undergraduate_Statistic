@@ -1,0 +1,870 @@
+{
+  "09": {
+    "title": "Official Statistic",
+    "subchapters": {
+      "09_00_intro to official statistic": {
+        "book": "hdr1995encompletenostats.pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "history of official statistics",
+          "data quality frameworks",
+          "statistical systems"
+        ]
+      },
+      "09_01_demographic indicators and census methodology": {
+        "book": "hdr1995encompletenostats.pdf",
+        "pages": [
+          21,
+          45
+        ],
+        "topics": [
+          "fertility rates",
+          "mortality rates",
+          "census design",
+          "population projection"
+        ]
+      },
+      "09_02_economic indicators": {
+        "book": "hdr1995encompletenostats.pdf",
+        "pages": [
+          46,
+          65
+        ],
+        "topics": [
+          "gross domestic product GDP",
+          "gross national income GNI",
+          "national accounts"
+        ]
+      },
+      "09_03_price indexes and inflation": {
+        "book": "hdr1995encompletenostats.pdf",
+        "pages": [
+          66,
+          85
+        ],
+        "topics": [
+          "consumer price index CPI",
+          "producer price index PPI",
+          "inflation calculation"
+        ]
+      },
+      "09_04_poverty and inequality measurement": {
+        "book": "hdr1995encompletenostats.pdf",
+        "pages": [
+          86,
+          115
+        ],
+        "topics": [
+          "gini coefficient",
+          "lorenz curve",
+          "human development index HDI",
+          "poverty lines"
+        ]
+      }
+    }
+  },
+  "10": {
+    "title": "Nonparametric Analysis",
+    "subchapters": {
+      "10_00_nonparametric analysis": {
+        "book": "2006 - Wasserman All Of Nonparametric Statistics.pdf",
+        "pages": [
+          1,
+          10
+        ],
+        "topics": [
+          "parametric vs nonparametric",
+          "distribution-free methods"
+        ]
+      },
+      "10_01_one sample test": {
+        "book": "2006 - Wasserman All Of Nonparametric Statistics.pdf",
+        "pages": [
+          25,
+          45
+        ],
+        "topics": [
+          "sign test",
+          "wilcoxon signed rank test",
+          "kolmogorov-smirnov one-sample test"
+        ]
+      },
+      "10_02_two independent sample test": {
+        "book": "2006 - Wasserman All Of Nonparametric Statistics.pdf",
+        "pages": [
+          25,
+          45
+        ],
+        "topics": [
+          "wilcoxon rank sum test",
+          "mann-whitney u test",
+          "kolmogorov-smirnov two-sample test"
+        ]
+      },
+      "10_03_two dependent sample test": {
+        "book": "2006 - Wasserman All Of Nonparametric Statistics.pdf",
+        "pages": [
+          25,
+          45
+        ],
+        "topics": [
+          "wilcoxon signed rank for paired samples",
+          "mcnemar test"
+        ]
+      },
+      "10_04_k-sample and permutation tests": {
+        "book": "2006 - Wasserman All Of Nonparametric Statistics.pdf",
+        "pages": [
+          39,
+          50
+        ],
+        "topics": [
+          "kruskal-wallis test",
+          "friedman test",
+          "permutation testing mechanics"
+        ]
+      },
+      "10_05_nonparametric regression": {
+        "book": "2006 - Wasserman All Of Nonparametric Statistics.pdf",
+        "pages": [
+          51,
+          90
+        ],
+        "topics": [
+          "kernel density estimation",
+          "nadaraya-watson kernel estimator",
+          "local linear regression",
+          "smoothing splines"
+        ]
+      }
+    }
+  },
+  "11": {
+    "title": "Stochastic Process",
+    "subchapters": {
+      "11_00_intro to stochastic processes": {
+        "book": "124-Stochastic-Processes-From-Applications-to-Theory-Pierre-Del-Moral-Spiridon-Penev-Edisi-1-2016.pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "stochastic process definition",
+          "filtration",
+          "stopping time",
+          "state space"
+        ]
+      },
+      "11_01_discrete time markov chains": {
+        "book": "124-Stochastic-Processes-From-Applications-to-Theory-Pierre-Del-Moral-Spiridon-Penev-Edisi-1-2016.pdf",
+        "pages": [
+          35,
+          75
+        ],
+        "topics": [
+          "transition probability matrix",
+          "chapman-kolmogorov equations",
+          "stationary distribution",
+          "irreducibility and recurrence"
+        ]
+      },
+      "11_02_continuous time markov chains": {
+        "book": "124-Stochastic-Processes-From-Applications-to-Theory-Pierre-Del-Moral-Spiridon-Penev-Edisi-1-2016.pdf",
+        "pages": [
+          81,
+          115
+        ],
+        "topics": [
+          "infinitesimal generator matrix",
+          "kolmogorov backward and forward equations",
+          "birth-death processes"
+        ]
+      },
+      "11_03_poisson processes": {
+        "book": "124-Stochastic-Processes-From-Applications-to-Theory-Pierre-Del-Moral-Spiridon-Penev-Edisi-1-2016.pdf",
+        "pages": [
+          121,
+          150
+        ],
+        "topics": [
+          "homogenous poisson process",
+          "inter-arrival times",
+          "non-homogenous poisson process",
+          "thinning and merging"
+        ]
+      },
+      "11_04_renewal processes": {
+        "book": "124-Stochastic-Processes-From-Applications-to-Theory-Pierre-Del-Moral-Spiridon-Penev-Edisi-1-2016.pdf",
+        "pages": [
+          155,
+          180
+        ],
+        "topics": [
+          "renewal equation",
+          "renewal reward theorem",
+          "elementary renewal theorem",
+          "key renewal theorem"
+        ]
+      },
+      "11_05_martingales": {
+        "book": "124-Stochastic-Processes-From-Applications-to-Theory-Pierre-Del-Moral-Spiridon-Penev-Edisi-1-2016.pdf",
+        "pages": [
+          185,
+          210
+        ],
+        "topics": [
+          "martingale definition",
+          "submartingale",
+          "supermartingale",
+          "optional stopping theorem",
+          "doob decomposition"
+        ]
+      },
+      "11_06_brownian motion and sde": {
+        "book": "124-Stochastic-Processes-From-Applications-to-Theory-Pierre-Del-Moral-Spiridon-Penev-Edisi-1-2016.pdf",
+        "pages": [
+          215,
+          250
+        ],
+        "topics": [
+          "wiener process properties",
+          "ito integral definition",
+          "ito formula",
+          "stochastic differential equations SDE"
+        ]
+      },
+      "11_07_queuing theory": {
+        "book": "124-Stochastic-Processes-From-Applications-to-Theory-Pierre-Del-Moral-Spiridon-Penev-Edisi-1-2016.pdf",
+        "pages": [
+          255,
+          280
+        ],
+        "topics": [
+          "little's law",
+          "MM1 queue",
+          "MMk queue",
+          "steady state queue analysis"
+        ]
+      }
+    }
+  },
+  "12": {
+    "title": "Intro to Econometrics",
+    "subchapters": {
+      "12_00_intro to econometrics": {
+        "book": "econometric_analysis_greene_5e.pdf",
+        "pages": [
+          1,
+          15
+        ],
+        "topics": [
+          "econometric methodology",
+          "economic models",
+          "empirical analysis"
+        ]
+      },
+      "12_01_cross sectional data models": {
+        "book": "econometric_analysis_greene_5e.pdf",
+        "pages": [
+          120,
+          160
+        ],
+        "topics": [
+          "generalized least squares GLS",
+          "instrumental variables",
+          "endogeneity",
+          "two-stage least squares 2SLS"
+        ]
+      },
+      "12_02_panel data models": {
+        "book": "Econometrics of panel data regression.pdf",
+        "pages": [
+          15,
+          50
+        ],
+        "topics": [
+          "fixed effects model",
+          "random effects model",
+          "hausman test",
+          "pooled OLS",
+          "first-difference estimator"
+        ]
+      },
+      "12_03_time series econometrics": {
+        "book": "econometric_analysis_greene_5e.pdf",
+        "pages": [
+          610,
+          650
+        ],
+        "topics": [
+          "unit root tests",
+          "adf test",
+          "cointegration",
+          "error correction model ECM",
+          "granger causality"
+        ]
+      }
+    }
+  },
+  "13": {
+    "title": "Causal Inference and Double Machine Learning",
+    "subchapters": {
+      "13_00_intro to causal inference": {
+        "book": "Cunningham-Cuasal-Inference-the-Mixtape.pdf",
+        "pages": [
+          1,
+          30
+        ],
+        "topics": [
+          "potential outcomes framework",
+          "average treatment effect ATE",
+          "selection bias"
+        ]
+      },
+      "13_01_matching and propensity scores": {
+        "book": "Cunningham-Cuasal-Inference-the-Mixtape.pdf",
+        "pages": [
+          150,
+          190
+        ],
+        "topics": [
+          "propensity score matching PSM",
+          "covariate balance",
+          "inverse probability weighting IPW"
+        ]
+      },
+      "13_02_instrumental variables and 2SLS": {
+        "book": "Cunningham-Cuasal-Inference-the-Mixtape.pdf",
+        "pages": [
+          220,
+          249
+        ],
+        "topics": [
+          "exclusion restriction",
+          "relevance condition",
+          "local average treatment effect LATE",
+          "two-stage least squares"
+        ]
+      },
+      "13_03_difference in differences and synthetic control": {
+        "book": "Cunningham-Cuasal-Inference-the-Mixtape.pdf",
+        "pages": [
+          250,
+          290
+        ],
+        "topics": [
+          "parallel trends assumption",
+          "synthetic control estimator",
+          "placebo tests"
+        ]
+      },
+      "13_04_double machine learning (DML)": {
+        "book": "CausalML_book_2022.pdf",
+        "pages": [
+          80,
+          110
+        ],
+        "topics": [
+          "orthogonalization",
+          "cross-fitting",
+          "double machine learning framework"
+        ]
+      }
+    }
+  },
+  "14": {
+    "title": "Applied Multivariate Analysis",
+    "subchapters": {
+      "14_00_intro to applied multivariate analysis": {
+        "book": "Applied multivariate statistical analysis, 6th Edition   ( PDFDrive ).pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "multivariate data representation",
+          "mean vector",
+          "covariance matrix"
+        ]
+      },
+      "14_01_multivariate normal distribution": {
+        "book": "Applied multivariate statistical analysis, 6th Edition   ( PDFDrive ).pdf",
+        "pages": [
+          146,
+          175
+        ],
+        "topics": [
+          "multivariate normal density",
+          "marginal distributions",
+          "conditional normal distributions",
+          "contour ellipses"
+        ]
+      },
+      "14_02_multivariate means test": {
+        "book": "Applied multivariate statistical analysis, 6th Edition   ( PDFDrive ).pdf",
+        "pages": [
+          210,
+          250
+        ],
+        "topics": [
+          "hotelling's t-squared statistic",
+          "multivariate t-test",
+          "wilks' lambda",
+          "one-way MANOVA"
+        ]
+      },
+      "14_03_multivariate regression": {
+        "book": "Applied multivariate statistical analysis, 6th Edition   ( PDFDrive ).pdf",
+        "pages": [
+          360,
+          400
+        ],
+        "topics": [
+          "multivariate linear regression",
+          "parameter estimation",
+          "inference on coefficients"
+        ]
+      },
+      "14_04_Principal Component Analysis": {
+        "book": "Applied multivariate statistical analysis, 6th Edition   ( PDFDrive ).pdf",
+        "pages": [
+          430,
+          470
+        ],
+        "topics": [
+          "eigenvalue decomposition",
+          "proportion of variance explained",
+          "scree plot",
+          "loadings and scores"
+        ]
+      },
+      "14_05_Clustering": {
+        "book": "Applied multivariate statistical analysis, 6th Edition   ( PDFDrive ).pdf",
+        "pages": [
+          670,
+          710
+        ],
+        "topics": [
+          "hierarchical clustering",
+          "k-means clustering",
+          "distance metrics",
+          "dendrogram"
+        ]
+      }
+    }
+  },
+  "15": {
+    "title": "Categorical Analysis",
+    "subchapters": {
+      "15_00_intro to categorical analysis": {
+        "book": "Categorical Data Analysis Agresti.pdf",
+        "pages": [
+          1,
+          15
+        ],
+        "topics": [
+          "categorical variables",
+          "nominal vs ordinal",
+          "probability distributions"
+        ]
+      },
+      "15_01_contingency tables": {
+        "book": "Categorical Data Analysis Agresti.pdf",
+        "pages": [
+          36,
+          70
+        ],
+        "topics": [
+          "odds ratio",
+          "relative risk",
+          "pearson chi-square test for independence",
+          "fisher's exact test"
+        ]
+      },
+      "15_02_logistic regression": {
+        "book": "Categorical Data Analysis Agresti.pdf",
+        "pages": [
+          115,
+          160
+        ],
+        "topics": [
+          "logit link function",
+          "maximum likelihood parameter estimation",
+          "wald test for coefficients",
+          "odds ratio interpretation"
+        ]
+      },
+      "15_03_multinomial logistic regression": {
+        "book": "Categorical Data Analysis Agresti.pdf",
+        "pages": [
+          210,
+          225
+        ],
+        "topics": [
+          "baseline category logit model",
+          "multinomial logit",
+          "odds ratios"
+        ]
+      },
+      "15_04_ordinal logistic regression": {
+        "book": "Categorical Data Analysis Agresti.pdf",
+        "pages": [
+          226,
+          240
+        ],
+        "topics": [
+          "cumulative logit model",
+          "proportional odds assumption",
+          "score test"
+        ]
+      },
+      "15_05_log linear models": {
+        "book": "Categorical Data Analysis Agresti.pdf",
+        "pages": [
+          250,
+          290
+        ],
+        "topics": [
+          "log-linear models for three-way tables",
+          "association patterns",
+          "iterative proportional fitting"
+        ]
+      }
+    }
+  },
+  "16": {
+    "title": "Intro to Survival Analysis",
+    "subchapters": {
+      "16_00_intro to survival analysis": {
+        "book": "Survival_Analysis_A_Self_Learning_Text_T.pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "survival function",
+          "hazard function",
+          "censoring",
+          "truncation"
+        ]
+      },
+      "16_01_kaplan meier estimator": {
+        "book": "Survival_Analysis_A_Self_Learning_Text_T.pdf",
+        "pages": [
+          45,
+          75
+        ],
+        "topics": [
+          "product-limit estimator",
+          "greenwood's formula for variance",
+          "log-rank test"
+        ]
+      },
+      "16_02_cox proportional hazards": {
+        "book": "Survival_Analysis_A_Self_Learning_Text_T.pdf",
+        "pages": [
+          85,
+          120
+        ],
+        "topics": [
+          "proportional hazards assumption",
+          "partial likelihood estimation",
+          "hazard ratio",
+          "schoenfeld residuals"
+        ]
+      },
+      "16_03_accelerated failure time (AFT) models": {
+        "book": "Survival_Analysis_A_Self_Learning_Text_T.pdf",
+        "pages": [
+          220,
+          250
+        ],
+        "topics": [
+          "weibull AFT model",
+          "log-normal AFT model",
+          "parameter estimation"
+        ]
+      },
+      "16_04_competing risks and frailty models": {
+        "book": "Survival_Analysis_A_Self_Learning_Text_T.pdf",
+        "pages": [
+          300,
+          335
+        ],
+        "topics": [
+          "cumulative incidence function CIF",
+          "cause-specific hazard",
+          "shared frailty model"
+        ]
+      }
+    }
+  },
+  "17": {
+    "title": "Intro to Time Series Analysis",
+    "subchapters": {
+      "17_00_intro to time series analysis": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          1,
+          15
+        ],
+        "topics": [
+          "time series concepts",
+          "stationarity",
+          "autocorrelation function ACF"
+        ]
+      },
+      "17_01_Time Series EDA": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          16,
+          44
+        ],
+        "topics": [
+          "time series plots",
+          "lag plots",
+          "partial autocorrelation function PACF",
+          "classical decomposition"
+        ]
+      },
+      "17_02_TS Regression and simple model": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          45,
+          82
+        ],
+        "topics": [
+          "detrending",
+          "differencing",
+          "gls in time series",
+          "autocorrelated errors"
+        ]
+      },
+      "17_03_Arima": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          83,
+          140
+        ],
+        "topics": [
+          "autoregressive model AR",
+          "moving average model MA",
+          "ARIMA models",
+          "box-jenkins methodology",
+          "forecasting"
+        ]
+      },
+      "17_04_Exponential Smoothing": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          141,
+          160
+        ],
+        "topics": [
+          "simple exponential smoothing",
+          "holt linear trend method",
+          "holt-winters seasonal method"
+        ]
+      }
+    }
+  },
+  "18": {
+    "title": "Statistical Quality Control",
+    "subchapters": {
+      "18_00_statistical quality control": {
+        "book": "Introduction to Statistical Quality Control 8th Edition (2020) (1).pdf",
+        "pages": [
+          1,
+          25
+        ],
+        "topics": [
+          "quality philosophy",
+          "six sigma",
+          "dmaic methodology"
+        ]
+      },
+      "18_1_control chart for variable": {
+        "book": "Introduction to Statistical Quality Control 8th Edition (2020) (1).pdf",
+        "pages": [
+          235,
+          280
+        ],
+        "topics": [
+          "x-bar chart",
+          "r chart",
+          "s chart",
+          "phase 1 vs phase 2"
+        ]
+      },
+      "18_2_control chart for attribute": {
+        "book": "Introduction to Statistical Quality Control 8th Edition (2020) (1).pdf",
+        "pages": [
+          290,
+          340
+        ],
+        "topics": [
+          "p chart",
+          "np chart",
+          "c chart",
+          "u chart"
+        ]
+      },
+      "18_3_Process capability": {
+        "book": "Introduction to Statistical Quality Control 8th Edition (2020) (1).pdf",
+        "pages": [
+          350,
+          395
+        ],
+        "topics": [
+          "process capability ratio Cp",
+          "Cpk",
+          "process capability analysis using normal probability plots"
+        ]
+      },
+      "18_4_cusum and ewma chart": {
+        "book": "Introduction to Statistical Quality Control 8th Edition (2020) (1).pdf",
+        "pages": [
+          405,
+          450
+        ],
+        "topics": [
+          "cumulative sum control chart CUSUM",
+          "exponentially weighted moving average chart EWMA"
+        ]
+      },
+      "18_5_multivariate control chart": {
+        "book": "Introduction to Statistical Quality Control 8th Edition (2020) (1).pdf",
+        "pages": [
+          505,
+          540
+        ],
+        "topics": [
+          "hotelling's t-squared control chart",
+          "chi-square control chart"
+        ]
+      }
+    }
+  },
+  "19": {
+    "title": "Data Mining and Vizualization",
+    "subchapters": {
+      "19_00_intro to data mining": {
+        "book": "applied-predictive-modeling-max-kuhn-kjell-johnson_1518.pdf",
+        "pages": [
+          1,
+          15
+        ],
+        "topics": [
+          "predictive modeling workflow",
+          "data splitting"
+        ]
+      },
+      "19_01_association rules": {
+        "book": "applied-predictive-modeling-max-kuhn-kjell-johnson_1518.pdf",
+        "pages": [
+          385,
+          410
+        ],
+        "topics": [
+          "apriori algorithm",
+          "support and confidence",
+          "lift metric",
+          "frequent itemset mining"
+        ]
+      },
+      "19_02_network and graph analysis": {
+        "book": "applied-predictive-modeling-max-kuhn-kjell-johnson_1518.pdf",
+        "pages": [
+          411,
+          435
+        ],
+        "topics": [
+          "network centrality metrics",
+          "degree",
+          "betweenness centrality",
+          "community detection"
+        ]
+      },
+      "19_03_recommender systems": {
+        "book": "applied-predictive-modeling-max-kuhn-kjell-johnson_1518.pdf",
+        "pages": [
+          436,
+          460
+        ],
+        "topics": [
+          "collaborative filtering",
+          "content-based filtering",
+          "matrix factorization",
+          "singular value decomposition SVD"
+        ]
+      },
+      "19_04_advanced visualization": {
+        "book": "applied-predictive-modeling-max-kuhn-kjell-johnson_1518.pdf",
+        "pages": [
+          40,
+          64
+        ],
+        "topics": [
+          "scatterplot matrix",
+          "trellis plots",
+          "parallel coordinate plots"
+        ]
+      }
+    }
+  },
+  "20": {
+    "title": "Simulation Techniques",
+    "subchapters": {
+      "20_00_intro to simulation techniques": {
+        "book": "The Elements of statistical learning.pdf",
+        "pages": [
+          1,
+          15
+        ],
+        "topics": [
+          "simulation concepts",
+          "random number generation"
+        ]
+      },
+      "20_01_monte carlo integration": {
+        "book": "The Elements of statistical learning.pdf",
+        "pages": [
+          260,
+          275
+        ],
+        "topics": [
+          "monte carlo integration theory",
+          "error bounds",
+          "estimation of integral values"
+        ]
+      },
+      "20_02_variance reduction techniques": {
+        "book": "The Elements of statistical learning.pdf",
+        "pages": [
+          260,
+          275
+        ],
+        "topics": [
+          "antithetic variates",
+          "control variates",
+          "importance sampling"
+        ]
+      },
+      "20_03_resampling methods": {
+        "book": "The Elements of statistical learning.pdf",
+        "pages": [
+          220,
+          245
+        ],
+        "topics": [
+          "jackknife",
+          "bootstrap",
+          "cross-validation"
+        ]
+      }
+    }
+  }
+}

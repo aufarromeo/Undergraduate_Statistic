@@ -1,0 +1,143 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Two Dependent Sample Nonparametric Tests
+
+When analyzing paired data (e.g., pre-treatment and post-treatment measurements on the same subjects, or matched pairs in an observational study), the observations are dependent. The parametric method is the paired t-test. The nonparametric alternatives are the **Paired Sign Test** and the **Paired Wilcoxon Signed-Rank Test**, applied directly to the intra-pair differences:
+$$ D_i = X_i - Y_i $$
+
+---
+
+## Mathematical Foundations and Tie Resolution
+
+Let $(X_1, Y_1), (X_2, Y_2), \dots, (X_n, Y_n)$ be a random sample of $n$ pairs. We test the hypothesis that the median of the differences $M_D$ is zero:
+$$ H_0: M_D = 0 \quad \text{vs} \quad H_1: M_D \neq 0 $$
+
+### 1. Paired Sign Test
+Count the number of positive differences. Observations where $D_i = 0$ are discarded, reducing the sample size to $n'$. The test statistic is:
+$$ S = \sum_{i=1}^{n'} I(D_i > 0) \sim \text{Binomial}(n', 0.5) \text{ under } H_0 $$
+
+### 2. Paired Wilcoxon Signed-Rank Test
+This test assumes that the distribution of differences $D_i$ is continuous and symmetric around the median $M_D$ under $H_0$. 
+1. Compute the differences $D_i = X_i - Y_i$.
+2. Discard cases where $D_i = 0$, leaving $n'$ pairs.
+3. Rank the absolute differences $|D_1|, |D_2|, \dots, |D_{n'}|$ from smallest to largest.
+4. If there are tied absolute differences, we apply the **mid-rank method**: assign to each tied value the average of the ranks they would have received had they been distinct.
+5. Compute the sum of the ranks for positive differences:
+   $$ W^+ = \sum_{D_i > 0} R_i $$
+The expectation and variance derivations under $H_0$ are identical to the one-sample Wilcoxon signed-rank test.
+
+---
+
+## Step-by-Step Manual Calculations with Ties
+
+Consider $n=5$ pairs:
+- Pre-test ($X$): $\{102, 95, 115, 88, 104\}$
+- Post-test ($Y$): $\{98, 96, 110, 89, 99\}$
+
+### 1. Compute Differences
+- $D_1 = 102 - 98 = +4$
+- $D_2 = 95 - 96 = -1$
+- $D_3 = 115 - 110 = +5$
+- $D_4 = 88 - 89 = -1$
+- $D_5 = 104 - 99 = +5$
+
+No differences are zero, so $n' = 5$. The differences are $\{4, -1, 5, -1, 5\}$.
+
+### 2. Rank Absolute Differences $|D_i|$
+The absolute differences are $\{4, 1, 5, 1, 5\}$. Let's sort them:
+- Sorted $|D_i|$: $\{1, 1, 4, 5, 5\}$
+- Positions in sorted list:
+  - Position 1: value $1$
+  - Position 2: value $1$
+  - Position 3: value $4$
+  - Position 4: value $5$
+  - Position 5: value $5$
+
+Apply the **mid-rank method** for ties:
+- For value $1$ (positions 1 and 2): Average rank $= \frac{1+2}{2} = 1.5$
+- For value $4$ (position 3): Rank $= 3$
+- For value $5$ (positions 4 and 5): Average rank $= \frac{4+5}{2} = 4.5$
+
+Assigned ranks for the absolute differences:
+- $|D_1| = 4 \implies$ Rank 3 (Sign: Positive)
+- $|D_2| = 1 \implies$ Rank 1.5 (Sign: Negative)
+- $|D_3| = 5 \implies$ Rank 4.5 (Sign: Positive)
+- $|D_4| = 1 \implies$ Rank 1.5 (Sign: Negative)
+- $|D_5| = 5 \implies$ Rank 4.5 (Sign: Positive)
+
+### 3. Compute Test Statistics
+- **Sign Test Statistic ($S$):** Positive differences are $D_1, D_3, D_5 \implies S = 3$.
+- **Wilcoxon Statistic ($W^+$):**
+  $$ W^+ = \text{Rank}(D_1) + \text{Rank}(D_3) + \text{Rank}(D_5) = 3 + 4.5 + 4.5 = 12 $$
+  We can verify the rank sum: $W^+ + W^- = 12 + (1.5 + 1.5) = 15$, which equals $\frac{n(n+1)}{2} = \frac{5(6)}{2} = 15$.
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side implementations perform paired nonparametric testing.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+# Paired data: Before and After treatment
+set.seed(99)
+before <- rnorm(20, mean = 100, sd = 15)
+after <- before - runif(20, min = 0, max = 10)
+
+# Wilcoxon Signed-Rank Test (Paired)
+paired_res <- wilcox.test(before, after, paired = TRUE, exact = FALSE)
+print(paired_res)
+
+# Verification using one-sample test on differences
+diffs <- before - after
+one_sample_res <- wilcox.test(diffs, mu = 0, exact = FALSE)
+cat("\nOne-sample test on differences p-value:", one_sample_res$p.value, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy import stats
+
+# Paired data: Before and After treatment
+np.random.seed(99)
+before = np.random.normal(loc=100, scale=15, size=20)
+after = before - np.random.uniform(low=0, high=10, size=20)
+
+# Wilcoxon Signed-Rank Test (Paired)
+res = stats.wilcoxon(before, after, correction=True)
+
+print("Wilcoxon Signed-Rank Test (Paired):")
+print(f"Statistic: {res.statistic}")
+print(f"p-value: {res.pvalue:.4f}")
+
+# One-sample test on differences
+diffs = before - after
+res_diff = stats.wilcoxon(diffs, correction=True)
+print(f"\nOne-sample test on differences p-value: {res_diff.pvalue:.4f}")
+```
+
+:::
+
+---
+
+## References
+
+- Larry Wasserman. *All of Nonparametric Statistics*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.
+- Robert V. Hogg, Joseph W. McKean, Allen T. Craig. *Introduction to Mathematical Statistics, Eighth Edition*.

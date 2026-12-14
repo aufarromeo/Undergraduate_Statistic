@@ -1,0 +1,318 @@
+# Time Series Classification
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Time series classification (TSC) assigns a discrete class label $y \in \{1, \dots, C\}$ to an entire ordered sequence $X = (x_1, \dots, x_N)$. Unlike tabular classification, where permuting feature columns leaves standard algorithms unchanged, temporal ordering carries essential structural information—peaks, troughs, slopes, and timing relationships define class identity.
+
+---
+
+## Mathematical Foundations
+
+### 1. Feature-Based vs. Elastic Distance-Based Classification
+
+Given a labeled training set $\mathcal{D} = \{(X^{(1)}, y_1), \dots, (X^{(K)}, y_K)\}$, two broad paradigms dominate classical TSC:
+
+1. **Feature-Based TSC:** Maps each series into a fixed-dimensional vector of summary statistics $\phi(X) \in \mathbb{R}^d$ (e.g., mean, variance, sample autocorrelations $\hat{\rho}_k$, spectral entropy, trend slope) and applies standard tabular classifiers such as Random Forests, Logistic Regression, or Support Vector Machines. While fast, handcrafted features can discard fine local morphology.
+2. **Elastic Distance-Based TSC:** Compares raw sequences directly via a dissimilarity measure $d(X, Y)$ coupled with nearest-neighbor classification. Rigid **Euclidean distance** compares indices one-to-one:
+   $$ d_{\text{Euc}}(X, Y) = \sqrt{\sum_{i=1}^{N} (x_i - y_i)^2} $$
+   Consequently, two waveforms with identical shape that differ by a slight phase shift or local speed variation suffer an artificially large Euclidean distance.
+
+### 2. Dynamic Time Warping (DTW) Formulation
+
+Given two series $X = (x_1, \dots, x_N)$ and $Y = (y_1, \dots, y_M)$ and a pointwise local cost $c(x_i, y_j)$ (typically $c(x_i, y_j) = |x_i - y_j|$ or $(x_i - y_j)^2$), **Dynamic Time Warping** (Sakoe & Chiba, 1978) searches for a **warping path** $P = ((i_1, j_1), (i_2, j_2), \dots, (i_L, j_L))$ through the $N \times M$ alignment grid satisfying three axioms:
+
+1. **Boundary Condition:** The alignment begins and ends at opposite corners of the grid:
+   $$ (i_1, j_1) = (1, 1) \qquad \text{and} \qquad (i_L, j_L) = (N, M) $$
+2. **Monotonicity:** Time indices never move backward:
+   $$ i_1 \le i_2 \le \dots \le i_L \qquad \text{and} \qquad j_1 \le j_2 \le \dots \le j_L $$
+3. **Step-Size Continuity:** Consecutive steps advance by at most one index in each series without skipping points:
+   $$ (i_\ell - i_{\ell-1},\; j_\ell - j_{\ell-1}) \in \{(1, 0),\; (0, 1),\; (1, 1)\}, \qquad \ell = 2, \dots, L $$
+
+Let $\mathcal{P}$ be the set of all admissible warping paths. The DTW distance is the minimum total alignment cost:
+
+$$ \operatorname{DTW}(X, Y) = \min_{P \in \mathcal{P}} \sum_{\ell=1}^{L} c(x_{i_\ell}, y_{j_\ell}) $$
+
+### 3. Bellman Dynamic Programming Recurrence & Sakoe–Chiba Band
+
+Because $|\mathcal{P}|$ grows exponentially in $N$ and $M$, we compute $\operatorname{DTW}(X, Y)$ in $\mathcal{O}(NM)$ time via **Bellman's principle of optimality**. Let $D(i, j)$ denote the minimum cumulative cost to align prefixes $(x_1, \dots, x_i)$ and $(y_1, \dots, y_j)$:
+
+$$ D(i, j) = c(x_i, y_j) + \min\!\big\{ D(i-1, j),\; D(i, j-1),\; D(i-1, j-1) \big\} $$
+
+initialized with $D(0, 0) = 0$ and boundary sentinels $D(i, 0) = D(0, j) = +\infty$ for $i, j \ge 1$. Upon filling the matrix, $\operatorname{DTW}(X, Y) = D(N, M)$, and backtracking the minimizing predecessors from $(N, M)$ to $(1, 1)$ recovers the optimal alignment path $P^*$.
+
+To prevent pathological alignment (for instance, warping a single point onto an entire long plateau) and accelerate computation, the **Sakoe–Chiba band constraint** restricts admissible grid coordinates to a corridor of half-width $w$ around the main diagonal:
+
+$$ |i - j| \le w \qquad \text{(setting } D(i, j) = +\infty \text{ whenever } |i - j| > w\text{)} $$
+
+This reduces complexity to $\mathcal{O}(w \max(N, M))$ and frequently improves out-of-sample generalization.
+
+### 4. 1-Nearest Neighbor (1-NN) DTW Classification
+
+Despite DTW violating the triangle inequality (so it is a dissimilarity rather than a strict metric), **1-NN DTW** remains a canonical benchmark in TSC. For a query series $X^*$, the predicted label is inherited from its closest elastic neighbor in the training archive:
+
+$$ \hat{y}(X^*) = y_{k^*}, \qquad k^* = \arg\min_{k \in \{1, \dots, K\}} \operatorname{DTW}_w(X^*, X^{(k)}) $$
+
+---
+
+## Step-by-Step Manual Calculation
+
+Compute the exact DTW distance between $X = [1, 3, 2]$ ($N = 3$) and $Y = [1, 1, 3]$ ($M = 3$) using local cost $c(x_i, y_j) = |x_i - y_j|$, trace the optimal warping path, and compare with Euclidean distance.
+
+1. **Construct the $3 \times 3$ Local Cost Matrix $C = [|x_i - y_j|]$:**
+   - Row $i = 1$ ($x_1 = 1$): $|1 - 1| = 0$, $|1 - 1| = 0$, $|1 - 3| = 2$
+   - Row $i = 2$ ($x_2 = 3$): $|3 - 1| = 2$, $|3 - 1| = 2$, $|3 - 3| = 0$
+   - Row $i = 3$ ($x_3 = 2$): $|2 - 1| = 1$, $|2 - 1| = 1$, $|2 - 3| = 1$
+
+   $$ C = \begin{pmatrix} 0 & 0 & 2 \\ 2 & 2 & 0 \\ 1 & 1 & 1 \end{pmatrix} $$
+
+2. **Fill the Accumulated Cost Matrix $D$ Row by Row:**
+   Using $D(i, j) = c(x_i, y_j) + \min\{D(i-1, j),\; D(i, j-1),\; D(i-1, j-1)\}$:
+   - **Row 1:**
+     - $D(1, 1) = c(1, 1) = 0$
+     - $D(1, 2) = c(1, 2) + D(1, 1) = 0 + 0 = 0$
+     - $D(1, 3) = c(1, 3) + D(1, 2) = 2 + 0 = 2$
+   - **Row 2:**
+     - $D(2, 1) = c(2, 1) + D(1, 1) = 2 + 0 = 2$
+     - $D(2, 2) = c(2, 2) + \min\{D(1, 2), D(2, 1), D(1, 1)\} = 2 + \min\{0, 2, 0\} = 2$
+     - $D(2, 3) = c(2, 3) + \min\{D(1, 3), D(2, 2), D(1, 2)\} = 0 + \min\{2, 2, 0\} = 0$
+   - **Row 3:**
+     - $D(3, 1) = c(3, 1) + D(2, 1) = 1 + 2 = 3$
+     - $D(3, 2) = c(3, 2) + \min\{D(2, 2), D(3, 1), D(2, 1)\} = 1 + \min\{2, 3, 2\} = 3$
+     - $D(3, 3) = c(3, 3) + \min\{D(2, 3), D(3, 2), D(2, 2)\} = 1 + \min\{0, 3, 2\} = \mathbf{1}$
+
+   $$ D = \begin{pmatrix} 0 & 0 & 2 \\ 2 & 2 & 0 \\ 3 & 3 & 1 \end{pmatrix} \implies \operatorname{DTW}(X, Y) = D(3, 3) = 1 $$
+
+3. **Backtrack the Optimal Warping Path $P^*$ from $(3, 3)$ to $(1, 1)$:**
+   - Start at $(3, 3)$ ($D = 1$). Minimum predecessor among $D(2,3) = 0$, $D(3,2) = 3$, $D(2,2) = 2$ is $(2, 3)$.
+   - From $(2, 3)$ ($D = 0$). Minimum predecessor among $D(1,3) = 2$, $D(2,2) = 2$, $D(1,2) = 0$ is $(1, 2)$.
+   - From $(1, 2)$ ($D = 0$). Only valid predecessor is $(1, 1)$.
+
+   Thus the optimal path is:
+   $$ P^* = \big((1, 1),\; (1, 2),\; (2, 3),\; (3, 3)\big) $$
+   with total cost $|1-1| + |1-1| + |3-3| + |2-3| = 0 + 0 + 0 + 1 = 1$. Notice how $x_1 = 1$ stretches across the plateau $(y_1 = 1, y_2 = 1)$ so that the peak $x_2 = 3$ aligns cleanly with the delayed peak $y_3 = 3$.
+
+4. **Compare DTW vs. Rigid Distances:**
+   - **Unwarped $L_1$ distance:** $\sum_{i=1}^3 |x_i - y_i| = |1-1| + |3-1| + |2-3| = 3$ (three times the DTW cost).
+   - **Euclidean ($L_2$) distance:** $d_{\text{Euc}}(X, Y) = \sqrt{(1-1)^2 + (3-1)^2 + (2-3)^2} = \sqrt{5} \approx 2.2361$ (whereas $L_2$-based DTW yields $\sqrt{0^2 + 0^2 + 0^2 + 1^2} = 1.0000$).
+
+---
+
+## Practical Implementation
+
+Below we implement a clean, dependency-free DTW dynamic programming solver in both R and Python, verify the $3 \times 3$ manual example, and benchmark **1-NN DTW** versus **1-NN Euclidean** classification on phase-shifted biphasic waveforms (`UpDown` vs. `DownUp` pulses with random horizontal onset shifts).
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Dependency-free Dynamic Time Warping with Sakoe-Chiba band & backtracking
+dtw_dp <- function(x, y, window = Inf) {
+  n <- length(x)
+  m <- length(y)
+  C <- outer(x, y, \(a, b) abs(a - b))
+  D <- matrix(Inf, nrow = n + 1, ncol = m + 1)
+  D[1, 1] <- 0
+
+  for (i in seq_len(n)) {
+    j_min <- max(1, i - window)
+    j_max <- min(m, i + window)
+    for (j in j_min:j_max) {
+      D[i + 1, j + 1] <- C[i, j] + min(D[i, j + 1], D[i + 1, j], D[i, j])
+    }
+  }
+
+  # Backtrack optimal path
+  i <- n + 1; j <- m + 1
+  path <- list(c(n, m))
+  while (i > 2 || j > 2) {
+    steps <- list(c(i - 1, j - 1), c(i - 1, j), c(i, j - 1))
+    vals <- c(D[i - 1, j - 1], D[i - 1, j], D[i, j - 1])
+    best <- steps[[which.min(vals)]]
+    i <- best[1]; j <- best[2]
+    path <- c(list(c(i - 1, j - 1)), path)
+  }
+
+  list(distance = D[n + 1, m + 1], cost = C, acc = D[-1, -1],
+       path = do.call(rbind, path))
+}
+
+# --- Part 1: Verify 3x3 Manual DTW Example ---
+res3 <- dtw_dp(c(1, 3, 2), c(1, 1, 3))
+cat("Accumulated Cost Matrix D:\n")
+print(res3$acc)
+cat(sprintf("DTW Distance: %.2f | Euclidean Distance: %.4f\n",
+            res3$distance, sqrt(sum((c(1, 3, 2) - c(1, 1, 3))^2))))
+cat("Optimal Warping Path (i, j):\n")
+print(res3$path)
+
+# --- Part 2: 1-NN DTW vs. 1-NN Euclidean on Phase-Shifted Waveforms ---
+set.seed(42)
+generate_bipolar <- function(n_per_class, len = 60) {
+  X <- matrix(0, nrow = 2 * n_per_class, ncol = len)
+  y <- c(rep("UpDown", n_per_class), rep("DownUp", n_per_class))
+  tt <- seq_len(len)
+
+  for (k in seq_len(n_per_class)) {
+    mu1 <- runif(1, 6, 44)
+    X[k, ] <- 2.5 * exp(-0.5 * ((tt - mu1) / 1.5)^2) -
+              2.5 * exp(-0.5 * ((tt - (mu1 + 6)) / 1.5)^2) +
+              rnorm(len, 0, 0.15)
+    mu2 <- runif(1, 6, 44)
+    X[n_per_class + k, ] <- -2.5 * exp(-0.5 * ((tt - mu2) / 1.5)^2) +
+                             2.5 * exp(-0.5 * ((tt - (mu2 + 6)) / 1.5)^2) +
+                             rnorm(len, 0, 0.15)
+  }
+  list(X = X, y = y)
+}
+
+train <- generate_bipolar(5, len = 60)
+test  <- generate_bipolar(25, len = 60)
+
+pred_euc <- seq_len(nrow(test$X)) |>
+  sapply(\(r) {
+    dists <- apply(train$X, 1, \(tr) sqrt(sum((test$X[r, ] - tr)^2)))
+    train$y[which.min(dists)]
+  })
+
+pred_dtw <- seq_len(nrow(test$X)) |>
+  sapply(\(r) {
+    dists <- apply(train$X, 1, \(tr) dtw_dp(test$X[r, ], tr, window = 30)$distance)
+    train$y[which.min(dists)]
+  })
+
+cat(sprintf("\n1-NN Euclidean Accuracy: %.1f%%\n", 100 * mean(pred_euc == test$y)))
+cat(sprintf("1-NN DTW (w=30) Accuracy: %.1f%%\n", 100 * mean(pred_dtw == test$y)))
+cat("\n1-NN Euclidean Confusion Matrix:\n")
+print(table(Actual = test$y, Predicted = pred_euc))
+cat("\n1-NN DTW Confusion Matrix:\n")
+print(table(Actual = test$y, Predicted = pred_dtw))
+
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+tt <- seq_len(60)
+matplot(tt, t(train$X[1:3, ]), type = "l", lty = 1, col = "steelblue", lwd = 1.8,
+        main = "Sample Shifted Waveforms", xlab = "Time", ylab = "Amplitude",
+        ylim = c(-3, 3))
+matlines(tt, t(train$X[6:8, ]), lty = 2, col = "firebrick", lwd = 1.8)
+legend("topright", legend = c("UpDown", "DownUp"),
+       col = c("steelblue", "firebrick"), lty = c(1, 2), lwd = 1.8)
+
+barplot(c(Euclidean = 100 * mean(pred_euc == test$y),
+          DTW = 100 * mean(pred_dtw == test$y)),
+        col = c("gray60", "steelblue"), ylim = c(0, 110),
+        main = "1-NN Test Accuracy (%)", ylab = "Accuracy (%)")
+par(mfrow = c(1, 1))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# Dependency-free Dynamic Time Warping with Sakoe-Chiba band & backtracking
+def dtw_dp(x, y, window=None):
+    n, m = len(x), len(y)
+    C = np.abs(np.subtract.outer(x, y))
+    D = np.full((n + 1, m + 1), np.inf)
+    D[0, 0] = 0.0
+    w = max(n, m) if window is None else window
+
+    for i in range(1, n + 1):
+        j_start = max(1, i - w)
+        j_end = min(m, i + w)
+        for j in range(j_start, j_end + 1):
+            D[i, j] = C[i - 1, j - 1] + min(D[i - 1, j], D[i, j - 1], D[i - 1, j - 1])
+
+    # Backtrack optimal path (1-based indices for clarity)
+    i, j = n, m
+    path = [(i, j)]
+    while i > 1 or j > 1:
+        candidates = [(i - 1, j - 1), (i - 1, j), (i, j - 1)]
+        costs = [D[r, c] for r, c in candidates]
+        i, j = candidates[int(np.argmin(costs))]
+        path.append((i, j))
+    path.reverse()
+
+    return D[n, m], C, D[1:, 1:], np.array(path)
+
+# --- Part 1: Verify 3x3 Manual DTW Example ---
+x3 = np.array([1.0, 3.0, 2.0])
+y3 = np.array([1.0, 1.0, 3.0])
+dist3, C3, D3, path3 = dtw_dp(x3, y3)
+
+print("Accumulated Cost Matrix D:")
+print(D3)
+print(f"DTW Distance: {dist3:.2f} | Euclidean Distance: {np.linalg.norm(x3 - y3):.4f}")
+print("Optimal Warping Path (1-based i, j):", [(int(r), int(c)) for r, c in path3])
+
+# --- Part 2: 1-NN DTW vs. 1-NN Euclidean on Phase-Shifted Waveforms ---
+np.random.seed(42)
+def generate_bipolar(n_per_class, length=60):
+    X = np.zeros((2 * n_per_class, length))
+    y = np.array(["UpDown"] * n_per_class + ["DownUp"] * n_per_class)
+    tt = np.arange(1, length + 1)
+    for k in range(n_per_class):
+        mu1 = np.random.uniform(6, 44)
+        X[k] = (2.5 * np.exp(-0.5 * ((tt - mu1) / 1.5) ** 2)
+                - 2.5 * np.exp(-0.5 * ((tt - (mu1 + 6)) / 1.5) ** 2)
+                + np.random.normal(0.0, 0.15, length))
+        mu2 = np.random.uniform(6, 44)
+        X[n_per_class + k] = (-2.5 * np.exp(-0.5 * ((tt - mu2) / 1.5) ** 2)
+                              + 2.5 * np.exp(-0.5 * ((tt - (mu2 + 6)) / 1.5) ** 2)
+                              + np.random.normal(0.0, 0.15, length))
+    return X, y
+
+X_tr, y_tr = generate_bipolar(5, length=60)
+X_te, y_te = generate_bipolar(25, length=60)
+
+pred_euc = np.array([
+    y_tr[int(np.argmin([np.linalg.norm(z - tr) for tr in X_tr]))]
+    for z in X_te
+])
+pred_dtw = np.array([
+    y_tr[int(np.argmin([dtw_dp(z, tr, window=30)[0] for tr in X_tr]))]
+    for z in X_te
+])
+
+acc_euc = 100.0 * np.mean(pred_euc == y_te)
+acc_dtw = 100.0 * np.mean(pred_dtw == y_te)
+print(f"\n1-NN Euclidean Accuracy: {acc_euc:.1f}%")
+print(f"1-NN DTW (w=30) Accuracy: {acc_dtw:.1f}%")
+print("\n1-NN Euclidean Confusion Matrix:")
+print(pd.crosstab(pd.Series(y_te, name="Actual"), pd.Series(pred_euc, name="Predicted")))
+print("\n1-NN DTW Confusion Matrix:")
+print(pd.crosstab(pd.Series(y_te, name="Actual"), pd.Series(pred_dtw, name="Predicted")))
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+tt = np.arange(1, 61)
+for k in range(3):
+    axes[0].plot(tt, X_tr[k], color="steelblue", linewidth=1.8, label="UpDown" if k == 0 else "")
+    axes[0].plot(tt, X_tr[5 + k], color="firebrick", linestyle="--", linewidth=1.8, label="DownUp" if k == 0 else "")
+axes[0].set_title("Sample Shifted Waveforms")
+axes[0].set_xlabel("Time")
+axes[0].set_ylabel("Amplitude")
+axes[0].set_ylim(-3, 3)
+axes[0].legend()
+
+axes[1].bar(["Euclidean", "DTW (w=30)"], [acc_euc, acc_dtw], color=["gray", "steelblue"])
+axes[1].set_ylim(0, 110)
+axes[1].set_ylabel("Accuracy (%)")
+axes[1].set_title("1-NN Test Accuracy (%)")
+
+plt.tight_layout()
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.
+- Sakoe, H., & Chiba, S. (1978). Dynamic programming algorithm optimization for spoken word recognition. *IEEE Transactions on Acoustics, Speech, and Signal Processing*, 26(1), 43–49.
+- Bagnall, A., Lines, J., Bostrom, A., Large, J., & Keogh, E. (2017). The great time series classification bake off: a review and experimental evaluation of recent algorithmic advances. *Data Mining and Knowledge Discovery*, 31(3), 606–660.

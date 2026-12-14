@@ -1,0 +1,289 @@
+# Backpropagation and Optimization
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+While forward propagation computes predictions, a neural network must optimize its parameters (weights and biases) to minimize errors. This is achieved via **Backpropagation**, which propagates the loss gradient backward through the network, and an **Optimizer** (e.g., SGD, Adam), which uses these gradients to update the weights.
+
+Backpropagation can be conceptualized as gradient flow along a computational graph. During the forward pass, the network computes outputs and loss. During the backward pass, we traverse the graph in reverse, applying the multivariable chain rule to calculate how changes in any weight affect the final loss.
+
+## Mathematical Foundation of Backpropagation
+
+Consider a single input-output pair $(\mathbf{x}, \mathbf{y})$ in an $L$-layer network.
+Let $\mathbf{a}^{(0)} = \mathbf{x}$ be the input. For each layer $l = 1, \dots, L$:
+$$ \mathbf{z}^{(l)} = \mathbf{W}^{(l)} \mathbf{a}^{(l-1)} + \mathbf{b}^{(l)}, \quad \mathbf{a}^{(l)} = \sigma(\mathbf{z}^{(l)}) $$
+Let $L(\mathbf{a}^{(L)}, \mathbf{y})$ be the loss function (e.g., Mean Squared Error or Cross-Entropy).
+
+We define the error vector for layer $l$ as the gradient of the loss with respect to the pre-activation vector $\mathbf{z}^{(l)}$:
+$$ \boldsymbol{\delta}^{(l)} \equiv \nabla_{\mathbf{z}^{(l)}} L = \frac{\partial L}{\partial \mathbf{z}^{(l)}} $$
+
+### Derivation of Gradients
+Applying the chain rule, we can relate the error at layer $l$ to the error at layer $l+1$:
+$$ \boldsymbol{\delta}^{(l)} = \left( \frac{\partial \mathbf{z}^{(l+1)}}{\partial \mathbf{z}^{(l)}} \right)^T \boldsymbol{\delta}^{(l+1)} $$
+
+Since $\mathbf{z}^{(l+1)} = \mathbf{W}^{(l+1)} \mathbf{a}^{(l)} + \mathbf{b}^{(l+1)}$, we have:
+$$ \frac{\partial \mathbf{z}^{(l+1)}}{\partial \mathbf{z}^{(l)}} = \frac{\partial \mathbf{z}^{(l+1)}}{\partial \mathbf{a}^{(l)}} \frac{\partial \mathbf{a}^{(l)}}{\partial \mathbf{z}^{(l)}} = \mathbf{W}^{(l+1)} \text{diag}(\sigma'(\mathbf{z}^{(l)})) $$
+
+Thus, the backpropagation error recurrence relation is:
+$$ \boldsymbol{\delta}^{(l)} = \left( \mathbf{W}^{(l+1)} \text{diag}(\sigma'(\mathbf{z}^{(l)})) \right)^T \boldsymbol{\delta}^{(l+1)} = \left( (\mathbf{W}^{(l+1)})^T \boldsymbol{\delta}^{(l+1)} \right) \odot \sigma'(\mathbf{z}^{(l)}) $$
+where $\odot$ denotes the Hadamard (element-wise) product.
+
+For the weights $\mathbf{W}^{(l)}$ and biases $\mathbf{b}^{(l)}$ at layer $l$:
+$$ \frac{\partial L}{\partial W_{jk}^{(l)}} = \frac{\partial L}{\partial z_j^{(l)}} \frac{\partial z_j^{(l)}}{\partial W_{jk}^{(l)}} = \delta_j^{(l)} a_k^{(l-1)} \implies \nabla_{\mathbf{W}^{(l)}} L = \boldsymbol{\delta}^{(l)} (\mathbf{a}^{(l-1)})^T $$
+$$ \nabla_{\mathbf{b}^{(l)}} L = \boldsymbol{\delta}^{(l)} $$
+
+---
+
+## Optimization Algorithms
+
+Once gradients are computed, optimizers update parameters $\boldsymbol{\theta}$ (collectively representing all weights $\mathbf{W}$ and biases $\mathbf{b}$).
+
+### 1. Stochastic Gradient Descent (SGD)
+Updates parameters by moving in the opposite direction of the gradient $\mathbf{g}_t = \nabla_{\boldsymbol{\theta}} L(\boldsymbol{\theta}_t)$:
+$$ \boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta \mathbf{g}_t $$
+where $\eta > 0$ is the learning rate.
+
+### 2. SGD with Momentum
+Accelerates SGD by accumulating a velocity vector $\mathbf{v}_t$ to dampen oscillations:
+$$ \mathbf{v}_t = \beta \mathbf{v}_{t-1} + \eta \mathbf{g}_t $$
+$$ \boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \mathbf{v}_t $$
+where $\beta \in [0, 1)$ is the momentum decay factor (typically $0.9$).
+
+### 3. RMSprop
+Adapts the learning rate for each parameter by keeping an exponentially decaying average of squared gradients $\mathbf{s}_t$:
+$$ \mathbf{s}_t = \beta \mathbf{s}_{t-1} + (1 - \beta) \mathbf{g}_t^2 $$
+$$ \boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \frac{\eta}{\sqrt{\mathbf{s}_t + \epsilon}} \odot \mathbf{g}_t $$
+where $\epsilon > 0$ is a small constant (e.g., $10^{-8}$) to prevent division by zero.
+
+### 4. Adam (Adaptive Moment Estimation)
+Combines the concepts of momentum (first moment $\mathbf{m}_t$) and RMSprop (second raw moment $\mathbf{v}_t$):
+$$ \mathbf{m}_t = \beta_1 \mathbf{m}_{t-1} + (1 - \beta_1) \mathbf{g}_t, \quad \mathbf{v}_t = \beta_2 \mathbf{v}_{t-1} + (1 - \beta_2) \mathbf{g}_t^2 $$
+
+To correct the initialization bias of $\mathbf{m}_t$ and $\mathbf{v}_t$ (since they are initialized at zero), we use bias-corrected estimates:
+$$ \hat{\mathbf{m}}_t = \frac{\mathbf{m}_t}{1 - \beta_1^t}, \quad \hat{\mathbf{v}}_t = \frac{\mathbf{v}_t}{1 - \beta_2^t} $$
+The update step is:
+$$ \boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \frac{\eta}{\sqrt{\hat{\mathbf{v}}_t + \epsilon}} \odot \hat{\mathbf{m}}_t $$
+
+### 5. AdamW
+In traditional Adam, L2 regularization (weight decay) is added directly to the loss, which aggregates it inside the running moments $\mathbf{m}_t$ and $\mathbf{v}_t$. AdamW decouples weight decay from the gradient updates, applying it directly to the parameters:
+$$ \boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t - \eta \lambda \boldsymbol{\theta}_t - \frac{\eta}{\sqrt{\hat{\mathbf{v}}_t + \epsilon}} \odot \hat{\mathbf{m}}_t $$
+where $\lambda$ is the weight decay coefficient.
+
+---
+
+## Manual Step-by-Step Optimization Comparison
+
+Let's compare updates for a single parameter $\theta$ starting at $\theta_0 = 1.5$.
+We assume a learning rate $\eta = 0.1$.
+The gradients are $g_1 = 2.0$ at step 1, and $g_2 = 1.0$ at step 2.
+
+### Scenario A: SGD with Momentum ($\beta = 0.9$, initial $v_0 = 0$)
+- **Step 1:**
+  - $v_1 = 0.9(0) + 0.1(2.0) = 0.2$
+  - $\theta_1 = 1.5 - 0.2 = 1.3$
+- **Step 2:**
+  - $v_2 = 0.9(0.2) + 0.1(1.0) = 0.18 + 0.10 = 0.28$
+  - $\theta_2 = 1.3 - 0.28 = 1.02$
+
+### Scenario B: Adam ($\beta_1 = 0.9, \beta_2 = 0.999$, initial $m_0 = 0, v_0 = 0$, $\epsilon = 10^{-8}$)
+- **Step 1:**
+  - $m_1 = 0.9(0) + 0.1(2.0) = 0.2$
+  - $v_1 = 0.999(0) + (1-0.999)(2.0)^2 = 0.004$
+  - Bias corrections ($t=1$):
+    - $\hat{m}_1 = \frac{0.2}{1 - 0.9^1} = 2.0$
+    - $\hat{v}_1 = \frac{0.004}{1 - 0.999^1} = 4.0$
+  - $\theta_1 = 1.5 - 0.1 \left(\frac{2.0}{\sqrt{4.0} + 10^{-8}}\right) \approx 1.5 - 0.1(1.0) = 1.4$
+- **Step 2:**
+  - $m_2 = 0.9(0.2) + 0.1(1.0) = 0.28$
+  - $v_2 = 0.999(0.004) + 0.001(1.0)^2 = 0.004996$
+  - Bias corrections ($t=2$):
+    - $\hat{m}_2 = \frac{0.28}{1 - 0.9^2} = \frac{0.28}{0.19} \approx 1.4737$
+    - $\hat{v}_2 = \frac{0.004996}{1 - 0.999^2} \approx 2.4992$
+  - $\theta_2 = 1.4 - 0.1 \left(\frac{1.4737}{\sqrt{2.4992}}\right) \approx 1.4 - 0.1(0.9322) = 1.3068$
+
+---
+
+## Side-by-Side Implementation
+
+We build an MLP from scratch to learn the XOR function, using backpropagation and the **Adam** optimizer.
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# XOR training with Adam from scratch in R
+set.seed(42)
+X <- matrix(c(0,0, 0,1, 1,0, 1,1), ncol=2, byrow=TRUE)
+Y <- matrix(c(0, 1, 1, 0), ncol=1)
+
+# Initialize network parameters
+W1 <- matrix(rnorm(8), nrow=2, ncol=4)
+b1 <- matrix(0, nrow=1, ncol=4)
+W2 <- matrix(rnorm(4), nrow=4, ncol=1)
+b2 <- matrix(0, nrow=1, ncol=1)
+
+# Adam moments
+m_W1 <- matrix(0, nrow=2, ncol=4); v_W1 <- matrix(0, nrow=2, ncol=4)
+m_b1 <- matrix(0, nrow=1, ncol=4); v_b1 <- matrix(0, nrow=1, ncol=4)
+m_W2 <- matrix(0, nrow=4, ncol=1); v_W2 <- matrix(0, nrow=4, ncol=1)
+m_b2 <- matrix(0, nrow=1, ncol=1); v_b2 <- matrix(0, nrow=1, ncol=1)
+
+sigmoid <- function(x) 1 / (1 + exp(-x))
+sigmoid_deriv <- function(a) a * (1 - a)
+
+# Hyperparameters
+eta <- 0.1
+beta1 <- 0.9
+beta2 <- 0.999
+eps <- 1e-8
+epochs <- 2000
+
+for (t in 1:epochs) {
+  # Forward pass
+  Z1 <- X %*% W1 + matrix(rep(b1, each=nrow(X)), ncol=4)
+  A1 <- sigmoid(Z1)
+  Z2 <- A1 %*% W2 + matrix(rep(b2, each=nrow(A1)), ncol=1)
+  A2 <- sigmoid(Z2)
+  
+  # Backward pass
+  dA2 <- A2 - Y
+  dZ2 <- dA2 * sigmoid_deriv(A2)
+  dW2 <- t(A1) %*% dZ2 / nrow(X)
+  db2 <- colMeans(dZ2)
+  
+  dA1 <- dZ2 %*% t(W2)
+  dZ1 <- dA1 * sigmoid_deriv(A1)
+  dW1 <- t(X) %*% dZ1 / nrow(X)
+  db1 <- colMeans(dZ1)
+  
+  # Adam updates
+  # Layer 2
+  m_W2 <- beta1 * m_W2 + (1 - beta1) * dW2
+  v_W2 <- beta2 * v_W2 + (1 - beta2) * (dW2^2)
+  m_W2_hat <- m_W2 / (1 - beta1^t)
+  v_W2_hat <- v_W2 / (1 - beta2^t)
+  W2 <- W2 - eta * m_W2_hat / (sqrt(v_W2_hat) + eps)
+  
+  m_b2 <- beta1 * m_b2 + (1 - beta1) * db2
+  v_b2 <- beta2 * v_b2 + (1 - beta2) * (db2^2)
+  m_b2_hat <- m_b2 / (1 - beta1^t)
+  v_b2_hat <- v_b2 / (1 - beta2^t)
+  b2 <- b2 - eta * m_b2_hat / (sqrt(v_b2_hat) + eps)
+  
+  # Layer 1
+  m_W1 <- beta1 * m_W1 + (1 - beta1) * dW1
+  v_W1 <- beta2 * v_W1 + (1 - beta2) * (dW1^2)
+  m_W1_hat <- m_W1 / (1 - beta1^t)
+  v_W1_hat <- v_W1 / (1 - beta2^t)
+  W1 <- W1 - eta * m_W1_hat / (sqrt(v_W1_hat) + eps)
+  
+  m_b1 <- beta1 * m_b1 + (1 - beta1) * db1
+  v_b1 <- beta2 * v_b1 + (1 - beta2) * (db1^2)
+  m_b1_hat <- m_b1 / (1 - beta1^t)
+  v_b1_hat <- v_b1 / (1 - beta2^t)
+  b1 <- b1 - eta * m_b1_hat / (sqrt(v_b1_hat) + eps)
+}
+
+cat("Final XOR predictions:\n")
+print(round(A2, 3))
+```
+
+## Python
+```{python}
+# XOR training with Adam from scratch in Python
+import numpy as np
+
+np.random.seed(42)
+X = np.array([[0,0], [0,1], [1,0], [1,1]])
+Y = np.array([[0], [1], [1], [0]])
+
+# Initialize network parameters
+W1 = np.random.randn(2, 4)
+b1 = np.zeros((1, 4))
+W2 = np.random.randn(4, 1)
+b2 = np.zeros((1, 1))
+
+# Adam moments
+m_W1, v_W1 = np.zeros_like(W1), np.zeros_like(W1)
+m_b1, v_b1 = np.zeros_like(b1), np.zeros_like(b1)
+m_W2, v_W2 = np.zeros_like(W2), np.zeros_like(W2)
+m_b2, v_b2 = np.zeros_like(b2), np.zeros_like(b2)
+
+def sigmoid(x):
+    return 1.0 / (1.0 + np.exp(-x))
+
+def sigmoid_deriv(a):
+    return a * (1.0 - a)
+
+# Hyperparameters
+eta = 0.1
+beta1 = 0.9
+beta2 = 0.999
+eps = 1e-8
+epochs = 2000
+
+for t_idx in range(1, epochs + 1):
+    # Forward pass
+    Z1 = np.dot(X, W1) + b1
+    A1 = sigmoid(Z1)
+    Z2 = np.dot(A1, W2) + b2
+    A2 = sigmoid(Z2)
+    
+    # Backward pass
+    dA2 = A2 - Y
+    dZ2 = dA2 * sigmoid_deriv(A2)
+    dW2 = np.dot(A1.T, dZ2) / len(X)
+    db2 = np.mean(dZ2, axis=0, keepdims=True)
+    
+    dA1 = np.dot(dZ2, W2.T)
+    dZ1 = dA1 * sigmoid_deriv(A1)
+    dW1 = np.dot(X.T, dZ1) / len(X)
+    db1 = np.mean(dZ1, axis=0, keepdims=True)
+    
+    # Adam updates
+    # Layer 2
+    m_W2 = beta1 * m_W2 + (1.0 - beta1) * dW2
+    v_W2 = beta2 * v_W2 + (1.0 - beta2) * (dW2**2)
+    m_W2_hat = m_W2 / (1.0 - beta1**t_idx)
+    v_W2_hat = v_W2 / (1.0 - beta2**t_idx)
+    W2 -= eta * m_W2_hat / (np.sqrt(v_W2_hat) + eps)
+    
+    m_b2 = beta1 * m_b2 + (1.0 - beta1) * db2
+    v_b2 = beta2 * v_b2 + (1.0 - beta2) * (db2**2)
+    m_b2_hat = m_b2 / (1.0 - beta1**t_idx)
+    v_b2_hat = v_b2 / (1.0 - beta2**t_idx)
+    b2 -= eta * m_b2_hat / (np.sqrt(v_b2_hat) + eps)
+    
+    # Layer 1
+    m_W1 = beta1 * m_W1 + (1.0 - beta1) * dW1
+    v_W1 = beta2 * v_W1 + (1.0 - beta2) * (dW1**2)
+    m_W1_hat = m_W1 / (1.0 - beta1**t_idx)
+    v_W1_hat = v_W1 / (1.0 - beta2**t_idx)
+    W1 -= eta * m_W1_hat / (np.sqrt(v_W1_hat) + eps)
+    
+    m_b1 = beta1 * m_b1 + (1.0 - beta1) * db1
+    v_b1 = beta2 * v_b1 + (1.0 - beta2) * (db1**2)
+    m_b1_hat = m_b1 / (1.0 - beta1**t_idx)
+    v_b1_hat = v_b1 / (1.0 - beta2**t_idx)
+    b1 -= eta * m_b1_hat / (np.sqrt(v_b1_hat) + eps)
+
+print("Final XOR predictions:")
+print(np.round(A2, 3))
+```
+
+:::
+
+## References
+
+- Ian Goodfellow, Yoshua Bengio, and Aaron Courville. *Deep Learning*. MIT Press, 2016.
+- Aston Zhang, Zachary C. Lipton, Mu Li, and Alexander J. Smola. *Dive into Deep Learning*. Cambridge University Press, 2023.
+- Diederik P. Kingma and Jimmy Ba. *Adam: A Method for Stochastic Optimization*. International Conference on Learning Representations, 2015.
+- Ilya Loshchilov and Frank Hutter. *Decoupled Weight Decay Regularization*. International Conference on Learning Representations, 2019.
+

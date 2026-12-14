@@ -1,0 +1,47 @@
+# Introduction to Mathematical Statistics
+
+While "Applied Statistics" focuses on *how* to use statistical methods to solve real-world problems (e.g., how to run an ANOVA or build a regression model), **Mathematical Statistics** focuses on the rigorous mathematical foundations of *why* those methods work. 
+
+In this chapter, we transition from analyzing data to analyzing the mathematical properties of the estimators and tests themselves. We will explore concepts like sufficiency, efficiency, and asymptotic convergence.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import scipy.stats as stats
+import matplotlib.pyplot as plt
+```
+
+## The Statistical Model and Parameter Space
+
+A **Statistical Model** is a mathematical representation of the data-generating process. It is defined as a family of probability distributions $\mathcal{P} = \{ P_\theta : \theta \in \Theta \}$, where:
+- $\theta$ is an unknown parameter (or vector of parameters).
+- $\Theta$ is the **parameter space**, the set of all possible values for $\theta$.
+
+For example, if we believe our data $X_1, \dots, X_n$ are independent and identically distributed (iid) normal variables with a known variance of 1 but an unknown mean $\mu$, our model is $X_i \sim N(\mu, 1)$, and our parameter space is $\Theta = \mathbb{R}$ (since the mean can be any real number).
+
+## The Goal of Inference
+
+The central problem of mathematical statistics is **Statistical Inference**: Given a sample of data $\mathbf{x} = (x_1, \dots, x_n)$ drawn from a distribution $P_\theta$, how do we make rigorous, optimal guesses about the true, unknown value of $\theta$?
+
+We break this down into three main areas:
+1. **Point Estimation**: What is the single "best" guess for $\theta$?
+2. **Interval Estimation**: What is a plausible range of values for $\theta$?
+3. **Hypothesis Testing**: Is there enough evidence to reject a specific claim about $\theta$?
+
+To answer these questions rigorously, we first need to understand how to reduce data without losing information, which leads us to Order Statistics and Sufficiency.
+
+## References
+
+- Casella, G., & Berger, R. L. *Statistical Inference (Second Edition)*.
+- Hogg, R. V., McKean, J. W., & Craig, A. T. *Introduction to Mathematical Statistics, Eighth Edition*.
+- Ramachandran, K. M., & Tsokos, C. P. *Mathematical Statistics with Applications*.

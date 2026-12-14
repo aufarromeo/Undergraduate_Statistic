@@ -1,0 +1,125 @@
+# Intro to Bayesian Analysis
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Foundation First
+
+Bayesian analysis offers a probabilistic framework for updating beliefs or parameters based on observed data. Unlike classical (frequentist) statistics, which treats parameters as fixed and unknown quantities, the Bayesian approach treats parameters as random variables with their own probability distributions.
+
+The foundational principle of Bayesian statistics is **Bayes' Theorem**. In terms of probability distributions, the theorem states:
+
+$$
+P(\theta \mid y) = \frac{P(y \mid \theta) P(\theta)}{P(y)}
+$$
+
+Where:
+- $\theta$ is the parameter(s) of interest.
+- $y$ is the observed data.
+- $P(\theta \mid y)$ is the **posterior distribution**: our updated belief about the parameters after observing the data.
+- $P(y \mid \theta)$ is the **likelihood**: the probability of observing the data given the parameters.
+- $P(\theta)$ is the **prior distribution**: our belief about the parameters before seeing any data.
+- $P(y)$ is the **marginal likelihood** (or evidence): the probability of observing the data averaged over all possible parameter values, $P(y) = \int P(y \mid \theta) P(\theta) d\theta$.
+
+Since $P(y)$ does not depend on $\theta$ and acts merely as a normalizing constant, Bayes' Theorem is often written in proportional form:
+
+$$
+P(\theta \mid y) \propto P(y \mid \theta) P(\theta)
+$$
+
+### Example: Estimating a Proportion
+
+Suppose we want to estimate the probability of a coin coming up heads, $\theta$. We toss the coin $n$ times and observe $y$ heads. 
+The likelihood of the data follows a Binomial distribution:
+$$ P(y \mid \theta) = \binom{n}{y} \theta^y (1 - \theta)^{n - y} $$
+
+If we assume a Beta prior for $\theta$:
+$$ P(\theta) = \frac{\theta^{\alpha-1} (1-\theta)^{\beta-1}}{B(\alpha, \beta)} $$
+
+The posterior distribution becomes:
+$$ P(\theta \mid y) \propto \theta^{y+\alpha-1} (1-\theta)^{n-y+\beta-1} $$
+Which we recognize as another Beta distribution: $\text{Beta}(y + \alpha, n - y + \beta)$.
+
+## Implementation
+
+Let's compute and visualize a simple Bayesian update for a coin toss using both R and Python.
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# Define data and prior
+n_tosses <- 10
+n_heads <- 7
+alpha_prior <- 2
+beta_prior <- 2
+
+# Posterior parameters
+alpha_post <- alpha_prior + n_heads
+beta_post <- beta_prior + n_tosses - n_heads
+
+# Generate values
+theta_vals <- seq(0, 1, length.out = 100)
+prior_density <- dbeta(theta_vals, alpha_prior, beta_prior)
+posterior_density <- dbeta(theta_vals, alpha_post, beta_post)
+likelihood <- dbinom(n_heads, n_tosses, theta_vals)
+# Scale likelihood for visualization
+likelihood_scaled <- likelihood * max(posterior_density) / max(likelihood)
+
+# Plotting
+plot(theta_vals, posterior_density, type = 'l', col = 'blue', lwd = 2,
+     ylab = "Density", xlab = expression(theta),
+     main = "Bayesian Updating for a Proportion")
+lines(theta_vals, prior_density, col = 'red', lwd = 2, lty = 2)
+lines(theta_vals, likelihood_scaled, col = 'green', lwd = 2, lty = 3)
+legend("topleft", legend = c("Prior", "Scaled Likelihood", "Posterior"),
+       col = c("red", "green", "blue"), lty = c(2, 3, 1), lwd = 2)
+```
+
+## Python
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import beta, binom
+
+# Define data and prior
+n_tosses = 10
+n_heads = 7
+alpha_prior = 2
+beta_prior = 2
+
+# Posterior parameters
+alpha_post = alpha_prior + n_heads
+beta_post = beta_prior + n_tosses - n_heads
+
+# Generate values
+theta_vals = np.linspace(0, 1, 100)
+prior_density = beta.pdf(theta_vals, alpha_prior, beta_prior)
+posterior_density = beta.pdf(theta_vals, alpha_post, beta_post)
+likelihood = binom.pmf(n_heads, n_tosses, theta_vals)
+# Scale likelihood for visualization
+likelihood_scaled = likelihood * np.max(posterior_density) / np.max(likelihood)
+
+# Plotting
+plt.figure(figsize=(8, 5))
+plt.plot(theta_vals, prior_density, 'r--', lw=2, label='Prior')
+plt.plot(theta_vals, likelihood_scaled, 'g:', lw=2, label='Scaled Likelihood')
+plt.plot(theta_vals, posterior_density, 'b-', lw=2, label='Posterior')
+plt.title("Bayesian Updating for a Proportion")
+plt.xlabel(r'$\theta$')
+plt.ylabel('Density')
+plt.legend(loc='upper left')
+plt.show()
+```
+
+:::
+
+## References
+
+- Andrew Gelman, John B. Carlin, Hal S. Stern, David B. Dunson, Aki Vehtari, Donald B. Rubin. *Bayesian Data Analysis, Third edition*.
+- Richard McElreath. *Statistical Rethinking: A Bayesian Course with Examples in R and Stan, Second Edition*.

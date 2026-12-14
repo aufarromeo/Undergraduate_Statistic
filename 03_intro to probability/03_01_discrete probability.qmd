@@ -1,0 +1,362 @@
+# Discrete Probability Distributions
+
+A discrete probability distribution describes the probability of occurrence of each value of a discrete random variable. Formally, let $X: \Omega \to \mathcal{X}$ be a random variable where the state space $\mathcal{X} \subset \mathbb{R}$ is countable. The probability distribution $P_X$ is defined relative to the **counting measure** $\nu$ on $(\mathcal{X}, \mathcal{P}(\mathcal{X}))$, where $\nu(A) = |A|$ for any $A \subseteq \mathcal{X}$. The Probability Mass Function (PMF) $p(x) = P(X = x)$ is the Radon-Nikodym derivative:
+
+$$p(x) = \frac{d P_X}{d\nu}(x)$$
+
+Consequently, for any event $A \subseteq \mathcal{X}$, the probability is given by the sum:
+$$P(X \in A) = \int_A dP_X = \sum_{x \in A} p(x)$$
+
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import binom, poisson, geom
+```
+
+## Mathematical Foundations
+
+For any discrete random variable $X$ with PMF $p(x)$ on countable support $\mathcal{X}$, the **Cumulative Distribution Function (CDF)** is $F_X(x) = \sum_{k \in \mathcal{X}, \, k \le x} p(k)$, the **Moment Generating Function (MGF)** is $M_X(t) = \mathbb{E}[e^{tX}] = \sum_{k \in \mathcal{X}} e^{tk} p(k)$ (for $t$ in an open interval around $0$ where the sum converges), and whenever $M_X(t)$ exists in a neighborhood of $0$, the moments follow by differentiation: $\mathbb{E}[X^r] = M_X^{(r)}(0)$ and $\text{Var}(X) = M_X''(0) - [M_X'(0)]^2$.
+
+---
+
+### 1. The Binomial Distribution
+
+The Binomial distribution models the number of successes in $n$ independent Bernoulli trials, each with success probability $p \in [0, 1]$. Formally, if $B_1, \dots, B_n \stackrel{\text{iid}}{\sim} \text{Bernoulli}(p)$, then $X = \sum_{i=1}^n B_i \sim \text{Binomial}(n, p)$ on support $\mathcal{X} = \{0, 1, \dots, n\}$.
+
+* **PMF**: There are $\binom{n}{k}$ ways to select which $k$ of the $n$ trials succeed, each occurring with probability $p^k (1-p)^{n-k}$:
+  $$p_X(k) = P(X = k) = \binom{n}{k} p^k (1-p)^{n-k}, \quad k \in \{0, 1, \dots, n\}$$
+  By the Binomial Theorem, $\sum_{k=0}^n \binom{n}{k} p^k (1-p)^{n-k} = \big(p + (1-p)\big)^n = 1$.
+
+* **CDF**: For any $x \in \mathbb{R}$,
+  $$F_X(x) = P(X \le x) = \begin{cases} 0 & \text{if } x < 0 \\ \displaystyle \sum_{k=0}^{\lfloor x \rfloor} \binom{n}{k} p^k (1-p)^{n-k} & \text{if } 0 \le x < n \\ 1 & \text{if } x \ge n \end{cases}$$
+
+* **Moment Generating Function (MGF)**: Applying the Binomial Theorem to $\mathbb{E}[e^{tX}]$ for all $t \in \mathbb{R}$:
+  $$M_X(t) = \sum_{k=0}^n e^{tk} \binom{n}{k} p^k (1-p)^{n-k} = \sum_{k=0}^n \binom{n}{k} (pe^t)^k (1-p)^{n-k} = (pe^t + 1 - p)^n$$
+
+* **Expectation and Variance**:
+  * *Direct PMF derivation*: For $n \ge 1$, using the identity $k\binom{n}{k} = n\binom{n-1}{k-1}$ for $k \ge 1$:
+    $$\mathbb{E}[X] = \sum_{k=1}^n k \binom{n}{k} p^k (1-p)^{n-k} = np \sum_{k=1}^n \binom{n-1}{k-1} p^{k-1} (1-p)^{(n-1)-(k-1)} = np \big(p + 1 - p\big)^{n-1} = np$$
+    Similarly, using $k(k-1)\binom{n}{k} = n(n-1)\binom{n-2}{k-2}$ for $n \ge 2$:
+    $$\mathbb{E}[X(X-1)] = n(n-1)p^2 \sum_{k=2}^n \binom{n-2}{k-2} p^{k-2} (1-p)^{(n-2)-(k-2)} = n(n-1)p^2$$
+    Hence $\mathbb{E}[X^2] = \mathbb{E}[X(X-1)] + \mathbb{E}[X] = n(n-1)p^2 + np$, and:
+    $$\text{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2 = n^2 p^2 - np^2 + np - n^2 p^2 = np(1-p)$$
+  * *MGF check*: Differentiating $M_X(t) = (pe^t + 1 - p)^n$ gives $M_X'(t) = n(pe^t + 1 - p)^{n-1} p e^t$, so $M_X'(0) = np$. Differentiating again yields $M_X''(0) = n(n-1)p^2 + np$, confirming $\text{Var}(X) = np(1-p)$.
+
+---
+
+### 2. The Poisson Distribution
+
+The Poisson distribution $\text{Poisson}(\lambda)$ with rate parameter $\lambda > 0$ models counts of rare or independent events occurring in a fixed interval of time or space, supported on $\mathcal{X} = \{0, 1, 2, \dots\}$.
+
+* **PMF**:
+  $$p_Y(k) = P(Y = k) = \frac{\lambda^k e^{-\lambda}}{k!}, \quad k \in \{0, 1, 2, \dots\}$$
+  Since $\sum_{k=0}^\infty \frac{\lambda^k}{k!} = e^\lambda$, the probabilities sum to $e^{-\lambda} e^\lambda = 1$.
+
+* **Poisson Limit of the Binomial Distribution**: Let $X_n \sim \text{Binomial}(n, p_n)$ where $n \to \infty$ and $p_n \to 0$ such that $\lambda_n = n p_n \to \lambda > 0$. For any fixed integer $k \ge 0$, rewrite the Binomial PMF by substituting $p_n = \lambda_n / n$:
+  $$P(X_n = k) = \frac{n(n-1)\cdots(n-k+1)}{k!} \left(\frac{\lambda_n}{n}\right)^k \left(1 - \frac{\lambda_n}{n}\right)^{n-k}$$
+  Grouping the factors in powers of $n$:
+  $$P(X_n = k) = \frac{\lambda_n^k}{k!} \left[ \prod_{j=0}^{k-1} \left(1 - \frac{j}{n}\right) \right] \left(1 - \frac{\lambda_n}{n}\right)^n \left(1 - \frac{\lambda_n}{n}\right)^{-k}$$
+  As $n \to \infty$ with $\lambda_n \to \lambda$:
+  1. Each finite product factor $\left(1 - \frac{j}{n}\right) \to 1$ for $j = 0, \dots, k-1$.
+  2. $\left(1 - \frac{\lambda_n}{n}\right)^{-k} \to 1^{-k} = 1$.
+  3. $\left(1 - \frac{\lambda_n}{n}\right)^n \to e^{-\lambda}$ and $\lambda_n^k \to \lambda^k$.
+  Therefore,
+  $$\lim_{n \to \infty} P(X_n = k) = \frac{\lambda^k e^{-\lambda}}{k!}$$
+  which rigorously justifies the Poisson distribution as the rare-event limit of the Binomial distribution.
+
+* **CDF**: For any $x \in \mathbb{R}$,
+  $$F_Y(x) = P(Y \le x) = \begin{cases} 0 & \text{if } x < 0 \\ \displaystyle e^{-\lambda} \sum_{k=0}^{\lfloor x \rfloor} \frac{\lambda^k}{k!} & \text{if } x \ge 0 \end{cases}$$
+
+* **Moment Generating Function (MGF)**: For all $t \in \mathbb{R}$,
+  $$M_Y(t) = \mathbb{E}[e^{tY}] = \sum_{k=0}^\infty e^{tk} \frac{\lambda^k e^{-\lambda}}{k!} = e^{-\lambda} \sum_{k=0}^\infty \frac{(\lambda e^t)^k}{k!} = e^{-\lambda} e^{\lambda e^t} = \exp\big(\lambda(e^t - 1)\big)$$
+
+* **Expectation and Variance**:
+  * *Direct PMF derivation*:
+    $$\mathbb{E}[Y] = \sum_{k=1}^\infty k \frac{\lambda^k e^{-\lambda}}{k!} = \lambda e^{-\lambda} \sum_{k=1}^\infty \frac{\lambda^{k-1}}{(k-1)!} = \lambda e^{-\lambda} e^\lambda = \lambda$$
+    $$\mathbb{E}[Y(Y-1)] = \sum_{k=2}^\infty k(k-1) \frac{\lambda^k e^{-\lambda}}{k!} = \lambda^2 e^{-\lambda} \sum_{k=2}^\infty \frac{\lambda^{k-2}}{(k-2)!} = \lambda^2$$
+    Hence $\mathbb{E}[Y^2] = \lambda^2 + \lambda$, giving $\text{Var}(Y) = \mathbb{E}[Y^2] - (\mathbb{E}[Y])^2 = \lambda^2 + \lambda - \lambda^2 = \lambda$.
+  * *MGF check*: $M_Y'(t) = \lambda e^t \exp(\lambda(e^t - 1)) \implies M_Y'(0) = \lambda$, and $M_Y''(t) = (\lambda e^t + \lambda^2 e^{2t}) \exp(\lambda(e^t - 1)) \implies M_Y''(0) = \lambda + \lambda^2$, confirming $\text{Var}(Y) = \lambda$.
+
+---
+
+### 3. The Geometric Distribution
+
+Consider repeating independent $\text{Bernoulli}(p)$ trials ($0 < p \le 1$) until the first success occurs. Let $Z$ denote the **trial number of the first success**, supported on $\mathcal{X} = \{1, 2, 3, \dots\}$ (note that some software—including R's `*geom` functions—parameterizes the shifted count $W = Z - 1 \in \{0, 1, 2, \dots\}$ of *failures before the first success*).
+
+* **PMF**: Obtaining the first success on trial $k$ requires $k-1$ consecutive failures followed by one success:
+  $$p_Z(k) = P(Z = k) = (1-p)^{k-1} p, \quad k \in \{1, 2, 3, \dots\}$$
+  Summing the geometric series gives $\sum_{k=1}^\infty (1-p)^{k-1} p = \frac{p}{1 - (1-p)} = 1$.
+
+* **CDF**: Using the finite geometric sum $\sum_{j=1}^k r^{j-1} = \frac{1 - r^k}{1 - r}$ with $r = 1 - p$:
+  $$F_Z(x) = P(Z \le x) = \begin{cases} 0 & \text{if } x < 1 \\ 1 - (1-p)^{\lfloor x \rfloor} & \text{if } x \ge 1 \end{cases}$$
+  Notice that for integers $m, n \ge 0$, $P(Z > m) = (1-p)^m$, which implies the discrete **memoryless property**:
+  $$P(Z > m + n \mid Z > m) = \frac{(1-p)^{m+n}}{(1-p)^m} = (1-p)^n = P(Z > n)$$
+
+* **Moment Generating Function (MGF)**: For $t < -\ln(1-p)$ (when $p < 1$, ensuring $(1-p)e^t < 1$),
+  $$M_Z(t) = \sum_{k=1}^\infty e^{tk} (1-p)^{k-1} p = p e^t \sum_{k=1}^\infty \big((1-p)e^t\big)^{k-1} = \frac{p e^t}{1 - (1-p)e^t}$$
+  (For the failure-count convention $W = Z - 1$, $M_W(t) = e^{-t} M_Z(t) = \frac{p}{1 - (1-p)e^t}$.)
+
+* **Expectation and Variance**: Differentiating $M_Z(t) = p e^t \big(1 - (1-p)e^t\big)^{-1}$ with respect to $t$:
+  $$M_Z'(t) = \frac{p e^t \big(1 - (1-p)e^t\big) - p e^t \big(-(1-p)e^t\big)}{\big(1 - (1-p)e^t\big)^2} = \frac{p e^t}{\big(1 - (1-p)e^t\big)^2}$$
+  Evaluating at $t = 0$ gives:
+  $$\mathbb{E}[Z] = M_Z'(0) = \frac{p}{p^2} = \frac{1}{p}$$
+  Differentiating once more:
+  $$M_Z''(t) = \frac{p e^t \big(1 + (1-p)e^t\big)}{\big(1 - (1-p)e^t\big)^3} \implies \mathbb{E}[Z^2] = M_Z''(0) = \frac{p(2 - p)}{p^3} = \frac{2 - p}{p^2}$$
+  Therefore,
+  $$\text{Var}(Z) = \mathbb{E}[Z^2] - (\mathbb{E}[Z])^2 = \frac{2 - p}{p^2} - \frac{1}{p^2} = \frac{1 - p}{p^2}$$
+  For the failure-count convention $W = Z - 1$, $\mathbb{E}[W] = \frac{1-p}{p}$ and $\text{Var}(W) = \text{Var}(Z) = \frac{1-p}{p^2}$.
+
+---
+
+## Step-by-Step Manual Calculation
+
+### 1. Binomial Distribution Example: $X \sim \text{Binomial}(n=4, p=0.25)$
+
+Suppose a quality-control inspector tests $n = 4$ independent items, each having defect probability $p = 0.25$ (so $1 - p = 0.75$).
+
+1. **Expectation and Variance**:
+   $$\mathbb{E}[X] = np = 4(0.25) = 1.0$$
+   $$\text{Var}(X) = np(1 - p) = 4(0.25)(0.75) = 0.75, \qquad \text{SD}(X) = \sqrt{0.75} \approx 0.8660$$
+2. **Exact Probability $P(X = 2)$**:
+   $$P(X = 2) = \binom{4}{2} (0.25)^2 (0.75)^2 = \frac{4!}{2!\,2!} \left(\frac{1}{4}\right)^2 \left(\frac{3}{4}\right)^2 = 6 \cdot \frac{1}{16} \cdot \frac{9}{16} = \frac{54}{256} = \frac{27}{128} = 0.2109375$$
+3. **Cumulative Probability $P(X \le 1)$**:
+   * $P(X = 0) = \binom{4}{0}(0.25)^0(0.75)^4 = 1 \cdot 1 \cdot \frac{81}{256} = \frac{81}{256} = 0.31640625$
+   * $P(X = 1) = \binom{4}{1}(0.25)^1(0.75)^3 = 4 \cdot \frac{1}{4} \cdot \frac{27}{64} = \frac{27}{64} = \frac{108}{256} = 0.421875$
+   * Summing both terms:
+     $$P(X \le 1) = P(X = 0) + P(X = 1) = \frac{81}{256} + \frac{108}{256} = \frac{189}{256} = 0.73828125$$
+
+### 2. Poisson Distribution Example: $Y \sim \text{Poisson}(\lambda=2)$
+
+Suppose server requests arrive independently at an average rate of $\lambda = 2$ requests per second.
+
+1. **Expectation and Variance**:
+   $$\mathbb{E}[Y] = \lambda = 2.0, \qquad \text{Var}(Y) = \lambda = 2.0, \qquad \text{SD}(Y) = \sqrt{2} \approx 1.4142$$
+2. **Exact Probability $P(Y = 3)$**:
+   $$P(Y = 3) = \frac{2^3 e^{-2}}{3!} = \frac{8}{6} e^{-2} = \frac{4}{3} (0.13533528) \approx 0.180447$$
+3. **Tail Probability $P(Y \ge 1)$**: Using the complement rule,
+   $$P(Y = 0) = \frac{2^0 e^{-2}}{0!} = e^{-2} \approx 0.135335$$
+   $$P(Y \ge 1) = 1 - P(Y = 0) = 1 - e^{-2} \approx 0.864665$$
+
+### 3. Geometric Distribution Example: $Z \sim \text{Geometric}(p=0.25)$
+
+Using the trials-until-first-success convention ($Z \in \{1, 2, \dots\}$) with success probability $p = 0.25$:
+
+1. **Expectation and Variance**:
+   $$\mathbb{E}[Z] = \frac{1}{0.25} = 4.0, \qquad \text{Var}(Z) = \frac{1 - 0.25}{0.25^2} = \frac{0.75}{0.0625} = 12.0$$
+2. **Exact Probability $P(Z = 3)$** (two failures followed by one success):
+   $$P(Z = 3) = (0.75)^2 (0.25) = \frac{9}{16} \cdot \frac{1}{4} = \frac{9}{64} = 0.140625$$
+3. **Cumulative Probability $P(Z \le 3)$**:
+   $$P(Z \le 3) = 1 - (0.75)^3 = 1 - \frac{27}{64} = \frac{37}{64} = 0.578125$$
+
+---
+
+## Implementations
+
+### 1. Binomial Distribution Verification
+
+::: {.panel-tabset group="language"}
+
+## R
+
+R provides `dbinom()` (PMF), `pbinom()` (CDF), `qbinom()` (quantile), and `rbinom()` (random draws).
+
+```{r}
+set.seed(42)
+n <- 4
+p <- 0.25
+
+# Exact manual verification
+prob_exact_2 <- dbinom(2, size = n, prob = p)
+prob_up_to_1 <- pbinom(1, size = n, prob = p)
+
+# Theoretical expectation and variance from PMF
+k_vals <- 0:n
+pmf_vals <- dbinom(k_vals, size = n, prob = p)
+e_binom <- sum(k_vals * pmf_vals)
+var_binom <- sum((k_vals - e_binom)^2 * pmf_vals)
+
+# Monte Carlo check (N = 100,000 draws)
+sim_binom <- rbinom(100000, size = n, prob = p)
+
+cat("P(X = 2):", prob_exact_2, "\n")
+cat("P(X <= 1):", prob_up_to_1, "\n")
+cat("Exact E[X]:", e_binom, "| Simulated mean:", mean(sim_binom), "\n")
+cat("Exact Var(X):", var_binom, "| Simulated var:", var(sim_binom), "\n")
+```
+
+## Python
+
+In Python, `scipy.stats.binom` exposes `.pmf()`, `.cdf()`, `.ppf()`, and `.rvs()`.
+
+```{python}
+import numpy as np
+from scipy.stats import binom
+
+rng = np.random.default_rng(42)
+n, p = 4, 0.25
+
+# Exact manual verification
+prob_exact_2_py = binom.pmf(2, n, p)
+prob_up_to_1_py = binom.cdf(1, n, p)
+
+# Theoretical expectation and variance from PMF
+k_vals = np.arange(0, n + 1)
+pmf_vals = binom.pmf(k_vals, n, p)
+e_binom_py = np.sum(k_vals * pmf_vals)
+var_binom_py = np.sum(((k_vals - e_binom_py) ** 2) * pmf_vals)
+
+# Monte Carlo check (N = 100,000 draws)
+sim_binom_py = binom.rvs(n, p, size=100000, random_state=rng)
+
+print(f"P(X = 2): {prob_exact_2_py:.7f}")
+print(f"P(X <= 1): {prob_up_to_1_py:.8f}")
+print(f"Exact E[X]: {e_binom_py:.4f} | Simulated mean: {np.mean(sim_binom_py):.4f}")
+print(f"Exact Var(X): {var_binom_py:.4f} | Simulated var: {np.var(sim_binom_py, ddof=1):.4f}")
+```
+:::
+
+### 2. Poisson Verification and Binomial–Poisson Comparison Simulation
+
+We verify the manual $Y \sim \text{Poisson}(\lambda=2)$ calculations and simulate $N = 100{,}000$ draws from $\text{Binomial}(n=1000, p=0.002)$ (where $np = 2 = \lambda$) to observe both analytical and empirical convergence to $\text{Poisson}(2)$.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+set.seed(42)
+lambda <- 2
+
+# Exact manual verification for Poisson(lambda = 2)
+prob_y_3 <- dpois(3, lambda = lambda)
+prob_y_ge_1 <- 1 - ppois(0, lambda = lambda)
+
+cat("P(Y = 3):", round(prob_y_3, 6), "\n")
+cat("P(Y >= 1):", round(prob_y_ge_1, 6), "\n")
+
+# Binomial-to-Poisson limit comparison (n = 1000, p = 0.002 => np = 2)
+n_large <- 1000
+p_small <- lambda / n_large
+k_grid <- 0:8
+
+pmf_binom <- dbinom(k_grid, size = n_large, prob = p_small)
+pmf_pois <- dpois(k_grid, lambda = lambda)
+
+sim_binom_rare <- rbinom(100000, size = n_large, prob = p_small)
+sim_freq <- sim_binom_rare |>
+  factor(levels = k_grid) |>
+  table() |>
+  prop.table() |>
+  as.numeric()
+
+comparison_r <- data.frame(
+  k = k_grid,
+  Binomial_PMF = round(pmf_binom, 5),
+  Poisson_PMF = round(pmf_pois, 5),
+  Simulated_Binomial_Freq = round(sim_freq, 5)
+)
+print(comparison_r)
+cat("Max |Binomial PMF - Poisson PMF|:", max(abs(pmf_binom - pmf_pois)), "\n")
+cat("Simulated Mean:", mean(sim_binom_rare), "| Simulated Var:", var(sim_binom_rare), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.stats import binom, poisson
+
+rng = np.random.default_rng(42)
+lambda_val = 2.0
+
+# Exact manual verification for Poisson(lambda = 2)
+prob_y_3_py = poisson.pmf(3, lambda_val)
+prob_y_ge_1_py = 1.0 - poisson.cdf(0, lambda_val)
+
+print(f"P(Y = 3): {prob_y_3_py:.6f}")
+print(f"P(Y >= 1): {prob_y_ge_1_py:.6f}")
+
+# Binomial-to-Poisson limit comparison (n = 1000, p = 0.002 => np = 2)
+n_large = 1000
+p_small = lambda_val / n_large
+k_grid = np.arange(0, 9)
+
+pmf_binom = binom.pmf(k_grid, n_large, p_small)
+pmf_pois = poisson.pmf(k_grid, lambda_val)
+
+sim_binom_rare = rng.binomial(n=n_large, p=p_small, size=100000)
+sim_freq = np.array([np.mean(sim_binom_rare == k) for k in k_grid])
+
+print(f"{'k':>2} | {'Binomial PMF':>12} | {'Poisson PMF':>11} | {'Sim Binom Freq':>14}")
+print("-" * 48)
+for k, pb, pp, sf in zip(k_grid, pmf_binom, pmf_pois, sim_freq):
+    print(f"{k:>2} | {pb:>12.5f} | {pp:>11.5f} | {sf:>14.5f}")
+
+print(f"Max |Binomial PMF - Poisson PMF|: {np.max(np.abs(pmf_binom - pmf_pois)):.6e}")
+print(f"Simulated Mean: {np.mean(sim_binom_rare):.4f} | Simulated Var: {np.var(sim_binom_rare, ddof=1):.4f}")
+```
+:::
+
+### 3. Geometric Distribution Verification
+
+Note the indexing convention carefully: `scipy.stats.geom` counts total trials $Z \in \{1, 2, \dots\}$, whereas R's `dgeom()` / `pgeom()` / `rgeom()` count failures $W = Z - 1 \in \{0, 1, 2, \dots\}$, so $Z = W + 1$ and $P(Z = k) = \text{dgeom}(k - 1, p)$.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+set.seed(42)
+p <- 0.25
+
+# R counts failures W = Z - 1, so Z = 3 corresponds to W = 2
+prob_z_3 <- dgeom(3 - 1, prob = p)
+prob_z_le_3 <- pgeom(3 - 1, prob = p)
+
+sim_z <- rgeom(100000, prob = p) + 1
+
+cat("P(Z = 3):", prob_z_3, "\n")
+cat("P(Z <= 3):", prob_z_le_3, "\n")
+cat("Theoretical E[Z]:", 1 / p, "| Simulated mean:", mean(sim_z), "\n")
+cat("Theoretical Var(Z):", (1 - p) / p^2, "| Simulated var:", var(sim_z), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.stats import geom
+
+rng = np.random.default_rng(42)
+p = 0.25
+
+# scipy.stats.geom counts total trials Z in {1, 2, ...}
+prob_z_3_py = geom.pmf(3, p)
+prob_z_le_3_py = geom.cdf(3, p)
+
+sim_z_py = geom.rvs(p, size=100000, random_state=rng)
+
+print(f"P(Z = 3): {prob_z_3_py:.6f}")
+print(f"P(Z <= 3): {prob_z_le_3_py:.6f}")
+print(f"Theoretical E[Z]: {1 / p:.4f} | Simulated mean: {np.mean(sim_z_py):.4f}")
+print(f"Theoretical Var(Z): {(1 - p) / p**2:.4f} | Simulated var: {np.var(sim_z_py, ddof=1):.4f}")
+```
+:::
+
+## References
+
+- Olav Kallenberg. *Foundations of Modern Probability*.
+

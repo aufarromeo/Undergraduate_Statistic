@@ -1,0 +1,160 @@
+
+# Introduction to Statistical Quality Control
+
+Statistical Quality Control (SQC) is the use of statistical methods to measure and improve the quality of products and services. The fundamental concept of SQC revolves around the idea that all processes exhibit some level of variability. This variability can be categorized into two types:
+
+1. **Chance Causes (Common Causes)**: Inherent variations in the process that cannot be eliminated without fundamentally changing the process.
+2. **Assignable Causes (Special Causes)**: Variations caused by external factors such as machine wear, operator error, or defective raw materials. 
+
+The primary goal of statistical process control (SPC) is to quickly detect the occurrence of assignable causes or process shifts so that corrective action may be undertaken before nonconforming units are manufactured.
+
+## Six Sigma Quality Methodology
+
+Six Sigma is a disciplined, data-driven methodology developed by Motorola in the late 1980s. Its primary objective is the systematic reduction of process variability until the product specifications are at least six standard deviations ($6\sigma$) away from the process mean. 
+
+### Mathematical Derivation of Defect Rates
+
+Let $X$ represent a key quality characteristic distributed normally as $X \sim N(\mu, \sigma^2)$. Let $LSL$ and $USL$ denote the Lower and Upper Specification Limits, respectively, centered symmetrically around the target value $T$ such that:
+$$LSL = T - k\sigma \quad \text{and} \quad USL = T + k\sigma$$
+where $k$ represents the process sigma level.
+
+#### 1. Short-Term Capability (Centered Process, $\mu = T$)
+When the process mean is perfectly centered on the target, the probability of producing a nonconforming (defective) unit is the sum of the tail probabilities:
+$$P(\text{Defect}) = P(X < LSL) + P(X > USL) = \Phi\left(\frac{LSL - \mu}{\sigma}\right) + \left[1 - \Phi\left(\frac{USL - \mu}{\sigma}\right)\right]$$
+Since $\mu = T$:
+$$P(\text{Defect}) = \Phi(-k) + [1 - \Phi(k)] = 2\Phi(-k)$$
+For a $6\sigma$ centered process ($k = 6$):
+$$P(\text{Defect}) = 2\Phi(-6) \approx 2 \times 9.866 \times 10^{-10} \approx 0.002 \text{ Parts Per Million (PPM)}$$
+
+#### 2. Long-Term Capability ($1.5\sigma$ Process Shift, $\mu = T \pm 1.5\sigma$)
+Over the long term, processes experience drift due to tool wear, ambient temperature changes, and raw material variation. Historically, Motorola established a standard shift of $\pm 1.5\sigma$ to model this long-term drift. Without loss of generality, assuming a positive shift $\mu = T + 1.5\sigma$:
+$$P(\text{Defect}) = \Phi\left(\frac{(T - k\sigma) - (T + 1.5\sigma)}{\sigma}\right) + \left[1 - \Phi\left(\frac{(T + k\sigma) - (T + 1.5\sigma)}{\sigma}\right)\right]$$
+$$P(\text{Defect}) = \Phi(-k - 1.5) + [1 - \Phi(k - 1.5)] = \Phi(-k - 1.5) + \Phi(-k + 1.5)$$
+For a $6\sigma$ process with a $1.5\sigma$ shift ($k = 6$):
+$$P(\text{Defect}) = \Phi(-7.5) + \Phi(-4.5) \approx \Phi(-4.5) \approx 3.398 \times 10^{-6} \approx 3.4 \text{ PPM}$$
+
+The following table summarizes the comparison between centered (short-term) and shifted (long-term) processes across various sigma levels:
+
+| Sigma Level ($k$) | Inside Specs (Centered %) | PPM Defective (Centered) | Inside Specs (Shifted %) | PPM Defective (Shifted) |
+|:---:|:---:|:---:|:---:|:---:|
+| $1\sigma$ | $68.27\%$ | $317,300$ | $30.23\%$ | $697,700$ |
+| $2\sigma$ | $95.45\%$ | $45,500$ | $69.13\%$ | $608,700$ |
+| $3\sigma$ | $99.73\%$ | $2,700$ | $93.32\%$ | $66,810$ |
+| $4\sigma$ | $99.9937\%$ | $63$ | $99.3790\%$ | $6,210$ |
+| $5\sigma$ | $99.999943\%$ | $0.57$ | $99.97670\%$ | $233$ |
+| $6\sigma$ | $99.9999998\%$ | $0.002$ | $99.999660\%$ | $3.4$ |
+
+### Computation of Defect Rates
+
+The following side-by-side scripts calculate the precise defect rates in parts per million (PPM) for a $6\sigma$ process under centered and shifted conditions.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Center process defect rate (PPM)
+p_centered <- 2 * pnorm(-6)
+ppm_centered <- p_centered * 1e6
+
+# Shifted process defect rate (PPM)
+p_shifted <- pnorm(-7.5) + pnorm(-4.5)
+ppm_shifted <- p_shifted * 1e6
+
+cat(sprintf("Centered PPM: %.6f\nShifted PPM: %.6f\n", ppm_centered, ppm_shifted))
+```
+
+## Python
+```{python}
+import scipy.stats as stats
+
+# Center process defect rate (PPM)
+p_centered = 2 * stats.norm.cdf(-6)
+ppm_centered = p_centered * 1e6
+
+# Shifted process defect rate (PPM)
+p_shifted = stats.norm.cdf(-7.5) + stats.norm.cdf(-4.5)
+ppm_shifted = p_shifted * 1e6
+
+print(f"Centered PPM: {ppm_centered:.6f}")
+print(f"Shifted PPM: {ppm_shifted:.6f}")
+```
+:::
+
+## Mathematical Foundation of Control Charts
+
+A control chart typically consists of:
+- A center line representing the average value of the quality characteristic.
+- An Upper Control Limit (UCL)
+- A Lower Control Limit (LCL)
+
+If $W$ is a sample statistic measuring a quality characteristic, with mean $\mu_W$ and standard deviation $\sigma_W$, the control limits are given by:
+
+$$
+UCL = \mu_W + k \sigma_W
+$$
+$$
+Center Line = \mu_W
+$$
+$$
+LCL = \mu_W - k \sigma_W
+$$
+
+where $k$ is the distance of the control limits from the center line, expressed in standard deviation units. Typically, $k=3$ is used (3-sigma limits).
+
+## Environment Setup
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+```{r}
+# Loading standard R packages for SQC
+library(qcc)
+library(dplyr)
+```
+
+## Python
+```{python}
+# Loading standard Python packages for SQC
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+```
+:::
+
+## Example: Basic Plotting of Data
+
+Consider a sequence of continuous measurements from a production line. Before calculating control limits, we often visualize the data to observe the variation over time.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+data <- rnorm(50, mean = 50, sd = 2)
+
+plot(data, type = "o", pch = 16, col = "blue", 
+     main = "Process Data", xlab = "Sample", ylab = "Measurement")
+abline(h = mean(data), col = "red", lty = 2)
+```
+
+## Python
+```{python}
+np.random.seed(42)
+data = np.random.normal(loc=50, scale=2, size=50)
+
+plt.plot(data, marker='o', linestyle='-', color='blue')
+plt.axhline(y=np.mean(data), color='red', linestyle='--')
+plt.title("Process Data")
+plt.xlabel("Sample")
+plt.ylabel("Measurement")
+plt.show()
+```
+:::
+
+## References
+
+- Douglas C. Montgomery. *Introduction to Statistical Quality Control (Eighth Edition)*.

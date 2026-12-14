@@ -1,0 +1,214 @@
+# State Space Models and Dynamic Linear Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+State Space Models (SSMs) and Dynamic Linear Models (DLMs) provide a powerful, unified framework for time series analysis. Unlike traditional models (such as ARIMA) that model the observed series directly, SSMs assume that the observed data is a noisy reflection of an underlying, unobservable (latent) state process that evolves over time.
+
+## Mathematical Foundation of Linear Gaussian State Space Models
+
+A general linear Gaussian state space model for a $q$-dimensional observation vector $\mathbf{y}_t$ and a $p$-dimensional latent state vector $\mathbf{x}_t$ is defined by a system of two equations:
+
+1.  **State Equation (Transition Equation):**
+    $$\mathbf{x}_t = \mathbf{\Phi}_t \mathbf{x}_{t-1} + \mathbf{\Upsilon}_t \mathbf{u}_t + \mathbf{w}_t, \quad \mathbf{w}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{Q}_t)$$
+    
+2.  **Observation Equation (Measurement Equation):**
+    $$\mathbf{y}_t = \mathbf{A}_t \mathbf{x}_t + \mathbf{\Gamma}_t \mathbf{u}_t + \mathbf{v}_t, \quad \mathbf{v}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{R}_t)$$
+
+where:
+- $\mathbf{\Phi}_t$ is the $p \times p$ transition matrix.
+- $\mathbf{u}_t$ is an $r \times 1$ vector of inputs or controls.
+- $\mathbf{\Upsilon}_t$ ($p \times r$) and $\mathbf{\Gamma}_t$ ($q \times r$) are control gain matrices.
+- $\mathbf{A}_t$ is the $q \times p$ design matrix.
+- $\mathbf{w}_t$ and $\mathbf{v}_t$ are independent, white Gaussian noise sequences with covariances $\mathbf{Q}_t$ ($p \times p$) and $\mathbf{R}_t$ ($q \times q$) respectively.
+- The initial state is assumed to be Gaussian: $\mathbf{x}_0 \sim \mathcal{N}(\boldsymbol{\mu}_0, \mathbf{\Sigma}_0)$, independent of $\mathbf{w}_t$ and $\mathbf{v}_t$ for all $t \ge 1$.
+
+---
+
+## Kalman Filter: Prediction and Update Cycle Derivation
+
+The goal of the Kalman Filter is to recursively estimate the distribution of the latent state $\mathbf{x}_t$ conditioned on the history of observations up to time $t$, denoted as $\mathcal{Y}_t = \{\mathbf{y}_1, \mathbf{y}_2, \dots, \mathbf{y}_t\}$.
+
+Let:
+- $\mathbf{x}_t^{t-1} = \mathbb{E}[\mathbf{x}_t \mid \mathcal{Y}_{t-1}]$ and $\mathbf{P}_t^{t-1} = \operatorname{Var}(\mathbf{x}_t \mid \mathcal{Y}_{t-1})$ be the **one-step-ahead prediction** and its covariance.
+- $\mathbf{x}_t^t = \mathbb{E}[\mathbf{x}_t \mid \mathcal{Y}_t]$ and $\mathbf{P}_t^t = \operatorname{Var}(\mathbf{x}_t \mid \mathcal{Y}_t)$ be the **filtered estimate** and its covariance.
+
+### Step 1: Time Update (Prediction)
+Using the state equation, the one-step-ahead prediction of the state at time $t$ is:
+$$\mathbf{x}_t^{t-1} = \mathbb{E}[\mathbf{\Phi}_t \mathbf{x}_{t-1} + \mathbf{\Upsilon}_t \mathbf{u}_t + \mathbf{w}_t \mid \mathcal{Y}_{t-1}]$$
+Since $\mathbf{w}_t$ has mean zero and is independent of the past, we have:
+$$\mathbf{x}_t^{t-1} = \mathbf{\Phi}_t \mathbf{x}_{t-1}^{t-1} + \mathbf{\Upsilon}_t \mathbf{u}_t$$
+
+The prior covariance is:
+$$\mathbf{P}_t^{t-1} = \mathbb{E}\left[(\mathbf{x}_t - \mathbf{x}_t^{t-1})(\mathbf{x}_t - \mathbf{x}_t^{t-1})^T \;\middle|\; \mathcal{Y}_{t-1}\right]$$
+Substitute the state equation and the predictor:
+$$\mathbf{x}_t - \mathbf{x}_t^{t-1} = \mathbf{\Phi}_t(\mathbf{x}_{t-1} - \mathbf{x}_{t-1}^{t-1}) + \mathbf{w}_t$$
+Since $\mathbf{w}_t$ is uncorrelated with $\mathbf{x}_{t-1} - \mathbf{x}_{t-1}^{t-1}$, the cross terms vanish:
+$$\mathbf{P}_t^{t-1} = \mathbf{\Phi}_t \mathbf{P}_{t-1}^{t-1} \mathbf{\Phi}_t^T + \mathbf{Q}_t$$
+
+### Step 2: Measurement Update (Correction)
+Define the **innovation** (or prediction error) $\boldsymbol{\epsilon}_t$ when the new measurement $\mathbf{y}_t$ arrives:
+$$\boldsymbol{\epsilon}_t = \mathbf{y}_t - \mathbb{E}[\mathbf{y}_t \mid \mathcal{Y}_{t-1}] = \mathbf{y}_t - \mathbf{A}_t \mathbf{x}_t^{t-1} - \mathbf{\Gamma}_t \mathbf{u}_t$$
+Substituting the observation equation, we write the innovation as:
+$$\boldsymbol{\epsilon}_t = \mathbf{A}_t(\mathbf{x}_t - \mathbf{x}_t^{t-1}) + \mathbf{v}_t$$
+The variance of the innovation, $\mathbf{\Sigma}_t$, is:
+$$\mathbf{\Sigma}_t = \operatorname{Var}(\boldsymbol{\epsilon}_t \mid \mathcal{Y}_{t-1}) = \mathbf{A}_t \mathbf{P}_t^{t-1} \mathbf{A}_t^T + \mathbf{R}_t$$
+
+Next, we calculate the conditional covariance between the state $\mathbf{x}_t$ and the innovation $\boldsymbol{\epsilon}_t$ given $\mathcal{Y}_{t-1}$:
+$$\operatorname{Cov}(\mathbf{x}_t, \boldsymbol{\epsilon}_t \mid \mathcal{Y}_{t-1}) = \mathbb{E}\left[(\mathbf{x}_t - \mathbf{x}_t^{t-1})\left(\mathbf{A}_t(\mathbf{x}_t - \mathbf{x}_t^{t-1}) + \mathbf{v}_t\right)^T \;\middle|\; \mathcal{Y}_{t-1}\right]$$
+Since $\mathbf{v}_t$ is independent of the state errors, this simplifies to:
+$$\operatorname{Cov}(\mathbf{x}_t, \boldsymbol{\epsilon}_t \mid \mathcal{Y}_{t-1}) = \mathbf{P}_t^{t-1} \mathbf{A}_t^T$$
+
+The joint conditional distribution of $\mathbf{x}_t$ and $\boldsymbol{\epsilon}_t$ given $\mathcal{Y}_{t-1}$ is Gaussian:
+$$\begin{pmatrix} \mathbf{x}_t \\ \boldsymbol{\epsilon}_t \end{pmatrix} \;\middle|\; \mathcal{Y}_{t-1} \sim \mathcal{N}\left( \begin{pmatrix} \mathbf{x}_t^{t-1} \\ \mathbf{0} \end{pmatrix}, \begin{pmatrix} \mathbf{P}_t^{t-1} & \mathbf{P}_t^{t-1} \mathbf{A}_t^T \\ \mathbf{A}_t \mathbf{P}_t^{t-1} & \mathbf{\Sigma}_t \end{pmatrix} \right)$$
+
+Using the standard conditioning rules for a multivariate normal vector, the posterior mean and variance of $\mathbf{x}_t$ given $\boldsymbol{\epsilon}_t$ are:
+$$\mathbf{x}_t^t = \mathbf{x}_t^{t-1} + \mathbf{K}_t \boldsymbol{\epsilon}_t$$
+$$\mathbf{P}_t^t = \mathbf{P}_t^{t-1} - \mathbf{K}_t \mathbf{A}_t \mathbf{P}_t^{t-1}$$
+where the **Kalman Gain** $\mathbf{K}_t$ is defined as:
+$$\mathbf{K}_t = \mathbf{P}_t^{t-1} \mathbf{A}_t^T \mathbf{\Sigma}_t^{-1} = \mathbf{P}_t^{t-1} \mathbf{A}_t^T (\mathbf{A}_t \mathbf{P}_t^{t-1} \mathbf{A}_t^T + \mathbf{R}_t)^{-1}$$
+
+---
+
+## The Kalman Smoother
+
+While filtering calculates the state estimate in real-time ($t \mid t$), smoothing uses the entire historical sequence up to time $n$ ($t \mid n$, where $t < n$). The Kalman Smoother runs *backward* starting from the final filtered state $\mathbf{x}_n^n$ and covariance $\mathbf{P}_n^n$ for $t = n, n-1, \dots, 1$:
+
+$$\mathbf{x}_{t-1}^n = \mathbf{x}_{t-1}^{t-1} + \mathbf{J}_{t-1} (\mathbf{x}_t^n - \mathbf{x}_t^{t-1})$$
+$$\mathbf{P}_{t-1}^n = \mathbf{P}_{t-1}^{t-1} + \mathbf{J}_{t-1} (\mathbf{P}_t^n - \mathbf{P}_t^{t-1}) \mathbf{J}_{t-1}^T$$
+
+where the smoother gain matrix is:
+$$\mathbf{J}_{t-1} = \mathbf{P}_{t-1}^{t-1} \mathbf{\Phi}_t^T (\mathbf{P}_t^{t-1})^{-1}$$
+
+---
+
+## Practical Implementation: Filtering and Smoothing
+
+Below, we simulate a local level (random walk plus noise) model:
+$$\begin{aligned}
+x_t &= x_{t-1} + w_t, \quad w_t \sim \mathcal{N}(0, \sigma^2_w) \\
+y_t &= x_t + v_t, \quad v_t \sim \mathcal{N}(0, \sigma^2_v)
+\end{aligned}$$
+We then apply both the Kalman Filter and the Kalman Smoother.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(dlm)
+set.seed(42)
+
+# Parameters
+n <- 100
+sigma_w <- 1.0
+sigma_v <- 2.0
+
+# Simulate state and observation processes
+true_states <- numeric(n)
+observations <- numeric(n)
+
+true_states[1] <- rnorm(1, 0, sigma_w)
+observations[1] <- true_states[1] + rnorm(1, 0, sigma_v)
+
+for (t in 2:n) {
+  true_states[t] <- true_states[t - 1] + rnorm(1, 0, sigma_w)
+  observations[t] <- true_states[t] + rnorm(1, 0, sigma_v)
+}
+
+# Define local level model
+# dV is the variance of the observation noise (R)
+# dW is the variance of the state transition noise (Q)
+mod <- dlmModPoly(order = 1, dV = sigma_v^2, dW = sigma_w^2)
+
+# Fit / run Kalman Filter
+filter_results <- dlmFilter(observations, mod)
+filtered_states <- filter_results$m[-1] # Drop the initial state m0
+
+# Run Kalman Smoother
+smooth_results <- dlmSmooth(filter_results)
+smoothed_states <- smooth_results$s[-1] # Drop the initial state s0
+
+# Compare Mean Squared Errors (MSE)
+mse_filter <- mean((true_states - filtered_states)^2)
+mse_smooth <- mean((true_states - smoothed_states)^2)
+
+cat(sprintf("Filter MSE: %.4f\nSmoother MSE: %.4f\n", mse_filter, mse_smooth))
+
+# Plot
+plot(observations, type = "p", col = "gray", pch = 16, 
+     main = "Kalman Filter vs. Kalman Smoother", ylab = "Value", xlab = "Time")
+lines(true_states, col = "black", lwd = 1.5)
+lines(filtered_states, col = "blue", lwd = 2)
+lines(smoothed_states, col = "red", lwd = 2, lty = 2)
+legend("topleft", legend = c("Observed", "True State", "Filtered", "Smoothed"),
+       col = c("gray", "black", "blue", "red"), lty = c(NA, 1, 1, 2), pch = c(16, NA, NA, NA))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+import statsmodels.api as sm
+
+np.random.seed(42)
+
+# Parameters
+n = 100
+sigma_w = 1.0
+sigma_v = 2.0
+
+# Simulate state and observation processes
+true_states = np.zeros(n)
+observations = np.zeros(n)
+
+true_states[0] = np.random.normal(0, sigma_w)
+observations[0] = true_states[0] + np.random.normal(0, sigma_v)
+
+for t in range(1, n):
+    true_states[t] = true_states[t - 1] + np.random.normal(0, sigma_w)
+    observations[t] = true_states[t] + np.random.normal(0, sigma_v)
+
+# Specify the local level model
+# In statsmodels, we can define a custom state space model or use UnobservedComponents
+model = sm.tsa.UnobservedComponents(observations, 'local level')
+
+# We fit the parameters (variances of w and v)
+# Or we can fix them using the true values. For demonstration, we fit the model.
+res = model.fit(disp=False)
+
+# Get filtered and smoothed states
+filtered_states = res.filtered_state[0]
+smoothed_states = res.smoothed_state[0]
+
+# Compute MSE
+mse_filter = np.mean((true_states - filtered_states)**2)
+mse_smooth = np.mean((true_states - smoothed_states)**2)
+print(f"Filter MSE: {mse_filter:.4f}")
+print(f"Smoother MSE: {mse_smooth:.4f}")
+
+# Plot
+plt.figure(figsize=(10, 6))
+plt.scatter(range(n), observations, color='gray', alpha=0.6, label='Observed')
+plt.plot(true_states, color='black', linewidth=1.5, label='True State')
+plt.plot(filtered_states, color='blue', linewidth=2, label='Filtered State')
+plt.plot(smoothed_states, color='red', linewidth=2, linestyle='--', label='Smoothed State')
+plt.title("Kalman Filter vs. Kalman Smoother")
+plt.xlabel("Time")
+plt.ylabel("Value")
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Shumway, R. H., & Stoffer, D. S. (2011). *Time Series Analysis and Its Applications: With R Examples* (3rd ed.). Springer.
+- Meinhold, R. J., & Singpurwalla, N. D. (1983). Understanding the Kalman Filter. *The American Statistician*, 37(2), 123-127.
+- Ansley, C. F., & Kohn, R. (1982). A geometrical derivation of the Kalman filter and smoother. *Journal of the Royal Statistical Society: Series B (Methodological)*, 44(2), 271-274.
+

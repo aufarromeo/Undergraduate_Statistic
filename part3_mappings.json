@@ -1,0 +1,533 @@
+{
+  "21": {
+    "title": "Statistical Machine Learning",
+    "subchapters": {
+      "21_00_statistical machine learning": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          1,
+          14
+        ],
+        "topics": [
+          "statistical learning",
+          "supervised vs unsupervised"
+        ]
+      },
+      "21_01_intro to machine learning": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          15,
+          58
+        ],
+        "topics": [
+          "bias-variance tradeoff",
+          "training vs test error",
+          "knn classifier"
+        ]
+      },
+      "21_02_intro to nn": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          400,
+          415
+        ],
+        "topics": [
+          "single layer perceptron",
+          "activation functions",
+          "feedforward neural networks"
+        ]
+      },
+      "21_03_nn for regression": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          416,
+          430
+        ],
+        "topics": [
+          "mean squared error loss",
+          "output activation",
+          "gradient descent"
+        ]
+      },
+      "21_04_nn for classification": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          416,
+          430
+        ],
+        "topics": [
+          "cross entropy loss",
+          "softmax activation"
+        ]
+      },
+      "21_05_svm for regression": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          340,
+          360
+        ],
+        "topics": [
+          "support vector regression SVR",
+          "epsilon-insensitive loss function"
+        ]
+      },
+      "21_06_svm for classification": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          340,
+          360
+        ],
+        "topics": [
+          "support vector classifier",
+          "maximal margin classifier",
+          "kernel trick",
+          "radial basis function RBF"
+        ]
+      },
+      "21_07_decision tree": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          303,
+          315
+        ],
+        "topics": [
+          "recursive binary splitting",
+          "gini index",
+          "entropy",
+          "tree pruning"
+        ]
+      },
+      "21_08_bagging and boosting": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          316,
+          319
+        ],
+        "topics": [
+          "bootstrap aggregation",
+          "adaboost",
+          "weak learners"
+        ]
+      },
+      "21_09_machine learning for forecasting": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          431,
+          450
+        ],
+        "topics": [
+          "time series cross validation",
+          "lag features",
+          "autoregressive machine learning"
+        ]
+      },
+      "21_10_random forest": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          320,
+          320
+        ],
+        "topics": [
+          "feature subset randomization",
+          "out-of-bag error estimation",
+          "variable importance"
+        ]
+      },
+      "21_11_gradient boosting machines": {
+        "book": "Introduction to statistical learning.pdf",
+        "pages": [
+          321,
+          324
+        ],
+        "topics": [
+          "gradient boosting algorithm",
+          "shrinkage parameter",
+          "number of trees",
+          "interaction depth"
+        ]
+      }
+    }
+  },
+  "22": {
+    "title": "Interpretable Machine Learning",
+    "subchapters": {
+      "22_00_intro to interpretable ml": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": [
+          "interpretability concept",
+          "black box models",
+          "interpretability taxonomy"
+        ]
+      },
+      "22_01_inherently interpretable models (GLM, GAM, Trees)": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": [
+          "generalized linear models",
+          "generalized additive models GAM",
+          "decision trees"
+        ]
+      },
+      "22_02_model agnostic methods (PDP, ICE, ALE)": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": [
+          "partial dependence plots PDP",
+          "individual conditional expectation ICE",
+          "accumulated local effects ALE"
+        ]
+      },
+      "22_03_local surrogate models (LIME, SHAP)": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": [
+          "local interpretable model-agnostic explanations LIME",
+          "shapley additive explanations SHAP",
+          "shapley values"
+        ]
+      }
+    }
+  },
+  "23": {
+    "title": "Data Analysis",
+    "subchapters": {
+      "23_00_end to end case studies": {
+        "book": "dean-abbott-applied-predictive-analytics_-principles-and-techniques-for-the-professional-data-analyst-wiley-2014.pdf",
+        "pages": [
+          1,
+          25
+        ],
+        "topics": [
+          "predictive modeling workflow",
+          "project definition"
+        ]
+      },
+      "23_01_feature engineering": {
+        "book": "dean-abbott-applied-predictive-analytics_-principles-and-techniques-for-the-professional-data-analyst-wiley-2014.pdf",
+        "pages": [
+          75,
+          110
+        ],
+        "topics": [
+          "feature creation",
+          "transformations",
+          "imputation",
+          "dimensionality reduction"
+        ]
+      },
+      "23_02_a-b testing and experimentation": {
+        "book": "dean-abbott-applied-predictive-analytics_-principles-and-techniques-for-the-professional-data-analyst-wiley-2014.pdf",
+        "pages": [
+          140,
+          170
+        ],
+        "topics": [
+          "hypothesis testing in production",
+          "sample size calculation",
+          "effect size"
+        ]
+      },
+      "23_03_building interactive dashboards": {
+        "book": "dean-abbott-applied-predictive-analytics_-principles-and-techniques-for-the-professional-data-analyst-wiley-2014.pdf",
+        "pages": [
+          250,
+          275
+        ],
+        "topics": [
+          "shiny in R",
+          "dash or streamlit in python",
+          "user interaction design"
+        ]
+      },
+      "23_04_model deployment": {
+        "book": "dean-abbott-applied-predictive-analytics_-principles-and-techniques-for-the-professional-data-analyst-wiley-2014.pdf",
+        "pages": [
+          280,
+          310
+        ],
+        "topics": [
+          "rest API creation",
+          "plumber in R",
+          "flask or fastapi in python",
+          "docker containerization"
+        ]
+      }
+    }
+  },
+  "24": {
+    "title": "Intro to Spatial Statistic",
+    "subchapters": {
+      "24_00_intro to spatial statistic": {
+        "book": "Spatial data analysis_ theory and practice-Robert Haining Cambridge University Press (2003).pdf",
+        "pages": [
+          1,
+          30
+        ],
+        "topics": [
+          "spatial data types",
+          "first law of geography",
+          "spatial autocorrelation"
+        ]
+      },
+      "24_01_spatial point patterns": {
+        "book": "Spatial Point Pattern Baddeley, Adrian_ Rubak, Ege_ Turner, Rolf -CHAPMAN & HALL CRC (2016).pdf",
+        "pages": [
+          65,
+          105
+        ],
+        "topics": [
+          "quadrat counting",
+          "ripley's k function",
+          "kernel density estimation of point patterns",
+          "poisson point process model"
+        ]
+      },
+      "24_02_geostatistics": {
+        "book": "Spatial data analysis_ theory and practice-Robert Haining Cambridge University Press (2003).pdf",
+        "pages": [
+          180,
+          219
+        ],
+        "topics": [
+          "variogram modeling",
+          "semivariogram",
+          "ordinary kriging",
+          "simple kriging"
+        ]
+      },
+      "24_03_areal data and disease mapping": {
+        "book": "Spatial data analysis_ theory and practice-Robert Haining Cambridge University Press (2003).pdf",
+        "pages": [
+          220,
+          260
+        ],
+        "topics": [
+          "moran's i",
+          "geary's c",
+          "spatial weight matrices",
+          "car model",
+          "sar model"
+        ]
+      },
+      "24_04_spatial regression models": {
+        "book": "Spatial data analysis_ theory and practice-Robert Haining Cambridge University Press (2003).pdf",
+        "pages": [
+          325,
+          360
+        ],
+        "topics": [
+          "spatial lag model",
+          "spatial error model",
+          "lagrange multiplier tests"
+        ]
+      },
+      "24_05_geographically weighted regression": {
+        "book": "Geographically_Weighted_Regression_The_A.pdf",
+        "pages": [
+          25,
+          60
+        ],
+        "topics": [
+          "gwr model",
+          "spatial kernels",
+          "bandwidth optimization"
+        ]
+      }
+    }
+  },
+  "25": {
+    "title": "Computational Bayesian Analysis",
+    "subchapters": {
+      "25_00_intro to bayesian analysis": {
+        "book": "Bayesian Data analysis.pdf",
+        "pages": [
+          1,
+          28
+        ],
+        "topics": [
+          "prior distribution",
+          "likelihood",
+          "posterior distribution",
+          "bayes theorem"
+        ]
+      },
+      "25_01_conjugate priors": {
+        "book": "Bayesian Data analysis.pdf",
+        "pages": [
+          29,
+          56
+        ],
+        "topics": [
+          "beta-binomial model",
+          "normal-normal model",
+          "conjugate families"
+        ]
+      },
+      "25_02_mcmc methods": {
+        "book": "Bayesian Data analysis.pdf",
+        "pages": [
+          275,
+          310
+        ],
+        "topics": [
+          "gibbs sampling",
+          "metropolis-hastings algorithm",
+          "convergence diagnostics",
+          "gelman-rubin diagnostic"
+        ]
+      },
+      "25_03_probabilistic programming": {
+        "book": "Bayesian Data analysis.pdf",
+        "pages": [
+          345,
+          370
+        ],
+        "topics": [
+          "hamiltonian monte carlo HMC",
+          "stan programming language",
+          "brms or rstan in R",
+          "pymc in python"
+        ]
+      }
+    }
+  },
+  "26": {
+    "title": "Actuarial Statistics",
+    "subchapters": {
+      "26_00_intro to actuarial statistics": {
+        "book": "Statistical Foundations of Actuarial Learning and its Applications.pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "utility theory",
+          "risk premium",
+          "insurance concepts"
+        ]
+      },
+      "26_01_loss distributions": {
+        "book": "Statistical Foundations of Actuarial Learning and its Applications.pdf",
+        "pages": [
+          35,
+          70
+        ],
+        "topics": [
+          "heavy-tailed distributions",
+          "pareto distribution",
+          "exponential distribution",
+          "maximum likelihood estimation for losses"
+        ]
+      },
+      "26_02_life contingencies and mortality tables": {
+        "book": "Statistical Foundations of Actuarial Learning and its Applications.pdf",
+        "pages": [
+          80,
+          115
+        ],
+        "topics": [
+          "life table construction",
+          "survival probabilities",
+          "present value of life annuities",
+          "life insurance policies"
+        ]
+      },
+      "26_03_generalized linear models in insurance": {
+        "book": "Statistical Foundations of Actuarial Learning and its Applications.pdf",
+        "pages": [
+          130,
+          165
+        ],
+        "topics": [
+          "claim frequency models",
+          "poisson regression",
+          "claim severity models",
+          "gamma regression",
+          "premium calculation"
+        ]
+      },
+      "26_04_ruin theory": {
+        "book": "Statistical Foundations of Actuarial Learning and its Applications.pdf",
+        "pages": [
+          180,
+          210
+        ],
+        "topics": [
+          "surplus process",
+          "cramer-lundberg model",
+          "probability of ruin",
+          "adjustment coefficient"
+        ]
+      }
+    }
+  },
+  "27": {
+    "title": "High Dimensional Statistics",
+    "subchapters": {
+      "27_00_intro to high dimensional statistics": {
+        "book": "Introduction to high dimesional statistics.pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "curse of dimensionality",
+          "sparsity assumption",
+          "high-dimensional scaling"
+        ]
+      },
+      "27_01_regularization": {
+        "book": "Introduction to high dimesional statistics.pdf",
+        "pages": [
+          25,
+          55
+        ],
+        "topics": [
+          "ridge regression",
+          "lasso regression",
+          "elastic net",
+          "coordinate descent algorithm"
+        ]
+      },
+      "27_02_sparsity and oracle properties": {
+        "book": "Introduction to high dimesional statistics.pdf",
+        "pages": [
+          60,
+          95
+        ],
+        "topics": [
+          "oracle inequalities",
+          "scad penalty",
+          "mcp penalty",
+          "sparsity estimation consistency"
+        ]
+      },
+      "27_03_post-selection inference": {
+        "book": "Introduction to high dimesional statistics.pdf",
+        "pages": [
+          100,
+          125
+        ],
+        "topics": [
+          "selective inference",
+          "sample splitting",
+          "polyhedral lemma"
+        ]
+      },
+      "27_04_false discovery rate (FDR) control": {
+        "book": "Introduction to high dimesional statistics.pdf",
+        "pages": [
+          130,
+          160
+        ],
+        "topics": [
+          "family-wise error rate FWER",
+          "bonferroni correction",
+          "benjamini-hochberg procedure",
+          "fdr control in high-dimensions"
+        ]
+      }
+    }
+  }
+}

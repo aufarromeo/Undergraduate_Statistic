@@ -1,0 +1,248 @@
+# Feature Engineering
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Introduction to Feature Engineering
+
+Feature engineering is the process of using domain knowledge to construct new predictor variables (features) from raw data to enhance the predictive power of machine learning algorithms. While sophisticated models can learn complex relationships, carefully engineered features often simplify model structures, decrease training time, and improve generalizability by explicitly exposing statistical signals.
+
+### Mathematical Foundations of Transformations
+
+#### 1. Standardization (Z-score scaling)
+Standardization centers a continuous variable around a mean of zero and scales it to have a standard deviation of one. This is critical for models sensitive to the scale of predictors (e.g., Support Vector Machines, $K$-Nearest Neighbors, and regularized linear regression like Lasso or Ridge).
+
+Given a variable $x$, the standardized value $z_i$ is computed as:
+$$
+z_i = \frac{x_i - \mu}{\sigma}
+$$
+where:
+- $\mu = \frac{1}{N} \sum_{i=1}^N x_i$ is the sample mean.
+- $\sigma = \sqrt{\frac{1}{N-1} \sum_{i=1}^N (x_i - \mu)^2}$ is the sample standard deviation.
+
+#### 2. Min-Max Scaling (Normalization)
+Min-max scaling bounds a variable within a specific closed interval, typically $[0, 1]$.
+$$
+x'_{i} = \frac{x_i - x_{\min}}{x_{\max} - x_{\min}}
+$$
+where $x_{\min}$ and $x_{\max}$ are the minimum and maximum values of the feature in the dataset.
+
+#### 3. Logarithmic and Power Transformations
+Many statistical techniques assume normality of residuals or homoscedasticity of variance. For right-skewed variables, compressing the tail can be achieved via:
+
+- **Log Transformation:**
+  $$
+  y_i = \ln(x_i + \lambda)
+  $$
+  where $\lambda$ is a shifting constant (usually $\lambda = 1$) to ensure $x_i + \lambda > 0$.
+
+- **Box-Cox Transformation:**
+  Applicable only for strictly positive data ($x_i > 0$), the Box-Cox transformation introduces a parameter $\lambda$:
+  $$
+  y_i^{(\lambda)} = \begin{cases} 
+  \frac{x_i^\lambda - 1}{\lambda} & \text{if } \lambda \neq 0 \\ 
+  \ln(x_i) & \text{if } \lambda = 0 
+  \end{cases}
+  $$
+  The optimal parameter $\hat{\lambda}$ is estimated using Maximum Likelihood Estimation (MLE) by maximizing the profile log-likelihood:
+  $$
+  L(\lambda) = -\frac{N}{2} \ln \left( \hat{\sigma}^2(\lambda) \right) + (\lambda - 1) \sum_{i=1}^N \ln(x_i)
+  $$
+  where $\hat{\sigma}^2(\lambda)$ is the sample variance of the transformed data.
+
+- **Yeo-Johnson Transformation:**
+  An extension of Box-Cox that accommodates zero and negative values:
+  $$
+  y_i^{(\lambda)} = \begin{cases}
+  \frac{(x_i + 1)^\lambda - 1}{\lambda} & \text{if } \lambda \neq 0, x_i \geq 0 \\
+  \ln(x_i + 1) & \text{if } \lambda = 0, x_i \geq 0 \\
+  -\frac{(-x_i + 1)^{2 - \lambda} - 1}{2 - \lambda} & \text{if } \lambda \neq 2, x_i < 0 \\
+  -\ln(-x_i + 1) & \text{if } \lambda = 2, x_i < 0
+  \end{cases}
+  $$
+
+#### 4. Interaction Features
+Interaction features capture multiplicative effects between two or more predictors, allowing linear models to represent non-additive behaviors.
+$$
+y = \beta_0 + \beta_1 x_1 + \beta_2 x_2 + \beta_3 (x_1 \cdot x_2) + \epsilon
+$$
+Here, the marginal effect of $x_1$ on $y$ is dependent on $x_2$:
+$$
+\frac{\partial y}{\partial x_1} = \beta_1 + \beta_3 x_2
+$$
+
+---
+
+### Categorical Encodings
+
+#### 1. One-Hot Encoding
+Converts a categorical variable with $K$ distinct categories into $K$ binary vectors (or $K-1$ vectors to avoid multicollinearity in linear models).
+$$
+\mathbf{x}_{ik} = \mathbb{I}(c_i = k) \quad \text{for } k = 1, \dots, K
+$$
+where $\mathbb{I}(\cdot)$ is the indicator function.
+
+#### 2. Target Encoding (Mean Encoding) with Additive Smoothing
+Target encoding maps each category of a qualitative feature to the mean value of the continuous or binary target variable $y$. However, categories with small sample sizes can lead to extreme estimates and severe overfitting. Additive smoothing resolves this by shrinking the category mean toward the global target mean:
+$$
+S_j = \lambda(n_j) \cdot \bar{y}_j + \left(1 - \lambda(n_j)\right) \cdot \bar{y}_{\text{global}}
+$$
+where:
+- $\bar{y}_j = \frac{1}{n_j} \sum_{i \in \text{Category } j} y_i$ is the empirical mean of the target within category $j$.
+- $n_j$ is the count of observations belonging to category $j$.
+- $\bar{y}_{\text{global}} = \frac{1}{N} \sum_{i=1}^N y_i$ is the global target mean.
+- $\lambda(n_j)$ is a smoothing weight factor bounded between $0$ and $1$, typically modeled as:
+  $$
+  \lambda(n_j) = \frac{n_j}{n_j + m}
+  $$
+  where $m > 0$ represents the smoothing parameter (a larger $m$ increases shrinkage toward the global mean).
+
+---
+
+### Step-by-Step Manual Calculation of Target Encoding
+
+Consider a small dataset containing $N = 5$ observations, a categorical variable $C \in \{A, B\}$, and a binary target variable $Y \in \{0, 1\}$.
+
+| Observation ($i$) | Category ($C$) | Target ($Y$) |
+|---|---|---|
+| 1 | A | 1 |
+| 2 | A | 0 |
+| 3 | A | 1 |
+| 4 | B | 0 |
+| 5 | B | 1 |
+
+We will calculate the target encoding for category $A$ and category $B$ using a smoothing parameter $m = 2$.
+
+1. **Calculate the global target mean ($\bar{y}_{\text{global}}$):**
+   $$
+   \bar{y}_{\text{global}} = \frac{1 + 0 + 1 + 0 + 1}{5} = \frac{3}{5} = 0.6
+   $$
+
+2. **Encode Category $A$:**
+   - Sample size $n_A = 3$ (Observations 1, 2, 3).
+   - Class mean $\bar{y}_A = \frac{1 + 0 + 1}{3} = \frac{2}{3} \approx 0.667$.
+   - Weight factor $\lambda(n_A) = \frac{n_A}{n_A + m} = \frac{3}{3 + 2} = 0.6$.
+   - Smoothed Target Value ($S_A$):
+     $$
+     S_A = \lambda(n_A) \cdot \bar{y}_A + \left(1 - \lambda(n_A)\right) \cdot \bar{y}_{\text{global}} = 0.6 \cdot \left(\frac{2}{3}\right) + (1 - 0.6) \cdot 0.6 = 0.4 + 0.24 = 0.64
+     $$
+
+3. **Encode Category $B$:**
+   - Sample size $n_B = 2$ (Observations 4, 5).
+   - Class mean $\bar{y}_B = \frac{0 + 1}{2} = 0.5$.
+   - Weight factor $\lambda(n_B) = \frac{n_B}{n_B + m} = \frac{2}{2 + 2} = 0.5$.
+   - Smoothed Target Value ($S_B$):
+     $$
+     S_B = \lambda(n_B) \cdot \bar{y}_B + \left(1 - \lambda(n_B)\right) \cdot \bar{y}_{\text{global}} = 0.5 \cdot (0.5) + (1 - 0.5) \cdot 0.6 = 0.25 + 0.30 = 0.55
+     $$
+
+---
+
+## Practical Implementation
+
+Below is the implementation of Z-score scaling, Box-Cox transformation, multiplicative interaction features, and smoothed target encoding in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(dplyr)
+
+# Create dummy data
+df <- data.frame(
+  Age = c(25, 45, 30, 50, 23),
+  Income = c(50000, 100000, 60000, 120000, 45000),
+  City = c("NY", "LA", "NY", "SF", "LA"),
+  Target = c(1, 0, 1, 0, 1)
+)
+
+# 1. Z-score scaling and Box-Cox helper
+boxcox_transform <- function(x, lambda) {
+  if (lambda == 0) {
+    return(log(x))
+  } else {
+    return((x^lambda - 1) / lambda)
+  }
+}
+
+# 2. Scale features and create interaction
+df_transformed <- df |>
+  mutate(
+    Age_scaled = (Age - mean(Age)) / sd(Age),
+    Income_scaled = (Income - mean(Income)) / sd(Income),
+    Age_Income_Interaction = Age_scaled * Income_scaled,
+    Income_BoxCox = boxcox_transform(Income, 0.5) # lambda = 0.5 (square-root scale transformation)
+  )
+
+# 3. Smoothed Target Encoding (m = 2)
+m <- 2
+global_mean <- mean(df_transformed$Target)
+
+city_stats <- df_transformed |>
+  group_by(City) |>
+  summarise(
+    n = n(),
+    mean_y = mean(Target),
+    .groups = "drop"
+  ) |>
+  mutate(
+    City_encoded = (n * mean_y + m * global_mean) / (n + m)
+  )
+
+df_final <- df_transformed |>
+  left_join(city_stats |> select(City, City_encoded), by = "City")
+
+print(df_final)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+import numpy as np
+
+# Create dummy data
+df = pd.DataFrame({
+    'Age': [25, 45, 30, 50, 23],
+    'Income': [50000, 100000, 60000, 120000, 45000],
+    'City': ['NY', 'LA', 'NY', 'SF', 'LA'],
+    'Target': [1, 0, 1, 0, 1]
+})
+
+# 1. Box-Cox transformation helper
+def boxcox_transform(x, lambd):
+    if lambd == 0:
+        return np.log(x)
+    else:
+        return (x**lambd - 1) / lambd
+
+# 2. Scale features and create interaction
+df_final = df.copy()
+df_final['Age_scaled'] = (df['Age'] - df['Age'].mean()) / df['Age'].std()
+df_final['Income_scaled'] = (df['Income'] - df['Income'].mean()) / df['Income'].std()
+df_final['Age_Income_Interaction'] = df_final['Age_scaled'] * df_final['Income_scaled']
+df_final['Income_BoxCox'] = boxcox_transform(df['Income'], 0.5)
+
+# 3. Smoothed Target Encoding (m = 2)
+m = 2
+global_mean = df['Target'].mean()
+
+city_stats = df.groupby('City')['Target'].agg(n='count', mean_y='mean')
+city_stats['City_encoded'] = (city_stats['n'] * city_stats['mean_y'] + m * global_mean) / (city_stats['n'] + m)
+
+df_final = df_final.merge(city_stats[['City_encoded']], left_on='City', right_index=True, how='left')
+
+print(df_final)
+```
+:::
+
+## References
+
+- Max Kuhn, Kjell Johnson. *Applied Predictive Modeling*.
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning*.
+- Dean Abbott. *Applied Predictive Analytics*.

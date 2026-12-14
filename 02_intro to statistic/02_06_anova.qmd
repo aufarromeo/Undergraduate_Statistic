@@ -1,0 +1,145 @@
+# Analysis of Variance (ANOVA)
+
+Analysis of Variance (ANOVA) is a statistical technique used to compare the means of three or more groups. This chapter presents the mathematical derivation of the One-Way ANOVA F-test, the proof of sum of squares partition, step-by-step manual calculations, and implementations.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(tidyverse)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Derivation of One-Way ANOVA
+
+Let $Y_{ij}$ represent the $j$-th observation from the $i$-th group, where $i = 1, \ldots, k$ (number of groups) and $j = 1, \ldots, n_i$ (sample size of group $i$). The total sample size is $N = \sum_{i=1}^k n_i$.
+
+We assume the cell means model:
+$$Y_{ij} = \mu_i + \epsilon_{ij}, \quad \epsilon_{ij} \stackrel{iid}{\sim} N(0, \sigma^2)$$
+We test the null hypothesis that all group means are equal:
+$$H_0: \mu_1 = \mu_2 = \dots = \mu_k = \mu \quad \text{vs} \quad H_1: \text{at least one group mean is different}$$
+
+### 1. Partition of Sum of Squares (Proof of $\text{SST} = \text{SSB} + \text{SSE}$)
+
+Let $\bar{Y}_{i\cdot} = \frac{1}{n_i} \sum_{j=1}^{n_i} Y_{ij}$ be the mean of group $i$, and $\bar{Y}_{\cdot\cdot} = \frac{1}{N} \sum_{i=1}^k \sum_{j=1}^{n_i} Y_{ij}$ be the grand mean.
+The Total Sum of Squares (SST) represents the total variation in the data:
+$$\text{SST} = \sum_{i=1}^k \sum_{j=1}^{n_i} (Y_{ij} - \bar{Y}_{\cdot\cdot})^2$$
+We can rewrite the deviation as:
+$$(Y_{ij} - \bar{Y}_{\cdot\cdot}) = (Y_{ij} - \bar{Y}_{i\cdot}) + (\bar{Y}_{i\cdot} - \bar{Y}_{\cdot\cdot})$$
+Squaring and summing both sides:
+$$\text{SST} = \sum_{i=1}^k \sum_{j=1}^{n_i} \left[ (Y_{ij} - \bar{Y}_{i\cdot}) + (\bar{Y}_{i\cdot} - \bar{Y}_{\cdot\cdot}) \right]^2$$
+$$\text{SST} = \sum_{i=1}^k \sum_{j=1}^{n_i} (Y_{ij} - \bar{Y}_{i\cdot})^2 + \sum_{i=1}^k \sum_{j=1}^{n_i} (\bar{Y}_{i\cdot} - \bar{Y}_{\cdot\cdot})^2 + 2 \sum_{i=1}^k \sum_{j=1}^{n_i} (Y_{ij} - \bar{Y}_{i\cdot})(\bar{Y}_{i\cdot} - \bar{Y}_{\cdot\cdot})$$
+
+Examine the cross-product term:
+$$2 \sum_{i=1}^k (\bar{Y}_{i\cdot} - \bar{Y}_{\cdot\cdot}) \left[ \sum_{j=1}^{n_i} (Y_{ij} - \bar{Y}_{i\cdot}) \right]$$
+Since $\sum_{j=1}^{n_i} (Y_{ij} - \bar{Y}_{i\cdot}) = n_i\bar{Y}_{i\cdot} - n_i\bar{Y}_{i\cdot} = 0$, the cross-product term is zero.
+Therefore:
+$$\text{SST} = \sum_{i=1}^k \sum_{j=1}^{n_i} (Y_{ij} - \bar{Y}_{i\cdot})^2 + \sum_{i=1}^k n_i (\bar{Y}_{i\cdot} - \bar{Y}_{\cdot\cdot})^2$$
+$$\implies \text{SST} = \text{SSE} + \text{SSB}$$
+where:
+*   $\text{SSB} = \sum_{i=1}^k n_i (\bar{Y}_{i\cdot} - \bar{Y}_{\cdot\cdot})^2$ is the Between-Group Sum of Squares (Treatment Sum of Squares).
+*   $\text{SSE} = \sum_{i=1}^k \sum_{j=1}^{n_i} (Y_{ij} - \bar{Y}_{i\cdot})^2$ is the Within-Group (Error) Sum of Squares.
+
+---
+
+### 2. Mean Squares and F-Statistic
+
+To obtain unbiased variance estimators, we divide the sums of squares by their respective degrees of freedom:
+*   **Mean Square Between (MSB)**: $\text{MSB} = \frac{\text{SSB}}{k - 1}$
+*   **Mean Square Error (MSE)**: $\text{MSE} = \frac{\text{SSE}}{N - k}$
+
+Under $H_0$, both $\text{MSB}$ and $\text{MSE}$ are unbiased estimators of the common error variance $\sigma^2$:
+$$E[\text{MSE}] = \sigma^2$$
+$$E[\text{MSB}] = \sigma^2 + \frac{1}{k-1}\sum_{i=1}^k n_i (\mu_i - \bar{\mu})^2$$
+
+Since $\frac{\text{SSB}}{\sigma^2} \sim \chi^2_{k-1}$ and $\frac{\text{SSE}}{\sigma^2} \sim \chi^2_{N-k}$ are independent, their ratio forms the F-statistic:
+$$F = \frac{\text{MSB}}{\text{MSE}} = \frac{\text{SSB}/(k-1)}{\text{SSE}/(N-k)} \sim F_{k-1, N-k} \quad \text{under } H_0$$
+
+If $H_0$ is false, $E[\text{MSB}] > \sigma^2$, leading to a larger $F$-value, which falls in the rejection region.
+
+---
+
+## Step-by-Step Manual Calculations
+
+Let's conduct a One-Way ANOVA manually for:
+*   Group A: $\{8, 9, 10\}$, $n_1=3$
+*   Group B: $\{4, 5, 6\}$, $n_2=3$
+*   Group C: $\{12, 13, 14\}$, $n_3=3$
+with $k=3$ groups and $N=9$ total observations.
+
+1.  **Group Means**:
+    *   $\bar{y}_{1\cdot} = \frac{8+9+10}{3} = 9.0$
+    *   $\bar{y}_{2\cdot} = \frac{4+5+6}{3} = 5.0$
+    *   $\bar{y}_{3\cdot} = \frac{12+13+14}{3} = 13.0$
+2.  **Grand Mean**:
+    $$\bar{y}_{\cdot\cdot} = \frac{9.0 + 5.0 + 13.0}{3} = 9.0$$
+3.  **Sum of Squares Between (SSB)**:
+    $$\text{SSB} = 3(9.0 - 9.0)^2 + 3(5.0 - 9.0)^2 + 3(13.0 - 9.0)^2 = 3(0) + 3(16) + 3(16) = 96.0$$
+4.  **Sum of Squares Within (SSE)**:
+    *   Group A: $(8-9)^2 + (9-9)^2 + (10-9)^2 = 1 + 0 + 1 = 2$.
+    *   Group B: $(4-5)^2 + (5-5)^2 + (6-5)^2 = 1 + 0 + 1 = 2$.
+    *   Group C: $(12-13)^2 + (13-13)^2 + (14-13)^2 = 1 + 0 + 1 = 2$.
+    $$\text{SSE} = 2 + 2 + 2 = 6.0$$
+5.  **ANOVA Table calculation**:
+    *   $\text{df}_{\text{between}} = 3 - 1 = 2$
+    *   $\text{df}_{\text{within}} = 9 - 3 = 6$
+    *   $\text{MSB} = \frac{96.0}{2} = 48.0$
+    *   $\text{MSE} = \frac{6.0}{6} = 1.0$
+    *   **F-Statistic**:
+        $$F = \frac{48.0}{1.0} = 48.0$$
+
+---
+
+## Code Implementation
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Create dataframe
+df <- data.frame(
+  score = c(8, 9, 10, 4, 5, 6, 12, 13, 14),
+  group = factor(rep(c("A", "B", "C"), each = 3))
+)
+
+# Fit ANOVA
+anova_res <- aov(score ~ group, data = df)
+
+# Display ANOVA Table
+summary(anova_res)
+
+# Tukey HSD Post-hoc
+TukeyHSD(anova_res)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+import scipy.stats as stats
+import statsmodels.api as sm
+from statsmodels.formula.api import ols
+from statsmodels.stats.multicomp import pairwise_tukeyhsd
+
+# Create DataFrame
+df_py = pd.DataFrame({
+    'score': [8, 9, 10, 4, 5, 6, 12, 13, 14],
+    'group': ['A', 'A', 'A', 'B', 'B', 'B', 'C', 'C', 'C']
+})
+
+# statsmodels ANOVA
+model = ols('score ~ C(group)', data=df_py).fit()
+anova_table = sm.stats.anova_lm(model, typ=1)
+print("ANOVA Table:\n", anova_table, "\n")
+
+# Tukey HSD Post-hoc
+tukey = pairwise_tukeyhsd(endog=df_py['score'], groups=df_py['group'], alpha=0.05)
+print(tukey)
+```
+:::
+
+## References
+
+- Wasserman, L. *All of Statistics: A Concise Course in Statistical Inference*. Springer. (Chapter 13: Linear Regression - related to ANOVA linear formulation).
+- Montgomery, D. C. *Design and Analysis of Experiments (Tenth Edition)*. John Wiley & Sons.

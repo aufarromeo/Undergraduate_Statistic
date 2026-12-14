@@ -1,0 +1,99 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Ensemble Methods: Bagging and Boosting
+
+Decision trees suffer from high variance. Ensemble methods combine multiple trees to produce a single predictive model with improved accuracy and stability.
+
+## Bagging (Bootstrap Aggregation)
+
+Bagging (Bootstrap Aggregation) is a variance reduction technique. Suppose we have $B$ bootstrapped training datasets, and we train a model $\hat{f}^{*b}(x)$ on each $b$-th dataset. The bagged predictor is defined as:
+$$ \hat{f}_{\text{bag}}(x) = \frac{1}{B} \sum_{b=1}^{B} \hat{f}^{*b}(x) $$
+
+For classification, the final prediction is obtained via majority voting among the $B$ models.
+
+### Mathematical Derivation of Variance Reduction
+Suppose we have $B$ identically distributed (but not necessarily independent) predictors, each with variance $\sigma^2$. Let the pairwise correlation between any two predictors be $\rho > 0$. The variance of the aggregated ensemble predictor $\hat{f}_{\text{bag}}(x) = \frac{1}{B}\sum_{b=1}^B \hat{f}^{*b}(x)$ is:
+$$ \text{Var}\left( \hat{f}_{\text{bag}}(x) \right) = \text{Var}\left( \frac{1}{B} \sum_{b=1}^B \hat{f}^{*b}(x) \right) $$
+$$ = \frac{1}{B^2} \left[ \sum_{b=1}^B \text{Var}\left(\hat{f}^{*b}(x)\right) + \sum_{b \neq c} \text{Cov}\left(\hat{f}^{*b}(x), \hat{f}^{*c}(x)\right) \right] $$
+$$ = \frac{1}{B^2} \left[ B\sigma^2 + B(B-1)\rho\sigma^2 \right] $$
+$$ = \rho\sigma^2 + \frac{1-\rho}{B}\sigma^2 $$
+
+As the number of trees $B \to \infty$, the second term $\frac{1-\rho}{B}\sigma^2$ approaches $0$. The variance of the ensemble is therefore bounded by:
+$$ \lim_{B \to \infty} \text{Var}\left( \hat{f}_{\text{bag}}(x) \right) = \rho\sigma^2 $$
+
+This shows that the variance reduction is strictly limited by the pairwise correlation $\rho$. To achieve lower variance, we must reduce the correlation $\rho$ between the individual trees.
+
+## Random Forests
+
+Random Forests improve upon bagging by **decorrelating** the trees. As in bagging, a collection of decision trees is grown on bootstrapped samples. However, when building these trees, each time a split is considered, a random sample of $m$ features is selected as candidates from the full set of $p$ features (typically $m \approx \sqrt{p}$ for classification and $m \approx p/3$ for regression).
+
+By forcing trees to split on different subsets of features, we reduce the pairwise correlation $\rho$ between trees. According to the variance formula:
+$$ \text{Var}\left( \hat{f}_{\text{bag}}(x) \right) = \rho\sigma^2 + \frac{1-\rho}{B}\sigma^2 $$
+reducing $\rho$ directly decreases the ensemble's variance, leading to improved generalization.
+
+## Boosting
+
+Unlike bagging, where trees are built in parallel, boosting is an iterative, sequential process. Each tree is grown to fit the information that the current ensemble has failed to capture.
+
+For a regression problem with a training dataset $\mathcal{D} = \{(x_i, y_i)\}_{i=1}^n$:
+1.  Initialize the model: $\hat{f}(x) = 0$ (or the sample mean $\bar{y}$).
+2.  For $b = 1, \dots, B$:
+    a.  Compute the residuals: $r_i = y_i - \hat{f}(x_i)$ for $i = 1, \dots, n$.
+    b.  Fit a shallow decision tree $\hat{f}^b(x)$ to the residuals $r_i$ (treating $r_i$ as the target).
+    c.  Update the ensemble:
+        $$ \hat{f}(x) \leftarrow \hat{f}(x) + \lambda \hat{f}^b(x) $$
+        where $\lambda$ is the learning rate (shrinkage parameter, $0 < \lambda \le 1$).
+
+By fitting trees to the residuals, boosting slowly adapts the ensemble model in the regions where the predictions are poor.
+
+## Implementation Example: Random Forest
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| warning: false
+#| message: false
+library(randomForest)
+
+data(iris)
+set.seed(42)
+
+# Fit Random Forest
+rf_model <- randomForest(Species ~ ., data = iris, ntree = 100, mtry = 2)
+
+# Predict
+preds <- predict(rf_model, iris)
+acc <- mean(preds == iris$Species)
+print(paste("Random Forest Accuracy:", round(acc, 4)))
+```
+
+## Python
+```{python}
+from sklearn.datasets import load_iris
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score
+
+iris = load_iris()
+X, y = iris.data, iris.target
+
+# Fit Random Forest
+rf = RandomForestClassifier(n_estimators=100, max_features='sqrt', random_state=42)
+rf.fit(X, y)
+
+# Predict
+preds = rf.predict(X)
+acc = accuracy_score(y, preds)
+print(f"Random Forest Accuracy: {acc:.4f}")
+```
+:::
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

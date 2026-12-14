@@ -1,0 +1,169 @@
+# Advanced Architectures
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+While early CNNs like LeNet and AlexNet laid the groundwork for deep learning in computer vision, their relatively shallow architectures struggled with highly complex image datasets. Going deeper, however, introduces the **vanishing/exploding gradient problem**, where gradients wither or blow up during backpropagation, halting learning.
+
+Advanced architectures address these issues using key innovations: **Residual Networks (ResNets)** introduce identity paths; **MobileNets** reformulate convolutions for mobile-friendly efficiency; and **Vision Transformers (ViTs)** apply self-attention to image grids.
+
+### Residual Block and Mappings (ResNet)
+
+The core innovation of ResNet (He et al., 2016) is the **residual block**. Instead of expecting a stack of layers to learn the underlying mapping $H(\mathbf{x})$ directly, ResNet forces them to learn a residual mapping $F(\mathbf{x}) = H(\mathbf{x}) - \mathbf{x}$. The original mapping is reconstructed as:
+$$ H(\mathbf{x}) = F(\mathbf{x}) + \mathbf{x} $$
+where the addition $+ \mathbf{x}$ is implemented via a "shortcut" or "skip connection" that bypasses the convolutional layers.
+The output of the block before the final ReLU activation is:
+$$ \mathbf{y} = F(\mathbf{x}; \{W_i\}) + \mathbf{x} $$
+
+**Dimension Projection Shortcut**:
+If the spatial dimensions or the number of channels of $F(\mathbf{x})$ differ from $\mathbf{x}$ (e.g., when using a stride $>1$ or increasing the channel count), a simple element-wise addition is impossible. In this case, a projection shortcut is used:
+$$ \mathbf{y} = F(\mathbf{x}; \{W_i\}) + \mathbf{W}_s \mathbf{x} $$
+where $\mathbf{W}_s$ is a learnable projection matrix (implemented as a $1 \times 1$ convolution with matching channels and stride) used to project $\mathbf{x}$ into the output space of $F$.
+
+### Depthwise Separable Convolutions (MobileNet)
+
+To build efficient models for mobile and embedded devices, **MobileNet** (Howard et al., 2017) factorizes a standard convolution into a **depthwise separable convolution** consisting of two layers:
+1. **Depthwise Convolution**: Applies a single spatial filter of size $D_k \times D_k$ to each input channel independently (no cross-channel interaction).
+2. **Pointwise Convolution**: Applies a standard $1 \times 1$ convolution to project the output channels of the depthwise convolution into a new space of $C_{\text{out}}$ channels.
+
+**Computational and Parameter Cost Comparison**:
+Let $C_{\text{in}}$ be input channels, $C_{\text{out}}$ be output channels, $D_k$ be kernel size, and $D_o$ be output feature map height/width.
+- **Standard Convolution parameters**:
+  $$ P_{\text{std}} = D_k^2 \cdot C_{\text{in}} \cdot C_{\text{out}} $$
+- **Depthwise Separable Convolution parameters**:
+  $$ P_{\text{dwise}} = D_k^2 \cdot C_{\text{in}} + C_{\text{in}} \cdot C_{\text{out}} $$
+- **Parameter Reduction Ratio**:
+  $$ \text{Ratio} = \frac{P_{\text{dwise}}}{P_{\text{std}}} = \frac{D_k^2 \cdot C_{\text{in}} + C_{\text{in}} \cdot C_{\text{out}}}{D_k^2 \cdot C_{\text{in}} \cdot C_{\text{out}}} = \frac{1}{C_{\text{out}}} + \frac{1}{D_k^2} $$
+
+**Manual Step-by-Step Parameter Calculation**:
+Suppose we have an input feature map with $C_{\text{in}} = 64$ channels, and we want to produce $C_{\text{out}} = 128$ output channels using a kernel size $D_k = 3$.
+1. **Calculate Standard Convolution Parameters**:
+   $$ P_{\text{std}} = 3^2 \times 64 \times 128 = 9 \times 64 \times 128 = 73,728 \text{ parameters} $$
+2. **Calculate Depthwise Separable Convolution Parameters**:
+   - Depthwise layer: $3^2 \times 64 = 576$ parameters
+   - Pointwise layer: $1 \times 1 \times 64 \times 128 = 8,192$ parameters
+   - Total: $P_{\text{dwise}} = 576 + 8,192 = 8,768$ parameters
+3. **Compare the Ratio**:
+   $$ \text{Ratio} = \frac{8,768}{73,728} \approx 0.1189 $$
+Thus, depthwise separable convolution achieves a reduction of $\approx 88.1\%$ in parameters and computational load compared to standard convolution.
+
+### Vision Transformers (ViT)
+
+The **Vision Transformer (ViT)** (Dosovitskiy et al., 2020) adapts the self-attention architecture of Transformers directly to image classification tasks:
+1. **Patch Embedding**: An image $\mathbf{X} \in \mathbb{R}^{H \times W \times C}$ is split into a sequence of $N$ non-overlapping patches $\mathbf{x}_p \in \mathbb{R}^{N \times (P^2 \cdot C)}$, where $P \times P$ is the patch resolution, and $N = (H \cdot W) / P^2$ is the sequence length.
+2. **Linear Projection and CLS Token**: Each patch is flattened and linearly projected into a vector of dimension $D$ using a learnable projection matrix $\mathbf{E} \in \mathbb{R}^{(P^2 \cdot C) \times D}$. A learnable class token $\mathbf{x}_{\text{class}} \in \mathbb{R}^{1 \times D}$ is prepended, and positional embeddings $\mathbf{E}_{\text{pos}} \in \mathbb{R}^{(N+1) \times D}$ are added to retain spatial structure:
+   $$ \mathbf{z}_0 = \left[ \mathbf{x}_{\text{class}}; \mathbf{x}_p^1 \mathbf{E}; \mathbf{x}_p^2 \mathbf{E}; \dots; \mathbf{x}_p^N \mathbf{E} \right] + \mathbf{E}_{\text{pos}} $$
+3. **Transformer Encoder**: The sequence is passed through $L$ Transformer layers:
+   $$ \mathbf{z}'_l = \text{MultiHeadAttention}(\text{LayerNorm}(\mathbf{z}_{l-1})) + \mathbf{z}_{l-1} $$
+   $$ \mathbf{z}_l = \text{MLP}(\text{LayerNorm}(\mathbf{z}'_l)) + \mathbf{z}'_l $$
+4. **Classification Head**: The class token output $\mathbf{z}_L^0$ is mapped to label predictions via a classification head:
+   $$ y = \text{softmax}(\text{MLP}(\mathbf{z}_L^0)) $$
+
+### Inception Modules
+
+Inception networks utilize multiple filter sizes (e.g., $1\times1$, $3\times3$, $5\times5$) and pooling operations in parallel within the same block. The results are concatenated along the channel dimension. This enables the network to capture spatial features at various scales simultaneously.
+
+To manage computational cost, Inception utilizes $1\times1$ convolutions as dimensionality reduction modules to compress the number of channels before applying computationally expensive $3\times3$ or $5\times5$ convolutions.
+
+
+## Manual Calculation: Residual Block Output
+
+Let $x = \begin{bmatrix} 2 & -1 \\ 0 & 3 \end{bmatrix}$. 
+Assume $F(x)$ represents a linear transformation followed by ReLU:
+$F(x) = \text{ReLU}(x \cdot W)$ where $W = \begin{bmatrix} 1 & 0 \\ -1 & 1 \end{bmatrix}$.
+
+Step 1: Compute the linear mapping
+$$
+x \cdot W = \begin{bmatrix} 2 & -1 \\ 0 & 3 \end{bmatrix} \begin{bmatrix} 1 & 0 \\ -1 & 1 \end{bmatrix} = \begin{bmatrix} 2(1) + (-1)(-1) & 2(0) + (-1)(1) \\ 0(1) + 3(-1) & 0(0) + 3(1) \end{bmatrix} = \begin{bmatrix} 3 & -1 \\ -3 & 3 \end{bmatrix}
+$$
+
+Step 2: Apply Activation for $F(x)$
+$$
+F(x) = \text{ReLU}\left(\begin{bmatrix} 3 & -1 \\ -3 & 3 \end{bmatrix}\right) = \begin{bmatrix} 3 & 0 \\ 0 & 3 \end{bmatrix}
+$$
+
+Step 3: Add the residual connection $x$
+$$
+H(x) = F(x) + x = \begin{bmatrix} 3 & 0 \\ 0 & 3 \end{bmatrix} + \begin{bmatrix} 2 & -1 \\ 0 & 3 \end{bmatrix} = \begin{bmatrix} 5 & -1 \\ 0 & 6 \end{bmatrix}
+$$
+
+Step 4: Final ReLU
+$$
+y = \text{ReLU}(H(x)) = \text{ReLU}\left(\begin{bmatrix} 5 & -1 \\ 0 & 6 \end{bmatrix}\right) = \begin{bmatrix} 5 & 0 \\ 0 & 6 \end{bmatrix}
+$$
+
+## Implementation
+
+Below is a simulation of the manual calculation of a residual connection in both R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Define input x and weight matrix W
+x <- matrix(c(2, 0, -1, 3), nrow = 2, ncol = 2)
+W <- matrix(c(1, -1, 0, 1), nrow = 2, ncol = 2)
+
+# Define ReLU function
+relu <- function(mat) {
+  pmax(mat, 0)
+}
+
+# Step 1: Linear mapping
+linear_map <- x %*% W
+
+# Step 2: F(x) mapping
+F_x <- relu(linear_map)
+
+# Step 3: Add residual connection
+H_x <- F_x + x
+
+# Step 4: Final output
+y <- relu(H_x)
+
+cat("Residual Block Output:\n")
+print(y)
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Define input x and weight matrix W
+x = np.array([[2, -1],
+              [0,  3]])
+W = np.array([[ 1,  0],
+              [-1,  1]])
+
+# Define ReLU function
+def relu(mat):
+    return np.maximum(mat, 0)
+
+# Step 1: Linear mapping
+linear_map = x @ W
+
+# Step 2: F(x) mapping
+F_x = relu(linear_map)
+
+# Step 3: Add residual connection
+H_x = F_x + x
+
+# Step 4: Final output
+y = relu(H_x)
+
+print("Residual Block Output:")
+print(y)
+```
+:::
+
+## References
+
+- Simon J.D. Prince. *Computer vision: models, learning and inference*.

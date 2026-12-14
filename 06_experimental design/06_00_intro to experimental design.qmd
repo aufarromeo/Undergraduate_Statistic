@@ -1,0 +1,28 @@
+# Introduction to Experimental Design
+
+Design of Experiments (DoE) is a systematic, rigorous approach to engineering problem-solving that applies principles and techniques at the data collection stage to ensure the generation of valid, defensible, and supportable engineering conclusions.
+
+Unlike observational studies (where we simply record data as it naturally occurs), an experiment involves deliberately changing one or more process variables (or factors) in order to observe the effect the changes have on one or more response variables.
+
+## The Three Basic Principles
+
+Sir Ronald A. Fisher pioneered these three principles in the 1920s:
+
+1. **Randomization**: The allocation of the experimental material and the order in which the individual runs or trials of the experiment are to be performed are randomly determined. Statistical methods require that the observations (or errors) be independently distributed random variables. Randomization usually makes this assumption valid.
+2. **Replication**: An independent repeat run of each factor combination. Replication allows the experimenter to obtain an estimate of the experimental error, which becomes a basic unit of measurement for determining whether observed differences in the data are really statistically different.
+3. **Blocking**: A technique used to increase the precision of an experiment. A block is a portion of the experimental material that should be more homogeneous than the entire set of material. Blocking involves making comparisons among the conditions of interest within each block. 
+
+## Experimental Guidelines
+
+A well-designed experiment typically follows these steps:
+1. Recognition of and statement of the problem.
+2. Selection of the response variable.
+3. Choice of factors, levels, and ranges.
+4. Choice of experimental design.
+5. Performing the experiment.
+6. Statistical analysis of the data.
+7. Conclusions and recommendations.
+
+## References
+
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.

@@ -1,0 +1,197 @@
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Sparsity and Oracle Properties
+
+In high-dimensional settings, we often rely on the assumption of **sparsity**—the idea that only a small subset of the $p$ variables, let's call it $s$ where $s \ll p$, are actually relevant to the model. The remaining $p - s$ variables have a true coefficient of zero.
+
+## Oracle Property
+
+An estimator possesses the **oracle property** if it performs asymptotically as well as if an "oracle" had told us the true active set (the exact non-zero variables) in advance. Specifically, an oracle estimator $\hat{\beta}$ satisfies two conditions:
+
+1. **Selection Consistency**: It correctly identifies the set of non-zero coefficients with a probability tending to 1 as $n \to \infty$. Mathematically, $P(\{j : \hat{\beta}_j \neq 0\} = \{j : \beta_j \neq 0\}) \to 1$.
+2. **Asymptotic Normality**: The non-zero estimates share the same asymptotic normal distribution as the OLS estimates that would be obtained if the true support were known beforehand.
+
+Standard Lasso does *not* possess the oracle property because the same penalty parameter $\lambda$ is applied to all coefficients, causing a systematic bias (over-shrinkage) for large true coefficients.
+
+## Non-Convex and Adaptive Penalties
+
+To resolve the bias issue of the standard Lasso and achieve oracle properties, statisticians have introduced adaptive weighting and non-convex penalties.
+
+### 1. Adaptive Lasso
+
+Zou (2006) introduced the **Adaptive Lasso**, which penalizes coefficients differently by applying adaptive weights:
+$$ \hat{\beta}^{\text{adapt}} = \arg\min_{\beta} \left\{ \frac{1}{2n} \|y - X\beta\|_2^2 + \lambda \sum_{j=1}^p \hat{w}_j |\beta_j| \right| $$
+where the weights are:
+$$ \hat{w}_j = \frac{1}{|\hat{\beta}_j^{\text{init}}|^\gamma} $$
+Here, $\hat{\beta}^{\text{init}}$ is a consistent initial estimator (e.g., Ridge or standard Lasso) and $\gamma > 0$ is a tuning parameter (typically $\gamma = 1$).
+* **Intuition**: If $\beta_j^* \neq 0$, then as $n \to \infty$, $\hat{\beta}_j^{\text{init}} \to \beta_j^* \neq 0$, meaning the weight $\hat{w}_j \to 1/|\beta_j^*|^\gamma < \infty$, and the penalty on $\beta_j$ is bounded. If $\beta_j^* = 0$, then $\hat{\beta}_j^{\text{init}} \to 0$, leading to $\hat{w}_j \to \infty$, which aggressively drives $\hat{\beta}_j$ to exactly zero.
+
+---
+
+### 2. SCAD (Smoothly Clipped Absolute Deviation) Penalty
+
+Proposed by Fan and Li (2001), the SCAD penalty is a non-convex penalty designed to be symmetric and differentiable except at zero.
+
+#### Penalty Derivative
+Instead of defining the penalty function directly, it is most intuitively described by its derivative:
+$$ p_\lambda'(|\beta|) = \lambda \left[ \mathbb{I}(|\beta| \le \lambda) + \frac{(a\lambda - |\beta|)_+}{(a-1)\lambda} \mathbb{I}(|\beta| > \lambda) \right] \quad \text{for some } a > 2 $$
+where a standard choice is $a = 3.7$.
+
+#### Integrated Penalty Function
+Integrating the derivative yields the SCAD penalty function:
+$$
+p_\lambda(\beta) = \begin{cases}
+\lambda |\beta| & \text{if } |\beta| \le \lambda \\
+\frac{-\beta^2 + 2a\lambda |\beta| - \lambda^2}{2(a-1)} & \text{if } \lambda < |\beta| \le a\lambda \\
+\frac{\lambda^2(a+1)}{2} & \text{if } |\beta| > a\lambda
+\end{cases}
+$$
+
+* **Oracle Behavior**: For small coefficients ($|\beta| \le \lambda$), it behaves like Lasso, inducing sparsity. For large coefficients ($|\beta| > a\lambda$), the derivative of the penalty becomes $0$, meaning large coefficients are not shrunk at all, eliminating Lasso's systematic bias.
+
+---
+
+### 3. MCP (Minimax Concave Penalty)
+
+Proposed by Zhang (2010), MCP is another non-convex penalty designed to reduce bias more quickly than SCAD.
+
+#### Penalty Derivative
+$$ p_\lambda'(|\beta|) = \left( \lambda - \frac{1}{a} |\beta| \right)_+ \quad \text{for } a > 1 $$
+where a typical choice is $a = 3$.
+
+#### Integrated Penalty Function
+$$
+p_\lambda(\beta) = \begin{cases}
+\lambda |\beta| - \frac{\beta^2}{2a} & \text{if } |\beta| \le a\lambda \\
+\frac{1}{2} a \lambda^2 & \text{if } |\beta| > a\lambda
+\end{cases}
+$$
+
+MCP relaxes the penalization rate on larger coefficients much faster than SCAD. Once $|\beta| > a\lambda$, the penalty derivative becomes flat, meaning no further shrinkage is applied to large signals.
+
+## Implementing Oracle Penalties
+
+We fit Adaptive Lasso, SCAD, and MCP to a simulated high-dimensional dataset. In R, SCAD and MCP are fitted using the `ncvreg` package. In Python, we define the non-convex penalties and solve the objectives using numerical optimization.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+library(glmnet)
+library(ncvreg)
+
+set.seed(99)
+n <- 100
+p <- 200
+X <- matrix(rnorm(n * p), n, p)
+beta_true <- c(3, 3, 3, rep(0, p - 3))
+y <- X %*% beta_true + rnorm(n)
+
+# 1. Adaptive Lasso
+cv_ridge <- cv.glmnet(X, y, alpha = 0)
+beta_init <- as.vector(coef(cv_ridge, s = cv_ridge$lambda.min))[-1]
+penalty_factor <- 1 / (abs(beta_init) ^ 1)
+cv_adapt <- cv.glmnet(X, y, alpha = 1, penalty.factor = penalty_factor)
+adapt_coef <- coef(cv_adapt, s = cv_adapt$lambda.min) |> as.vector()
+
+# 2. SCAD (using ncvreg)
+fit_scad <- cv.ncvreg(X, y, penalty = "SCAD")
+scad_coef <- coef(fit_scad, s = "lambda.min") |> as.vector()
+
+# 3. MCP (using ncvreg)
+fit_mcp <- cv.ncvreg(X, y, penalty = "MCP")
+mcp_coef <- coef(fit_mcp, s = "lambda.min") |> as.vector()
+
+# Compare coefficients (excluding intercept at index 1)
+cat("True coefficients (first 5): 3, 3, 3, 0, 0\n\n")
+cat("Adaptive Lasso estimates (first 5):\n")
+print(round(adapt_coef[2:6], 3))
+
+cat("\nSCAD estimates (first 5):\n")
+print(round(scad_coef[2:6], 3))
+
+cat("\nMCP estimates (first 5):\n")
+print(round(mcp_coef[2:6], 3))
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.optimize import minimize
+from sklearn.linear_model import RidgeCV
+
+np.random.seed(99)
+n, p = 100, 200
+X = np.random.randn(n, p)
+beta_true = np.zeros(p)
+beta_true[:3] = 3.0
+y = X.dot(beta_true) + np.random.randn(n)
+
+# Initial estimator to get weights / start optimization
+ridge = RidgeCV(alphas=np.logspace(-3, 3, 100))
+ridge.fit(X, y)
+beta_init = ridge.coef_
+
+# 1. Adaptive Lasso Optimization
+weights = 1.0 / (np.abs(beta_init) + 1e-5)
+def loss_adaptive(beta):
+    return 0.5 * np.mean((y - X.dot(beta))**2) + 0.1 * np.sum(weights * np.abs(beta))
+
+res_adapt = minimize(loss_adaptive, beta_init, method='L-BFGS-B')
+
+# 2. SCAD Optimization
+def scad_penalty(beta, lam=0.15, a=3.7):
+    val = 0
+    for b in beta:
+        abs_b = np.abs(b)
+        if abs_b <= lam:
+            val += lam * abs_b
+          elif abs_b <= a * lam:
+              val += (-b**2 + 2 * a * lam * abs_b - lam**2) / (2 * (a - 1))
+          else:
+              val += 0.5 * (a + 1) * lam**2
+    return val
+
+def loss_scad(beta):
+    return 0.5 * np.mean((y - X.dot(beta))**2) + scad_penalty(beta)
+
+res_scad = minimize(loss_scad, beta_init, method='L-BFGS-B')
+
+# 3. MCP Optimization
+def mcp_penalty(beta, lam=0.15, a=3.0):
+    val = 0
+    for b in beta:
+        abs_b = np.abs(b)
+        if abs_b <= a * lam:
+            val += lam * abs_b - b**2 / (2 * a)
+        else:
+            val += 0.5 * a * lam**2
+    return val
+
+def loss_mcp(beta):
+    return 0.5 * np.mean((y - X.dot(beta))**2) + mcp_penalty(beta)
+
+res_mcp = minimize(loss_mcp, beta_init, method='L-BFGS-B')
+
+print("True coefficients (first 5): 3, 3, 3, 0, 0\n")
+print(f"Adaptive Lasso estimates (first 5): {np.round(res_adapt.x[:5], 3)}")
+print(f"SCAD estimates (first 5)          : {np.round(res_scad.x[:5], 3)}")
+print(f"MCP estimates (first 5)           : {np.round(res_mcp.x[:5], 3)}")
+```
+
+:::
+
+## References
+
+- Christophe Giraud. *Introduction to High-Dimensional Statistics*.
+- Jianqing Fan, Runze Li. *Variable Selection via Nonconcave Penalized Likelihood and its Oracle Properties*. Journal of the American Statistical Association, 2001.
+- Cun-Hui Zhang. *Nearly unbiased variable selection under minimax concave penalty*. The Annals of Statistics, 2010.
+- Hui Zou. *The Adaptive Lasso and Its Oracle Properties*. Journal of the American Statistical Association, 2006.

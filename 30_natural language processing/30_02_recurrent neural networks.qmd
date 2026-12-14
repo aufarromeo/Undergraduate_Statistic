@@ -1,0 +1,169 @@
+# Recurrent Neural Networks
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Intuition and Mathematical Foundations
+
+Traditional feedforward neural networks assume all inputs (and outputs) are independent of each other. However, for sequential data like text, the order of words carries meaning. **Recurrent Neural Networks (RNNs)** address this by maintaining a "hidden state" that captures information about previous steps in the sequence.
+
+### Vanilla RNN
+
+At each time step $t$, the RNN takes an input $\mathbf{x}_t$ and the previous hidden state $\mathbf{h}_{t-1}$ to compute the current hidden state $\mathbf{h}_t$:
+$$ \mathbf{h}_t = \sigma(\mathbf{W}_{hx} \mathbf{x}_t + \mathbf{W}_{hh} \mathbf{h}_{t-1} + \mathbf{b}_h) $$
+The output at time step $t$, if required, is computed as:
+$$ \mathbf{y}_t = g(\mathbf{W}_{yh} \mathbf{h}_t + \mathbf{b}_y) $$
+where $\mathbf{W}_{hx}, \mathbf{W}_{hh}, \mathbf{W}_{yh}$ are weight matrices, $\mathbf{b}_h, \mathbf{b}_y$ are bias vectors, $\sigma$ is an activation function (like $\tanh$), and $g$ is the output activation (like softmax).
+
+### RNN Gradient Flow: Backpropagation Through Time (BPTT)
+
+The vanishing and exploding gradient problems in vanilla RNNs can be understood mathematically. Suppose we have a loss function $E_t = \mathcal{L}(\mathbf{y}_t, \hat{\mathbf{y}}_t)$ at step $t$. The gradient of $E_t$ with respect to the recurrent weight matrix $\mathbf{W}_{hh}$ is:
+$$ \frac{\partial E_t}{\partial \mathbf{W}_{hh}} = \sum_{k=1}^t \frac{\partial E_t}{\partial \mathbf{h}_t} \frac{\partial \mathbf{h}_t}{\partial \mathbf{h}_k} \frac{\partial \mathbf{h}_k}{\partial \mathbf{W}_{hh}} $$
+where the gradient contribution through the recurrent hidden states $\frac{\partial \mathbf{h}_t}{\partial \mathbf{h}_k}$ is:
+$$ \frac{\partial \mathbf{h}_t}{\partial \mathbf{h}_k} = \prod_{j=k+1}^t \frac{\partial \mathbf{h}_j}{\partial \mathbf{h}_{j-1}} $$
+For vanilla RNNs, $\frac{\partial \mathbf{h}_j}{\partial \mathbf{h}_{j-1}} = \operatorname{diag}(1 - \mathbf{h}_j^2) \mathbf{W}_{hh}^\top$. The norm of the gradient flow is bounded by:
+$$ \left\| \frac{\partial \mathbf{h}_t}{\partial \mathbf{h}_k} \right\| \leq \prod_{j=k+1}^t \left\| \operatorname{diag}(1 - \mathbf{h}_j^2) \right\| \left\| \mathbf{W}_{hh}^\top \right\| \leq \left\| \mathbf{W}_{hh} \right\|^{t-k} $$
+- **Vanishing Gradient**: If the spectral radius (largest eigenvalue) of $\mathbf{W}_{hh}$ is less than 1 (i.e., $\lambda_{\max} < 1$), the gradient norm decays exponentially to $0$ as $t - k$ increases.
+- **Exploding Gradient**: If the spectral radius $\lambda_{\max} > 1$, the gradient norm can grow exponentially, causing numerical instability.
+
+**Manual Step-by-Step Example**:
+Suppose a scalar RNN state has recurrent weight $W_{hh} = 0.5$ and the activation derivative is at its maximum value of $1.0$ (linear region of $\tanh$).
+- Over a sequence window of $t - k = 2$ steps:
+  $$ \frac{\partial h_t}{\partial h_k} \approx (1.0 \times 0.5)^2 = 0.25 $$
+- Over a sequence window of $t - k = 20$ steps:
+  $$ \frac{\partial h_t}{\partial h_k} \approx (1.0 \times 0.5)^{20} \approx 9.54 \times 10^{-7} $$
+The gradient decays to near-zero, making the network unable to learn dependencies across 20 time steps. Conversely, if $W_{hh} = 2.0$, then $(1.0 \times 2.0)^{20} = 1,048,576$, causing the gradient to explode.
+
+### Long Short-Term Memory (LSTM)
+
+To prevent vanishing gradients, LSTMs introduce a cell state $\mathbf{c}_t$ that acts as a linear highway where gradients flow with minimal attenuation. The gate formulations are:
+1. **Forget Gate**: Decides what information to discard from the cell state.
+   $$ \mathbf{f}_t = \sigma(\mathbf{W}_f [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_f) $$
+2. **Input Gate**: Decides what new information to write to the cell state.
+   $$ \mathbf{i}_t = \sigma(\mathbf{W}_i [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_i) $$
+   $$ \tilde{\mathbf{c}}_t = \tanh(\mathbf{W}_c [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_c) $$
+3. **Cell State Update**: Linear composition of forgotten old state and scaled candidate state:
+   $$ \mathbf{c}_t = \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{c}}_t $$
+4. **Output Gate**: Controls what is visible in the hidden state:
+   $$ \mathbf{o}_t = \sigma(\mathbf{W}_o [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_o) $$
+   $$ \mathbf{h}_t = \mathbf{o}_t \odot \tanh(\mathbf{c}_t) $$
+
+### Gated Recurrent Unit (GRU)
+
+The **Gated Recurrent Unit (GRU)** is a simplified variant of the LSTM that merges the cell state and hidden state, and uses two gates:
+1. **Update Gate**: Controls how much of the past state to keep:
+   $$ \mathbf{z}_t = \sigma(\mathbf{W}_z \mathbf{x}_t + \mathbf{U}_z \mathbf{h}_{t-1} + \mathbf{b}_z) $$
+2. **Reset Gate**: Decides how much of the past state to forget when computing candidate state:
+   $$ \mathbf{r}_t = \sigma(\mathbf{W}_r \mathbf{x}_t + \mathbf{U}_r \mathbf{h}_{t-1} + \mathbf{b}_r) $$
+3. **Candidate Hidden State**:
+   $$ \tilde{\mathbf{h}}_t = \tanh(\mathbf{W}_h \mathbf{x}_t + \mathbf{U}_h (\mathbf{r}_t \odot \mathbf{h}_{t-1}) + \mathbf{b}_h) $$
+4. **Hidden State Update**: Interpolation between previous state and candidate state:
+   $$ \mathbf{h}_t = (1 - \mathbf{z}_t) \odot \mathbf{h}_{t-1} + \mathbf{z}_t \odot \tilde{\mathbf{h}}_t $$
+
+## Implementation: Sequence Classification with RNN
+
+We will build a simple RNN to classify whether a sequence of numbers is increasing or decreasing, conceptually similar to sentiment classification for text.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Using keras in R
+library(keras)
+
+# Generate dummy sequence data
+generate_data <- function(n_samples) {
+  X <- array(0, dim = c(n_samples, 5, 1))
+  y <- numeric(n_samples)
+  for (i in 1:n_samples) {
+    if (runif(1) > 0.5) {
+      # Increasing sequence
+      X[i, , 1] <- sort(runif(5))
+      y[i] <- 1
+    } else {
+      # Decreasing sequence
+      X[i, , 1] <- sort(runif(5), decreasing = TRUE)
+      y[i] <- 0
+    }
+  }
+  list(X = X, y = y)
+}
+
+set.seed(42)
+train_data <- generate_data(100)
+X_train <- train_data$X
+y_train <- train_data$y
+
+# Build a simple LSTM model (using native base R pipe |>)
+model <- keras_model_sequential() |>
+  layer_lstm(units = 8, input_shape = c(5, 1)) |>
+  layer_dense(units = 1, activation = "sigmoid")
+
+compile(model,
+  optimizer = "adam",
+  loss = "binary_crossentropy",
+  metrics = c("accuracy")
+)
+
+# Train the model (short training for demonstration)
+history <- fit(model,
+  X_train, y_train,
+  epochs = 5,
+  batch_size = 10,
+  verbose = 0
+)
+
+print(paste("Final training accuracy:", round(history$metrics$accuracy[5], 4)))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import tensorflow as tf
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import LSTM, Dense
+
+# Generate dummy sequence data
+np.random.seed(42)
+def generate_data(n_samples):
+    X = np.zeros((n_samples, 5, 1))
+    y = np.zeros(n_samples)
+    for i in range(n_samples):
+        if np.random.rand() > 0.5:
+            # Increasing sequence
+            X[i, :, 0] = np.sort(np.random.rand(5))
+            y[i] = 1
+        else:
+            # Decreasing sequence
+            X[i, :, 0] = np.sort(np.random.rand(5))[::-1]
+            y[i] = 0
+    return X, y
+
+X_train, y_train = generate_data(100)
+
+# Build a simple LSTM model
+model = Sequential([
+    LSTM(8, input_shape=(5, 1)),
+    Dense(1, activation='sigmoid')
+])
+
+model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
+
+# Train the model
+history = model.fit(X_train, y_train, epochs=5, batch_size=10, verbose=0)
+
+print(f"Final training accuracy: {history.history['accuracy'][-1]:.4f}")
+```
+
+:::
+
+## References
+
+- Daniel Jurafsky, James H. Martin. *Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition with Language Models (Third Edition draft)*.

@@ -1,23 +1,32 @@
 # Data Operation
 
-## Basic Data Type
-
-There is 4 basic datatype in R which is:
-
-1.  Integer
-2.  Numeric or Float
-3.  Character or String
-4.  Logical or Boolean
-
-**Integer** is data that has form of whole number like -10, 10, and 0. **Numeric** or float is numerical data that hasi decimal like -1.5, 2,6 and etc. **Character** or string is data type that store text like apple, fruit, etc. it is created by using quotation mark "" like this "apple". **Logical** or Boolean data type that only has two possible value which is TRUE and FALSE. Here is an example for creating each data type:
+Understanding how a programming language stores and manipulates basic information is the first step in data science. Both R and Python offer various data types and data structures to handle numbers, text, and collections of data.
 
 ```{r}
-# <- operator is used to assign value to variable
-# Note: R is case sensitive so be careful when naming variable and assigning them value
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
 
-# Integer
+## Basic Data Types
+
+There are four fundamental data types commonly used in statistical programming:
+
+1.  **Integer**: Whole numbers without decimals (e.g., -10, 0, 42).
+2.  **Numeric or Float**: Numbers with decimal points (e.g., -1.5, 3.14).
+3.  **Character or String**: Text data, always enclosed in quotation marks (e.g., "apple", "statistics").
+4.  **Logical or Boolean**: Binary values representing truth, containing only two possible values: `True` or `False`.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, the `<-` operator is typically used for assignment. Use the `class()` function to check the data type.
+
+```{r}
+# Integer (append 'L' to force integer type in R)
 a <- 1L
-## L is for whole number, we could write othe like 3L, 4L and so on
 
 # Numeric
 b <- 2.5 
@@ -25,134 +34,249 @@ b <- 2.5
 # Character
 c <- "stat" 
 
-# Logical
+# Logical (TRUE or FALSE, or T / F)
 d <- TRUE 
-## Other Boolean Value is False, we could also shorthen them using T and F for True and false
 
-# Note: Use class() to Check data type 
-
-
+# Check classes
+cat("a:", class(a), "| b:", class(b), "| c:", class(c), "| d:", class(d))
 ```
 
-The code above means we create variable and assign them specific value using \<- operator. Here is the result of class for each variable we created
+## Python
+
+In Python, the `=` operator is used for assignment. Use the `type()` function to check the data type.
+
+```{python}
+# Integer
+a = 1
+
+# Float (Numeric)
+b = 2.5
+
+# String (Character)
+c = "stat"
+
+# Boolean (Logical) - Note the capitalization in Python
+d = True
+
+# Check types
+print(f"a: {type(a)} | b: {type(b)} | c: {type(c)} | d: {type(d)}")
+```
+:::
+
+## Basic Mathematical Operations
+
+Data operations involve standard arithmetic.
+
+| **Operation**  | **Mathematical Symbol** |   **Code Symbol**   |
+|:--------------:|:-----------------------:|:-------------------:|
+|    Addition    |         $x + y$         |         `+`         |
+|  Subtraction   |         $x - y$         |         `-`         |
+| Multiplication |      $x \times y$       |         `*`         |
+|    Division    |         $x / y$         |         `/`         |
+| Exponentiation |          $x^y$          | `^` (R) / `**` (Py) |
+|    Modulus     |       $x \pmod y$       | `%%` (R) / `%` (Py) |
+
+::: {.panel-tabset group="language"}
+## R
 
 ```{r}
-#| echo: false
-cat(paste0("Data Type of a: ", class(a), "\n",
-           "Data Type of b: ", class(b), "\n",
-           "Data Type of c: ", class(c), "\n",
-           "Data Type of d: ", class(d), "\n"))
+x <- 10
+y <- 3
 
+print(paste("Addition:", x + y))
+print(paste("Subtraction:", x - y))
+print(paste("Multiplication:", x * y))
+print(paste("Division:", x / y))
+print(paste("Exponent:", x ^ y))
+print(paste("Modulus:", x %% y))
 ```
 
-We could see for each variable has the correct data type that we has assign.
+## Python
 
-## Basic Operation
+```{python}
+x = 10
+y = 3
 
-Basic Operation which is
+print(f"Addition: {x + y}")
+print(f"Subtraction: {x - y}")
+print(f"Multiplication: {x * y}")
+print(f"Division: {x / y}")
+print(f"Exponent: {x ** y}")
+print(f"Modulus: {x % y}")
+```
+:::
 
-| **Operation**  | **Symbol** | **Example** |
-|:--------------:|:----------:|:-----------:|
-|    Addition    |     \+     |     x+y     |
-|  Subtraction   |     \-     |     x-y     |
-| Multiplication |     \*     |    x\*y     |
-|    Division    |     /      |     x/y     |
-|    Exponent    |     \^     |    x\^y     |
-|    Modulus     |     %%     |    x%%y     |
+## Data Structures
 
-Here is an example for each basic operation
+Beyond single values, statistical computing relies on collections of values organized into structured formats.
+
+### Vectors
+
+A vector is a one-dimensional array of elements of the same type. Mathematically, an $n$-dimensional real vector $\mathbf{v} \in \mathbb{R}^n$ is written as: $$\mathbf{v} = \begin{pmatrix} v_1 \\ v_2 \\ \vdots \\ v_n \end{pmatrix} \quad \text{or} \quad \mathbf{v}^T = (v_1, v_2, \ldots, v_n)$$
+
+#### Vector Operations and Inner Product
+
+The inner product (or dot product) of two vectors $\mathbf{a}, \mathbf{b} \in \mathbb{R}^n$ is defined as: $$\mathbf{a} \cdot \mathbf{b} = \mathbf{a}^T \mathbf{b} = \sum_{i=1}^n a_i b_i$$
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, basic vectors are created using the concatenate function `c()`. Arithmetic operations are performed element-wise by default. The dot product uses the `%*%` operator.
 
 ```{r}
-# Define variable
-a <- 10
-b <- 3
-c <- 2
-# Addition 10+3 = 13
-a+b
-# Subtraction 10-3 = 7
-a-b
-# Multiplication 10*3 = 30
-a*b
-# Division 10/2 = 5
-a/c
-# Exponent 10^2 = 100
-a^c
-# Modulus 10%%2 = 0
-a %% c
+# Vectors
+a <- c(1, 2, 3)
+b <- c(4, 5, 6)
+
+# Element-wise addition
+print(a + b)
+
+# Element-wise multiplication
+print(a * b)
+
+# Dot product (Matrix multiplication of 1x3 and 3x1)
+dot_product <- as.vector(a %*% b)
+print(dot_product)
 ```
+
+## Python
+
+In Python, lists can be used, but for mathematical operations, `numpy` arrays are the standard. The dot product can be calculated using `np.dot()` or the `@` operator.
+
+```{python}
+import numpy as np
+
+# Arrays
+a = np.array([1, 2, 3])
+b = np.array([4, 5, 6])
+
+# Element-wise addition
+print(a + b)
+
+# Element-wise multiplication
+print(a * b)
+
+# Dot product
+dot_product = np.dot(a, b) # or a @ b
+print(dot_product)
+```
+:::
+
+### Matrices and Linear Algebra
+
+A matrix $A \in \mathbb{R}^{m \times n}$ is a two-dimensional rectangular array of numbers with $m$ rows and $n$ columns: $$A = \begin{pmatrix} a_{11} & a_{12} & \dots & a_{1n} \\ a_{21} & a_{22} & \dots & a_{2n} \\ \vdots & \vdots & \ddots & \vdots \\ a_{m1} & a_{m2} & \dots & a_{mn} \end{pmatrix}$$
+
+#### Matrix Multiplication
+
+If $A \in \mathbb{R}^{m \times p}$ and $B \in \mathbb{R}^{p \times n}$, their product $C = AB \in \mathbb{R}^{m \times n}$ has elements: $$C_{ij} = \sum_{k=1}^p A_{ik} B_{kj}$$
+
+#### Determinant and Inverse of a $2 \times 2$ Matrix
+
+For a square matrix $A = \begin{pmatrix} a & b \\ c & d \end{pmatrix}$: 1. **Determinant**: $\det(A) = ad - bc$ 2. **Inverse** (exists if $\det(A) \neq 0$): $$A^{-1} = \frac{1}{\det(A)} \begin{pmatrix} d & -b \\ -c & a \end{pmatrix}$$
+
+::: {.panel-tabset group="language"}
+## R
 
 ```{r}
+# Create a 2x2 matrix
+A <- matrix(c(4, 3, 2, 1), nrow = 2, ncol = 2, byrow = TRUE)
+print("Matrix A:")
+print(A)
 
+# Transpose
+print("Transpose of A:")
+print(t(A))
+
+# Determinant
+det_A <- det(A)
+print(paste("Determinant:", det_A))
+
+# Inverse
+A_inv <- solve(A)
+print("Inverse of A:")
+print(A_inv)
+
+# Matrix Multiplication (A %*% A_inv)
+print("A %*% A_inv (Identity Matrix):")
+print(A %*% A_inv)
 ```
 
-## Vector
+## Python
 
-Vector is a collection of item that has the same data type or we could say it as one dimensional array. Vector in r can be created using c, here is an example
-```{r}
-# Creating vector
-x <- c(1,2,3,4,5)
-x
+```{python}
+import numpy as np
+
+# Create a 2x2 matrix
+A = np.array([[4, 3], [2, 1]])
+print("Matrix A:")
+print(A)
+
+# Transpose
+print("Transpose of A:")
+print(A.T)
+
+# Determinant
+det_A = np.linalg.det(A)
+print(f"Determinant: {det_A}")
+
+# Inverse
+A_inv = np.linalg.inv(A)
+print("Inverse of A:")
+print(A_inv)
+
+# Matrix Multiplication
+print("A @ A_inv (Identity Matrix):")
+print(A @ A_inv)
 ```
-we could see the output is
+:::
 
-## Array
+### DataFrames
 
-```{r}
-# Create an array
-arr <- array(1:12, dim = c(3, 4))
-# Print the array
-arr
-# Access an element in the array
-arr[2, 3]
+DataFrames represent 2D tables where each column can store a different data type. They are crucial for statistical modeling as they represent datasets with samples (rows) and variables (columns).
 
-```
-
-
-## Matrix
-
-```{r}
-# Create a matrix
-mat <- matrix(1:9, nrow = 3, ncol = 3)
-# Print the matrix
-mat
-# Access an element in the matrix
-mat[2, 3]
-
-```
-
-
-## Dataframe
+::: {.panel-tabset group="language"}
+## R
 
 ```{r}
 # Create a dataframe
 df <- data.frame(
   Name = c("Alice", "Bob", "Charlie"),
   Age = c(25, 30, 35),
-  Score = c(85, 90, 95)
+  Score = c(85, 90, 95),
+  stringsAsFactors = FALSE
 )
-# Print the dataframe
-df
-# Access a column in the dataframe
-df$Name
-# Access a specific element
-df[2, "Score"]
+print(df)
 
+# Access column by name
+print(df$Name)
+
+# Subsetting row 2, columns 2 and 3
+print(df[2, c("Age", "Score")])
 ```
 
+## Python
 
-## List
+```{python}
+import pandas as pd
 
-```{r}
-# Create a list
-lst <- list(
-  Name = "Alice",
-  Age = 25,
-  Scores = c(85, 90, 95)
-)
-# Print the list
-lst
-# Access an element in the list
-lst$Scores
+# Create a dataframe using a dictionary
+df_py = pd.DataFrame({
+    'Name': ['Alice', 'Bob', 'Charlie'],
+    'Age': [25, 30, 35],
+    'Score': [85, 90, 95]
+})
+print(df_py)
 
+# Access column by name
+print(df_py['Name'])
 
+# Subsetting row index 1 (Bob), columns 'Age' and 'Score'
+print(df_py.loc[1, ['Age', 'Score']])
 ```
+:::
+
+## References
+
+-   R Core Team. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. URL: https://www.R-project.org/.
+-   Harris, C. R., Millman, K. J., van der Walt, S. J., et al. *Array programming with NumPy*. Nature, 585(7825), 357-362. URL: https://numpy.org.
+-   McKinney, W. *Data Structures for Statistical Computing in Python*. Proceedings of the 9th Python in Science Conference, 51-56. URL: https://pandas.pydata.org.

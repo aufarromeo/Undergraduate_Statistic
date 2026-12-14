@@ -1,0 +1,163 @@
+# Principal Component Analysis (PCA)
+
+## Theoretical Intuition
+
+Principal Component Analysis (PCA) is an unsupervised dimensionality reduction technique that transforms a set of correlated variables into a smaller set of uncorrelated variables called **principal components**. 
+
+PCA rotates the coordinate system of the data such that the new axes lie along the directions of maximum variance. By projecting the high-dimensional data onto the subspace spanned by the first few principal components, we capture the maximum possible variance while reducing the dimensionality of the dataset.
+
+---
+
+## Mathematical Foundation
+
+### 1. Derivation of the First Principal Component
+Let $\mathbf{X}$ be a $p$-dimensional random vector with mean $\boldsymbol{\mu}$ and covariance matrix $\boldsymbol{\Sigma}$. We define the first principal component as a linear combination:
+$$ Y_1 = \mathbf{a}_1^T \mathbf{X} = a_{11}X_1 + a_{12}X_2 + \dots + a_{1p}X_p $$
+The variance of $Y_1$ is:
+$$ Var(Y_1) = Var(\mathbf{a}_1^T \mathbf{X}) = \mathbf{a}_1^T \boldsymbol{\Sigma} \mathbf{a}_1 $$
+To prevent the variance from growing arbitrarily, we impose the normalization constraint $\mathbf{a}_1^T \mathbf{a}_1 = 1$. We maximize this variance using the method of Lagrange multipliers:
+$$ \mathcal{L}(\mathbf{a}_1, \lambda) = \mathbf{a}_1^T \boldsymbol{\Sigma} \mathbf{a}_1 - \lambda (\mathbf{a}_1^T \mathbf{a}_1 - 1) $$
+Differentiating with respect to $\mathbf{a}_1$ and setting it to zero:
+$$ \frac{\partial \mathcal{L}}{\partial \mathbf{a}_1} = 2 \boldsymbol{\Sigma} \mathbf{a}_1 - 2 \lambda \mathbf{a}_1 = \mathbf{0} \implies \boldsymbol{\Sigma} \mathbf{a}_1 = \lambda \mathbf{a}_1 $$
+Thus, $\mathbf{a}_1$ must be an eigenvector of the covariance matrix $\boldsymbol{\Sigma}$, and $\lambda$ is its corresponding eigenvalue.
+Under this condition, the variance of the first principal component is:
+$$ Var(Y_1) = \mathbf{a}_1^T \boldsymbol{\Sigma} \mathbf{a}_1 = \mathbf{a}_1^T (\lambda \mathbf{a}_1) = \lambda \mathbf{a}_1^T \mathbf{a}_1 = \lambda $$
+To maximize this variance, we choose the largest eigenvalue $\lambda_1$ of $\boldsymbol{\Sigma}$. The first principal component coefficient vector is the normalized eigenvector $\mathbf{e}_1$ corresponding to $\lambda_1$.
+
+---
+
+### 2. Derivation of the Second Principal Component
+For the second principal component $Y_2 = \mathbf{a}_2^T \mathbf{X}$, we maximize $Var(Y_2) = \mathbf{a}_2^T \boldsymbol{\Sigma} \mathbf{a}_2$ subject to the normalization constraint $\mathbf{a}_2^T \mathbf{a}_2 = 1$ and the orthogonality constraint:
+$$ Cov(Y_1, Y_2) = \mathbf{e}_1^T \boldsymbol{\Sigma} \mathbf{a}_2 = 0 $$
+Since $\boldsymbol{\Sigma} \mathbf{e}_1 = \lambda_1 \mathbf{e}_1$ and $\mathbf{e}_1^T \mathbf{e}_1 = 1$, the covariance constraint is equivalent to $\mathbf{e}_1^T \mathbf{a}_2 = 0$.
+The Lagrangian is:
+$$ \mathcal{L}(\mathbf{a}_2, \lambda, \phi) = \mathbf{a}_2^T \boldsymbol{\Sigma} \mathbf{a}_2 - \lambda (\mathbf{a}_2^T \mathbf{a}_2 - 1) - \phi \mathbf{a}_2^T \mathbf{e}_1 $$
+Differentiating with respect to $\mathbf{a}_2$:
+$$ 2 \boldsymbol{\Sigma} \mathbf{a}_2 - 2 \lambda \mathbf{a}_2 - \phi \mathbf{e}_1 = \mathbf{0} $$
+Pre-multiplying by $\mathbf{e}_1^T$:
+$$ 2 \mathbf{e}_1^T \boldsymbol{\Sigma} \mathbf{a}_2 - 2 \lambda \mathbf{e}_1^T \mathbf{a}_2 - \phi \mathbf{e}_1^T \mathbf{e}_1 = 0 $$
+Since $\mathbf{e}_1^T \boldsymbol{\Sigma} \mathbf{a}_2 = 0$, $\mathbf{e}_1^T \mathbf{a}_2 = 0$, and $\mathbf{e}_1^T \mathbf{e}_1 = 1$, we get:
+$$ \phi = 0 $$
+Thus:
+$$ \boldsymbol{\Sigma} \mathbf{a}_2 = \lambda \mathbf{a}_2 $$
+To maximize $Var(Y_2)$, we choose the second largest eigenvalue $\lambda_2$ and its corresponding eigenvector $\mathbf{e}_2$. Inductively, the $i$-th principal component is $Y_i = \mathbf{e}_i^T \mathbf{X}$, where $\mathbf{e}_i$ is the eigenvector associated with the $i$-th largest eigenvalue $\lambda_i$.
+
+---
+
+### 3. Total Variance and Trace Invariance
+The total variance of the original variables is the sum of the diagonal elements of $\boldsymbol{\Sigma}$, which is its trace:
+$$ \text{Total Variance} = \sum_{i=1}^p Var(X_i) = \text{tr}(\boldsymbol{\Sigma}) $$
+Using the spectral decomposition $\boldsymbol{\Sigma} = \mathbf{P} \boldsymbol{\Lambda} \mathbf{P}^T$ (where $\mathbf{P}$ is orthogonal and $\boldsymbol{\Lambda} = \text{diag}(\lambda_1, \dots, \lambda_p)$):
+$$ \text{tr}(\boldsymbol{\Sigma}) = \text{tr}(\mathbf{P} \boldsymbol{\Lambda} \mathbf{P}^T) = \text{tr}(\boldsymbol{\Lambda} \mathbf{P}^T \mathbf{P}) = \text{tr}(\boldsymbol{\Lambda} \mathbf{I}) = \sum_{i=1}^p \lambda_i $$
+This proves that the total variance of the principal components is equal to the total variance of the original variables:
+$$ \sum_{i=1}^p Var(Y_i) = \sum_{i=1}^p \lambda_i = \text{Total Variance} $$
+The proportion of total variance explained by the $k$-th principal component is:
+$$ \text{Proportion} = \frac{\lambda_k}{\sum_{i=1}^p \lambda_i} $$
+
+---
+
+## R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+# 1. Load USArrests dataset
+data("USArrests")
+
+# 2. Package-based PCA (using correlation matrix)
+pca_res <- prcomp(USArrests, scale. = TRUE)
+print("Package-based PCA standard deviations:")
+print(pca_res$sdev)
+print("Package-based Loadings (Eigenvectors):")
+print(pca_res$rotation)
+
+# 3. Manual PCA via Eigenvalue Decomposition
+# Standardize data
+X_scaled <- scale(as.matrix(USArrests))
+
+# Compute correlation matrix
+R <- cov(X_scaled)
+
+# Eigenvalue decomposition
+eig <- eigen(R)
+eigenvalues <- eig$values
+eigenvectors <- eig$vectors
+colnames(eigenvectors) <- paste0("PC", 1:4)
+rownames(eigenvectors) <- colnames(USArrests)
+
+print("Manual PCA eigenvalues:")
+print(eigenvalues)
+print("Manual PCA standard deviations (sqrt of eigenvalues):")
+print(sqrt(eigenvalues))
+print("Manual PCA Loadings (Eigenvectors):")
+print(eigenvectors)
+
+# Project to get scores
+scores_manual <- X_scaled %*% eigenvectors
+print("First 5 scores of manual PCA:")
+print(head(scores_manual))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+import statsmodels.api as sm
+
+# 1. Load USArrests dataset
+usarrests = sm.datasets.get_rdataset("USArrests", "datasets").data
+
+# 2. Package-based PCA
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(usarrests)
+
+pca = PCA()
+pca.fit(X_scaled)
+print("Package-based PCA standard deviations (sqrt of explained variance):")
+print(np.sqrt(pca.explained_variance_))
+print("Package-based Loadings (Eigenvectors):")
+print(pca.components_.T)
+
+# 3. Manual PCA via Eigenvalue Decomposition
+# Compute correlation matrix (since data is standardized, cov is correlation)
+R = np.cov(X_scaled, rowvar=False)
+
+# Eigenvalue decomposition (eigh is specialized for symmetric matrices)
+eigenvalues, eigenvectors = np.linalg.eigh(R)
+
+# Sort in descending order
+idx = np.argsort(eigenvalues)[::-1]
+eigenvalues = eigenvalues[idx]
+eigenvectors = eigenvectors[:, idx]
+
+print("\nManual PCA eigenvalues:")
+print(eigenvalues)
+print("Manual PCA standard deviations (sqrt of eigenvalues):")
+print(np.sqrt(eigenvalues))
+print("Manual PCA Loadings (Eigenvectors):")
+print(eigenvectors)
+
+# Project to get scores
+scores_manual = X_scaled.dot(eigenvectors)
+print("\nFirst 5 scores of manual PCA:")
+print(scores_manual[:5])
+```
+:::
+
+---
+
+## References
+
+- Richard A. Johnson, Dean W. Wichern. *Applied Multivariate Statistical Analysis, Sixth Edition*.
+- Alvin C. Rencher. *Methods of Multivariate Analysis (Second Edition)*.
+- Kandethody M. Ramachandran and Chris P. Tsokos. *Mathematical Statistics with Applications*.

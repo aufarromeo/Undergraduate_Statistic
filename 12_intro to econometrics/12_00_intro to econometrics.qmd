@@ -1,0 +1,68 @@
+# Introduction to Econometrics
+
+## Theoretical Intuition
+Econometrics is the intersection of economics, mathematics, and statistics. It involves the application of statistical and mathematical theories to economics for the purpose of testing hypotheses and forecasting future trends. Unlike standard statistics, econometrics often deals with observational data where controlled experiments are not possible, leading to specialized techniques to address issues like endogeneity, omitted variable bias, and dynamic structures.
+
+### The Role of Econometrics
+Econometrics aims to answer questions such as:
+- How much does an additional year of education increase future income?
+- What is the price elasticity of demand for a specific good?
+
+## Mathematical Foundation
+The foundation of econometrics is the multiple linear regression model:
+$$ y = X\beta + \epsilon $$
+Where:
+- $y$ is the $n \times 1$ vector of the dependent variable.
+- $X$ is the $n \times k$ matrix of independent variables.
+- $\beta$ is the $k \times 1$ vector of parameters to be estimated.
+- $\epsilon$ is the $n \times 1$ vector of error terms.
+
+The Ordinary Least Squares (OLS) estimator minimizes the sum of squared residuals:
+$$ \hat{\beta} = (X^TX)^{-1}X^Ty $$
+
+## R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+set.seed(123)
+n <- 100
+X <- cbind(1, rnorm(n))
+beta <- c(2, 3)
+epsilon <- rnorm(n)
+y <- X %*% beta + epsilon
+
+# OLS calculation manually
+beta_hat <- solve(t(X) %*% X) %*% t(X) %*% y
+print(beta_hat)
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(123)
+n = 100
+X = np.column_stack((np.ones(n), np.random.randn(n)))
+beta = np.array([2, 3])
+epsilon = np.random.randn(n)
+y = X.dot(beta) + epsilon
+
+# OLS calculation manually
+beta_hat = np.linalg.inv(X.T.dot(X)).dot(X.T).dot(y)
+print(beta_hat)
+```
+:::
+
+## References
+
+- William H. Greene. *Econometric Analysis (Fifth Edition)*.
+- Badi H. Baltagi. *Econometric Analysis of Panel Data (Third Edition)*.

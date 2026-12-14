@@ -1,0 +1,218 @@
+# Simple Linear Regression
+
+Simple Linear Regression (SLR) models the relationship between a single continuous dependent variable $Y$ and a single continuous independent variable $X$.
+
+The population model is:
+$$Y_i = \beta_0 + \beta_1 X_i + \epsilon_i, \quad i = 1, \dots, n$$
+Where $\beta_0$ is the intercept, $\beta_1$ is the slope, and $\epsilon_i$ is the error term. Under the standard Gauss-Markov assumptions, the error terms $\epsilon_i$ are independent and identically distributed (iid) random variables with mean 0 and constant variance $\sigma^2$: $\epsilon_i \overset{iid}{\sim} (0, \sigma^2)$.
+
+## Theoretical Derivation of OLS Estimators
+
+The Ordinary Least Squares (OLS) method seeks to minimize the sum of squared residuals:
+$$S(\beta_0, \beta_1) = \sum_{i=1}^n \epsilon_i^2 = \sum_{i=1}^n (Y_i - \beta_0 - \beta_1 X_i)^2$$
+
+To find the values of $\beta_0$ and $\beta_1$ that minimize $S$, we take the partial derivatives of $S$ with respect to both parameters and set them equal to zero:
+$$\frac{\partial S}{\partial \beta_0} = -2 \sum_{i=1}^n (Y_i - \beta_0 - \beta_1 X_i) = 0$$
+$$\frac{\partial S}{\partial \beta_1} = -2 \sum_{i=1}^n X_i (Y_i - \beta_0 - \beta_1 X_i) = 0$$
+
+Dividing both normal equations by $-2$, we get:
+$$\sum_{i=1}^n Y_i - n\beta_0 - \beta_1 \sum_{i=1}^n X_i = 0$$
+$$\sum_{i=1}^n X_i Y_i - \beta_0 \sum_{i=1}^n X_i - \beta_1 \sum_{i=1}^n X_i^2 = 0$$
+
+From the first equation, we solve for $\hat{\beta}_0$:
+$$\hat{\beta}_0 = \frac{\sum_{i=1}^n Y_i - \hat{\beta}_1 \sum_{i=1}^n X_i}{n} = \bar{Y} - \hat{\beta}_1 \bar{X}$$
+
+Substituting $\hat{\beta}_0$ into the second normal equation yields:
+$$\sum_{i=1}^n X_i Y_i - (\bar{Y} - \hat{\beta}_1 \bar{X})\sum_{i=1}^n X_i - \hat{\beta}_1 \sum_{i=1}^n X_i^2 = 0$$
+$$\sum_{i=1}^n X_i Y_i - n\bar{X}\bar{Y} + \hat{\beta}_1 n\bar{X}^2 - \hat{\beta}_1 \sum_{i=1}^n X_i^2 = 0$$
+$$\sum_{i=1}^n X_i Y_i - n\bar{X}\bar{Y} = \hat{\beta}_1 \left(\sum_{i=1}^n X_i^2 - n\bar{X}^2\right)$$
+
+Applying the standard algebraic definitions for the sum of squares $S_{XX}$ and sum of products $S_{XY}$:
+$$S_{XY} = \sum_{i=1}^n (X_i - \bar{X})(Y_i - \bar{Y}) = \sum_{i=1}^n X_i Y_i - n\bar{X}\bar{Y}$$
+$$S_{XX} = \sum_{i=1}^n (X_i - \bar{X})^2 = \sum_{i=1}^n X_i^2 - n\bar{X}^2$$
+
+We obtain the OLS estimator for the slope:
+$$\hat{\beta}_1 = \frac{\sum_{i=1}^n (X_i - \bar{X})(Y_i - \bar{Y})}{\sum_{i=1}^n (X_i - \bar{X})^2} = \frac{S_{XY}}{S_{XX}}$$
+
+### Variance and Standard Errors of Estimators
+
+To evaluate the precision of these estimators, we derive their variances. Since $\hat{\beta}_1$ is a linear combination of the $Y_i$ values:
+$$\hat{\beta}_1 = \sum_{i=1}^n w_i Y_i, \quad w_i = \frac{X_i - \bar{X}}{S_{XX}}$$
+And since $\sum_{i=1}^n w_i = 0$, $\sum_{i=1}^n w_i X_i = 1$, and $\sum_{i=1}^n w_i^2 = 1/S_{XX}$, the variance of $\hat{\beta}_1$ is:
+$$\text{Var}(\hat{\beta}_1) = \sum_{i=1}^n w_i^2 \text{Var}(Y_i) = \sigma^2 \sum_{i=1}^n w_i^2 = \frac{\sigma^2}{S_{XX}}$$
+
+For the intercept estimator $\hat{\beta}_0$:
+$$\text{Var}(\hat{\beta}_0) = \text{Var}(\bar{Y} - \hat{\beta}_1 \bar{X}) = \text{Var}(\bar{Y}) + \bar{X}^2 \text{Var}(\hat{\beta}_1) - 2\bar{X}\text{Cov}(\bar{Y}, \hat{\beta}_1)$$
+Because the covariance between the sample mean $\bar{Y}$ and the slope estimator $\hat{\beta}_1$ is zero:
+$$\text{Cov}(\bar{Y}, \hat{\beta}_1) = \text{Cov}\left(\frac{1}{n}\sum_{i=1}^n Y_i, \sum_{j=1}^n w_j Y_j\right) = \frac{1}{n}\sum_{i=1}^n w_i \text{Var}(Y_i) = \frac{\sigma^2}{n}\sum_{i=1}^n w_i = 0$$
+We find:
+$$\text{Var}(\hat{\beta}_0) = \frac{\sigma^2}{n} + \bar{X}^2 \frac{\sigma^2}{S_{XX}} = \sigma^2 \left(\frac{1}{n} + \frac{\bar{X}^2}{S_{XX}}\right)$$
+
+We estimate the unknown error variance $\sigma^2$ using the residual variance $s^2$:
+$$s^2 = \frac{\sum_{i=1}^n e_i^2}{n-2} = \frac{SSE}{n-2}$$
+where $e_i = Y_i - \hat{Y}_i$ are the residuals, and the denominator is adjusted for the degrees of freedom (number of observations minus the two estimated parameters $\beta_0, \beta_1$).
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import matplotlib.pyplot as plt
+```
+
+## Model Fitting and Interpretation
+
+
+Let's generate some synthetic data representing hours studied ($X$) and exam scores ($Y$).
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+x <- seq(1, 10, by = 0.5)
+# True relationship: Y = 40 + 5X + error
+y <- 40 + 5 * x + rnorm(length(x), mean = 0, sd = 5)
+df_r <- data.frame(Hours = x, Score = y)
+
+# Fit using R's lm
+slr_model_r <- lm(Score ~ Hours, data = df_r)
+summary(slr_model_r)
+
+# --- Manual step-by-step OLS calculations ---
+mean_x <- mean(df_r$Hours)
+mean_y <- mean(df_r$Score)
+s_xy <- sum((df_r$Hours - mean_x) * (df_r$Score - mean_y))
+s_xx <- sum((df_r$Hours - mean_x)^2)
+
+# Estimate slope and intercept
+beta_1_hat <- s_xy / s_xx
+beta_0_hat <- mean_y - beta_1_hat * mean_x
+
+# Estimate residual variance s^2
+y_hat <- beta_0_hat + beta_1_hat * df_r$Hours
+residuals <- df_r$Score - y_hat
+n <- nrow(df_r)
+s_sq <- sum(residuals^2) / (n - 2)
+
+# Estimate standard errors
+se_beta_1 <- sqrt(s_sq / s_xx)
+se_beta_0 <- sqrt(s_sq * (1/n + mean_x^2 / s_xx))
+
+cat("\nManual Intercept (Beta_0):", beta_0_hat, "\n")
+cat("Manual Slope (Beta_1):", beta_1_hat, "\n")
+cat("Manual Residual Variance (s^2):", s_sq, "\n")
+cat("Manual SE Intercept:", se_beta_0, "\n")
+cat("Manual SE Slope:", se_beta_1, "\n")
+
+# Plotting
+ggplot(df_r, aes(x = Hours, y = Score)) +
+  geom_point() +
+  geom_smooth(method = "lm", col = "blue") +
+  theme_minimal() +
+  ggtitle("SLR: Hours Studied vs. Exam Score")
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import matplotlib.pyplot as plt
+
+np.random.seed(42)
+x_py = np.arange(1, 10.5, 0.5)
+y_py = 40 + 5 * x_py + np.random.normal(0, 5, len(x_py))
+df_py = pd.DataFrame({'Hours': x_py, 'Score': y_py})
+
+# Fit using statsmodels OLS
+X_with_const = sm.add_constant(df_py['Hours'])
+slr_model_py = sm.OLS(df_py['Score'], X_with_const).fit()
+print(slr_model_py.summary())
+
+# --- Manual step-by-step OLS calculations ---
+mean_x = df_py['Hours'].mean()
+mean_y = df_py['Score'].mean()
+s_xy = np.sum((df_py['Hours'] - mean_x) * (df_py['Score'] - mean_y))
+s_xx = np.sum((df_py['Hours'] - mean_x)**2)
+
+# Estimate slope and intercept
+beta_1_hat = s_xy / s_xx
+beta_0_hat = mean_y - beta_1_hat * mean_x
+
+# Estimate residual variance s^2
+y_hat = beta_0_hat + beta_1_hat * df_py['Hours']
+residuals = df_py['Score'] - y_hat
+n = len(df_py)
+s_sq = np.sum(residuals**2) / (n - 2)
+
+# Estimate standard errors
+se_beta_1 = np.sqrt(s_sq / s_xx)
+se_beta_0 = np.sqrt(s_sq * (1/n + mean_x**2 / s_xx))
+
+print(f"\nManual Intercept (Beta_0): {beta_0_hat:.4f}")
+print(f"Manual Slope (Beta_1): {beta_1_hat:.4f}")
+print(f"Manual Residual Variance (s^2): {s_sq:.4f}")
+print(f"Manual SE Intercept: {se_beta_0:.4f}")
+print(f"Manual SE Slope: {se_beta_1:.4f}")
+
+# Plotting
+plt.figure(figsize=(6, 4))
+plt.scatter(df_py['Hours'], df_py['Score'], label='Data')
+plt.plot(df_py['Hours'], y_hat, color='red', label='Manual/Statsmodels Fit')
+plt.title("SLR: Hours Studied vs. Exam Score")
+plt.xlabel("Hours Studied")
+plt.ylabel("Exam Score")
+plt.legend()
+plt.show()
+```
+:::
+
+## Key Metrics: $R^2$ and ANOVA
+
+- **$R^2$ (Coefficient of Determination)**: Represents the proportion of variance in the dependent variable that is predictable from the independent variable. An $R^2$ of 0.85 means 85% of the variation in $Y$ is explained by $X$.
+- **ANOVA for Regression**: Tests the overall significance of the model. The F-statistic compares the variance explained by the model to the unexplained (residual) variance. If the p-value associated with the F-statistic is very small (e.g., $< 0.05$), the model is statistically significant.
+
+## Confidence and Prediction Intervals
+
+A **Confidence Interval** provides a range for the *mean* response given $X$.
+A **Prediction Interval** provides a wider range for a *single new observation* given $X$.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+new_data <- data.frame(Hours = c(5, 8))
+
+# Confidence Interval (for the mean score)
+predict(slr_model_r, newdata = new_data, interval = "confidence")
+
+# Prediction Interval (for an individual's score)
+predict(slr_model_r, newdata = new_data, interval = "prediction")
+```
+
+## Python
+```{python}
+new_data_py = sm.add_constant([5, 8], has_constant='add')
+predictions = slr_model_py.get_prediction(new_data_py)
+
+print("Confidence Interval (Mean):")
+print(predictions.conf_int(alpha=0.05))
+
+print("\nPrediction Interval (Individual):")
+print(predictions.conf_int(obs=True, alpha=0.05))
+```
+:::
+
+## References
+
+- Alvin C. Rencher and G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.

@@ -1,0 +1,120 @@
+# Introduction to Computer Vision
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+Computer Vision (CV) is the field of study that enables computers to interpret and make decisions based on visual data. An image is fundamentally a spatial representation of light intensity, discretized into a grid of pixels. For a grayscale image, it can be represented as a two-dimensional matrix $\mathbf{I} \in \mathbb{R}^{H \times W}$, where $H$ is the height and $W$ is the width, and each element $I_{i,j}$ represents the pixel intensity (typically ranging from 0 to 255). A color image is typically represented as a three-dimensional tensor $\mathbf{I} \in \mathbb{R}^{H \times W \times C}$, where $C=3$ for the Red, Green, and Blue (RGB) color channels.
+
+The goal of computer vision tasks, such as image classification, object detection, and segmentation, is to map this high-dimensional pixel data into semantic meaning. Formally, we seek a function $f: \mathbb{R}^{H \times W \times C} \rightarrow \mathcal{Y}$, where $\mathcal{Y}$ represents the output space (e.g., a set of class labels, bounding box coordinates, or pixel-wise labels).
+
+Before the deep learning era, computer vision relied heavily on hand-crafted feature extraction techniques, such as edge detection and corner detection. One of the most fundamental operations in traditional computer vision is the spatial filtering or cross-correlation (often loosely called convolution).
+
+### Spatial Filtering
+
+A linear spatial filter uses a small kernel (or mask) $\mathbf{K} \in \mathbb{R}^{k \times k}$ which slides over the image. The output of the filtering operation at position $(i,j)$ is computed as the sum of element-wise products between the kernel and the local image patch:
+
+$$
+S_{i,j} = \sum_{m=-a}^{a} \sum_{n=-a}^{a} I_{i+m, j+n} K_{m,n}
+$$
+
+where $a = \lfloor k/2 \rfloor$. This operation highlights specific features, such as edges, depending on the weights of the kernel $\mathbf{K}$.
+
+## Manual Calculation: Edge Detection
+
+Consider a simple $3 \times 3$ image patch and a vertical edge detection kernel (Sobel filter):
+
+$$
+\mathbf{I}_{\text{patch}} = \begin{bmatrix} 10 & 10 & 10 \\ 10 & 50 & 50 \\ 10 & 50 & 50 \end{bmatrix}, \quad \mathbf{K} = \begin{bmatrix} -1 & 0 & 1 \\ -2 & 0 & 2 \\ -1 & 0 & 1 \end{bmatrix}
+$$
+
+The convolution (technically cross-correlation) at the center pixel involves element-wise multiplication:
+
+$$
+\begin{aligned}
+S_{\text{center}} &= (-1 \times 10) + (0 \times 10) + (1 \times 10) \\
+&+ (-2 \times 10) + (0 \times 50) + (2 \times 50) \\
+&+ (-1 \times 10) + (0 \times 50) + (1 \times 50) \\
+&= -10 + 0 + 10 - 20 + 0 + 100 - 10 + 0 + 50 \\
+&= 120
+\end{aligned}
+$$
+
+A high absolute value indicates the presence of a strong vertical edge.
+
+## Implementation
+
+We can implement basic image loading, matrix representation, and simple spatial filtering in both R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Simulate an image as a matrix
+set.seed(42)
+image_matrix <- matrix(rnorm(25, mean = 100, sd = 20), nrow = 5, ncol = 5)
+
+# Define a simple edge detection kernel
+kernel <- matrix(c(-1, 0, 1, 
+                   -2, 0, 2, 
+                   -1, 0, 1), nrow = 3, byrow = TRUE)
+
+# Manual 2D convolution (valid padding)
+convolve2d_R <- function(img, k) {
+  img_h <- nrow(img)
+  img_w <- ncol(img)
+  k_h <- nrow(k)
+  k_w <- ncol(k)
+  
+  out_h <- img_h - k_h + 1
+  out_w <- img_w - k_w + 1
+  
+  output <- matrix(0, nrow = out_h, ncol = out_w)
+  
+  for (i in 1:out_h) {
+    for (j in 1:out_w) {
+      patch <- img[i:(i+k_h-1), j:(j+k_w-1)]
+      output[i, j] <- sum(patch * k)
+    }
+  }
+  return(output)
+}
+
+result_r <- convolve2d_R(image_matrix, kernel)
+print(round(result_r, 2))
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.signal import correlate2d
+
+# Simulate the same image as a matrix
+np.random.seed(42)
+# Using standard normal and scaling to match R's approximate random numbers
+# Note: R and Python random streams differ, but we show the same logic
+image_matrix = np.random.normal(100, 20, (5, 5))
+
+# Define a simple edge detection kernel
+kernel = np.array([[-1, 0, 1],
+                   [-2, 0, 2],
+                   [-1, 0, 1]])
+
+# 2D cross-correlation (valid padding)
+# scipy correlate2d matches the sliding window approach
+result_py = correlate2d(image_matrix, kernel, mode='valid')
+
+print(np.round(result_py, 2))
+```
+:::
+
+## References
+
+-   Simon J.D. Prince. *Computer vision: models, learning and inference*.

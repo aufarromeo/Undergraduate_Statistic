@@ -1,0 +1,182 @@
+# Multiple Linear Regression
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Multiple Linear Regression (MLR) extends SLR by incorporating two or more independent variables. This allows us to control for confounding factors and isolate the effect of a specific predictor, holding all other predictors constant.
+
+The model is:
+$$Y_i = \beta_0 + \beta_1 X_{1i} + \beta_2 X_{2i} + \dots + \beta_k X_{ki} + \epsilon_i$$
+
+In matrix notation, this is written elegantly as:
+$$\mathbf{Y} = \mathbf{X}\boldsymbol{\beta} + \boldsymbol{\epsilon}$$
+
+Where $\mathbf{Y}$ is an $n \times 1$ vector of observations, $\mathbf{X}$ is an $n \times (k+1)$ design matrix containing a column of 1s for the intercept, $\boldsymbol{\beta}$ is a $(k+1) \times 1$ vector of parameters, and $\boldsymbol{\epsilon}$ is an $n \times 1$ vector of error terms. Under the classical assumptions, $E[\boldsymbol{\epsilon}] = \mathbf{0}$ and $\text{Cov}(\boldsymbol{\epsilon}) = \sigma^2 \mathbf{I}$.
+
+## Theoretical Derivation of the OLS Estimator
+
+The Ordinary Least Squares (OLS) method minimizes the sum of squared residuals:
+$$S(\boldsymbol{\beta}) = \boldsymbol{\epsilon}^T\boldsymbol{\epsilon} = (\mathbf{Y} - \mathbf{X}\boldsymbol{\beta})^T(\mathbf{Y} - \mathbf{X}\boldsymbol{\beta})$$
+
+Expanding this quadratic form:
+$$S(\boldsymbol{\beta}) = \mathbf{Y}^T\mathbf{Y} - \mathbf{Y}^T\mathbf{X}\boldsymbol{\beta} - \boldsymbol{\beta}^T\mathbf{X}^T\mathbf{Y} + \boldsymbol{\beta}^T\mathbf{X}^T\mathbf{X}\boldsymbol{\beta}$$
+
+Since $\mathbf{Y}^T\mathbf{X}\boldsymbol{\beta}$ is a scalar (a $1 \times 1$ matrix), it is equal to its transpose $(\mathbf{Y}^T\mathbf{X}\boldsymbol{\beta})^T = \boldsymbol{\beta}^T\mathbf{X}^T\mathbf{Y}$. We can combine the cross-product terms:
+$$S(\boldsymbol{\beta}) = \mathbf{Y}^T\mathbf{Y} - 2\boldsymbol{\beta}^T\mathbf{X}^T\mathbf{Y} + \boldsymbol{\beta}^T\mathbf{X}^T\mathbf{X}\boldsymbol{\beta}$$
+
+To find the coefficient vector $\hat{\boldsymbol{\beta}}$ that minimizes $S$, we take the gradient with respect to $\boldsymbol{\beta}$ and set it equal to the zero vector. Using standard matrix differentiation rules:
+$$\frac{\partial S}{\partial \boldsymbol{\beta}} = -2\mathbf{X}^T\mathbf{Y} + 2\mathbf{X}^T\mathbf{X}\boldsymbol{\beta} = \mathbf{0}$$
+
+This leads to the system of normal equations:
+$$\mathbf{X}^T\mathbf{X}\boldsymbol{\beta} = \mathbf{X}^T\mathbf{Y}$$
+
+If the design matrix $\mathbf{X}$ has full column rank, then $\mathbf{X}^T\mathbf{X}$ is nonsingular and invertible. Multiplying by $(\mathbf{X}^T\mathbf{X})^{-1}$, we obtain the OLS estimator:
+$$\hat{\boldsymbol{\beta}} = (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{Y}$$
+
+### Properties of the OLS Estimator
+
+1. **Unbiasedness**:
+   $$E[\hat{\boldsymbol{\beta}}] = E\left[(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{Y}\right] = (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T E[\mathbf{X}\boldsymbol{\beta} + \boldsymbol{\epsilon}] = \boldsymbol{\beta} + (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T E[\boldsymbol{\epsilon}] = \boldsymbol{\beta}$$
+2. **Covariance Matrix**:
+   $$\text{Cov}(\hat{\boldsymbol{\beta}}) = \text{Cov}\left((\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{Y}\right) = (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T \text{Cov}(\mathbf{Y}) \mathbf{X}(\mathbf{X}^T\mathbf{X})^{-1}$$
+   Substituting $\text{Cov}(\mathbf{Y}) = \sigma^2 \mathbf{I}$:
+   $$\text{Cov}(\hat{\boldsymbol{\beta}}) = \sigma^2 (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{X}(\mathbf{X}^T\mathbf{X})^{-1} = \sigma^2 (\mathbf{X}^T\mathbf{X})^{-1}$$
+
+We estimate the unknown variance parameter $\sigma^2$ using the residual variance $s^2$:
+$$s^2 = \frac{SSE}{n - k - 1} = \frac{(\mathbf{Y} - \mathbf{X}\hat{\boldsymbol{\beta}})^T(\mathbf{Y} - \mathbf{X}\hat{\boldsymbol{\beta}})}{n - k - 1}$$
+
+## Proof of the Gauss-Markov Theorem
+
+The Gauss-Markov theorem asserts that $\hat{\boldsymbol{\beta}}$ is the Best Linear Unbiased Estimator (BLUE) of $\boldsymbol{\beta}$. "Best" means it achieves the lowest variance among all linear unbiased estimators.
+
+Let $\mathbf{c}^T\boldsymbol{\beta}$ be a linear combination of interest. The OLS estimator of $\mathbf{c}^T\boldsymbol{\beta}$ is $\mathbf{c}^T\hat{\boldsymbol{\beta}} = \mathbf{a}^T\mathbf{Y}$, where $\mathbf{a}^T = \mathbf{c}^T(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T$.
+
+Now, let $\mathbf{b}^T\mathbf{Y}$ be any other linear estimator of $\mathbf{c}^T\boldsymbol{\beta}$. For $\mathbf{b}^T\mathbf{Y}$ to be unbiased:
+$$E[\mathbf{b}^T\mathbf{Y}] = \mathbf{b}^T\mathbf{X}\boldsymbol{\beta} = \mathbf{c}^T\boldsymbol{\beta} \quad \forall \boldsymbol{\beta} \implies \mathbf{b}^T\mathbf{X} = \mathbf{c}^T$$
+
+Let $\mathbf{b} = \mathbf{a} + \mathbf{d}$. Using the unbiasedness condition:
+$$\mathbf{b}^T\mathbf{X} = (\mathbf{a} + \mathbf{d})^T\mathbf{X} = \mathbf{a}^T\mathbf{X} + \mathbf{d}^T\mathbf{X} = \mathbf{c}^T$$
+Since $\mathbf{a}^T\mathbf{X} = \mathbf{c}^T(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{X} = \mathbf{c}^T$, we must have:
+$$\mathbf{d}^T\mathbf{X} = \mathbf{0} \implies \mathbf{X}^T\mathbf{d} = \mathbf{0}$$
+
+Now, compare the variances of the two estimators:
+$$\text{Var}(\mathbf{b}^T\mathbf{Y}) = \sigma^2 \mathbf{b}^T\mathbf{b} = \sigma^2 (\mathbf{a} + \mathbf{d})^T(\mathbf{a} + \mathbf{d}) = \sigma^2 (\mathbf{a}^T\mathbf{a} + 2\mathbf{a}^T\mathbf{d} + \mathbf{d}^T\mathbf{d})$$
+
+Evaluating the cross-product term:
+$$\mathbf{a}^T\mathbf{d} = \mathbf{c}^T(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{d} = \mathbf{c}^T(\mathbf{X}^T\mathbf{X})^{-1}(\mathbf{0}) = 0$$
+
+Thus:
+$$\text{Var}(\mathbf{b}^T\mathbf{Y}) = \sigma^2 \mathbf{a}^T\mathbf{a} + \sigma^2 \mathbf{d}^T\mathbf{d} = \text{Var}(\mathbf{c}^T\hat{\boldsymbol{\beta}}) + \sigma^2 \mathbf{d}^T\mathbf{d}$$
+
+Since $\sigma^2 \mathbf{d}^T\mathbf{d} \ge 0$, it follows that:
+$$\text{Var}(\mathbf{b}^T\mathbf{Y}) \ge \text{Var}(\mathbf{c}^T\hat{\boldsymbol{\beta}})$$
+with equality if and only if $\mathbf{d} = \mathbf{0}$. Therefore, the OLS estimator has the minimum variance of all linear unbiased estimators.
+
+## Model Fitting and Demonstration
+
+Let's simulate a dataset predicting house prices ($Y$) based on Square Footage ($X_1$) and Age of the house ($X_2$), and then fit the model using both standard libraries and manual matrix operations.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(123)
+n <- 100
+sqft <- rnorm(n, 2000, 500)
+age <- rnorm(n, 20, 10)
+# True relationship: Price = 50000 + 150(sqft) - 1000(age) + error
+price <- 50000 + 150 * sqft - 1000 * age + rnorm(n, 0, 20000)
+
+df_house <- data.frame(Price = price, Sqft = sqft, Age = age)
+
+# Fit model using lm
+mlr_r <- lm(Price ~ Sqft + Age, data = df_house)
+summary(mlr_r)
+
+# --- Manual Matrix OLS ---
+X <- as.matrix(cbind(1, df_house[, c("Sqft", "Age")]))
+Y <- df_house$Price
+
+# beta_hat = (X^T X)^-1 X^T Y
+beta_hat <- solve(t(X) %*% X) %*% t(X) %*% Y
+
+# Residual variance s^2
+residuals <- Y - X %*% beta_hat
+k <- 2 # number of predictors
+s_sq <- sum(residuals^2) / (n - k - 1)
+
+# Standard errors
+cov_beta <- s_sq * solve(t(X) %*% X)
+se_beta <- sqrt(diag(cov_beta))
+
+cat("\n--- Manual Matrix OLS Results ---\n")
+cat("Coefficients (Intercept, Sqft, Age):\n")
+print(beta_hat)
+cat("Standard Errors (Intercept, Sqft, Age):\n")
+print(se_beta)
+cat("Residual Variance (s^2):", s_sq, "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+
+np.random.seed(123)
+n = 100
+sqft_py = np.random.normal(2000, 500, n)
+age_py = np.random.normal(20, 10, n)
+price_py = 50000 + 150 * sqft_py - 1000 * age_py + np.random.normal(0, 20000, n)
+
+df_house_py = pd.DataFrame({'Price': price_py, 'Sqft': sqft_py, 'Age': age_py})
+
+# Fit model using statsmodels
+X_mlr = sm.add_constant(df_house_py[['Sqft', 'Age']])
+y_mlr = df_house_py['Price']
+
+mlr_py = sm.OLS(y_mlr, X_mlr).fit()
+print(mlr_py.summary())
+
+# --- Manual Matrix OLS ---
+X_mat = np.column_stack((np.ones(n), df_house_py[['Sqft', 'Age']].values))
+Y_mat = df_house_py['Price'].values
+
+# beta_hat = (X^T X)^-1 X^T Y
+beta_hat_py = np.linalg.inv(X_mat.T @ X_mat) @ X_mat.T @ Y_mat
+
+# Residual variance s^2
+residuals_py = Y_mat - X_mat @ beta_hat_py
+k_py = 2
+s_sq_py = np.sum(residuals_py**2) / (n - k_py - 1)
+
+# Standard errors
+cov_beta_py = s_sq_py * np.linalg.inv(X_mat.T @ X_mat)
+se_beta_py = np.sqrt(np.diag(cov_beta_py))
+
+print("\n--- Manual Matrix OLS Results ---")
+print("Coefficients (Intercept, Sqft, Age):", beta_hat_py)
+print("Standard Errors (Intercept, Sqft, Age):", se_beta_py)
+print(f"Residual Variance (s^2): {s_sq_py:.4f}")
+```
+:::
+
+## Interpretation
+
+- **Intercept ($\beta_0$)**: The expected price of a house with 0 square feet and an age of 0. (Often not practically meaningful).
+- **Slope ($\beta_1$ for Sqft)**: For every additional square foot, the house price increases by $\hat{\beta_1}$ dollars, *holding Age constant*.
+
+## Adjusted $R^2$
+
+In MLR, regular $R^2$ will *always* increase when you add a new variable, even if that variable is pure noise. To prevent overfitting, we use **Adjusted $R^2$**, which penalizes the addition of useless variables.
+
+$$R^2_{adj} = 1 - \left[ \frac{(1 - R^2)(n - 1)}{n - k - 1} \right]$$
+Where $n$ is the sample size and $k$ is the number of predictors. Always use Adjusted $R^2$ when comparing models with different numbers of predictors.
+
+## References
+
+- Alvin C. Rencher and G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.

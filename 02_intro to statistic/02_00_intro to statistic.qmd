@@ -1,10 +1,103 @@
-# Intro to Statistic
- 
-In this part of book we will learn how to implement nonparametric test in r and python. Next is the following subject we will learn in this part.
+# Intro to Statistics
 
-1. Descriptive Statistics
-2. Mean Test
-3. Variance Test
-4. Correlation
-5. Regression 
-6. Anova 
+Statistics is the science of learning from data. Whereas probability theory reasons *forward* from a fully specified probability distribution to the likelihood of future outcomes, statistical inference reasons *backward* from a finite sample of observed data to draw principled conclusions about an unknown data-generating process. In this part of the book, we establish the core mathematical foundations of classical inference and implement each procedure in both R and Python.
+
+## Populations and Samples
+
+At the heart of statistical reasoning lies the distinction between the **population** and a **sample**:
+
+* **Population (Data-Generating Process)**: The complete collection of units, measurements, or potential outcomes of interest, mathematically represented by a probability distribution $P$ on $(\mathbb{R}, \mathcal{B}(\mathbb{R}))$ with cumulative distribution function (CDF) $F(x) = P(X \le x)$. In many scientific problems, the population is either too large to observe exhaustively or is conceptual (the infinite stream of outcomes that could be generated under identical conditions).
+* **Random Sample**: A finite collection of $n$ observations drawn from the population. Under **simple random sampling** (or i.i.d. sampling), the observations prior to measurement are modeled as independent and identically distributed random variables:
+  $$X_1, X_2, \dots, X_n \stackrel{\text{iid}}{\sim} F$$
+  Once data are collected, we obtain a realized numerical vector $(x_1, x_2, \dots, x_n) \in \mathbb{R}^n$.
+
+Randomization in sampling is critical: when each member of the target population has a known, non-zero selection probability and draws are independent, the sample reflects the structure of $F$ without systematic selection bias, enabling valid probability statements about estimation error.
+
+## Parameters vs. Statistics
+
+Because $F$ is unknown, we summarize both the true population and the observed sample using numerical functionals:
+
+* **Parameter ($\theta$)**: A fixed (though unknown) numerical characteristic of the population distribution $F$, written as a functional $\theta = T(F)$. Common parameters include the population mean $\mu = \mathbb{E}[X] = \int x \, dF(x)$, the population variance $\sigma^2 = \text{Var}(X) = \mathbb{E}[(X - \mu)^2]$, quantiles $Q_p = F^{-1}(p)$, and bivariate correlation $\rho_{X,Y}$.
+* **Statistic ($S$)**: Any measurable function of the sample alone, $S = g(X_1, \dots, X_n)$, that does not depend on unknown parameters. Because $X_1, \dots, X_n$ are random variables, a statistic is itself a random variable with its own probability distribution—called its **sampling distribution**—before the data are observed. When a statistic is constructed to approximate $\theta$, we call it an **estimator** $\hat{\theta}$, and its realized value $\hat{\theta}(x_1, \dots, x_n)$ is an **estimate**.
+
+## The Empirical Cumulative Distribution Function (ECDF)
+
+Without assuming a parametric family for $F$ (such as Normal or Exponential), the most direct nonparametric estimator of the entire population distribution $F(x)$ is the **Empirical Cumulative Distribution Function (ECDF)**, defined at any $x \in \mathbb{R}$ as the sample proportion of observations at or below $x$:
+
+$$\hat{F}_n(x) = \frac{1}{n} \sum_{i=1}^n I(X_i \le x)$$
+
+where $I(X_i \le x)$ equals $1$ if $X_i \le x$ and $0$ otherwise. For any fixed $x$, each indicator $I(X_i \le x)$ is a $\text{Bernoulli}(F(x))$ random variable, which immediately yields the fundamental finite-sample and asymptotic properties of $\hat{F}_n(x)$:
+
+1. **Pointwise Unbiasedness and Variance**:
+   $$\mathbb{E}[\hat{F}_n(x)] = \frac{1}{n} \sum_{i=1}^n \mathbb{E}[I(X_i \le x)] = F(x), \qquad \text{Var}(\hat{F}_n(x)) = \frac{1}{n^2} \sum_{i=1}^n F(x)\big(1 - F(x)\big) = \frac{F(x)\big(1 - F(x)\big)}{n}$$
+   Consequently, by Chebyshev's inequality and the Central Limit Theorem, $\hat{F}_n(x) \xrightarrow{p} F(x)$ and $\sqrt{n}\big(\hat{F}_n(x) - F(x)\big) \xrightarrow{d} N\big(0, F(x)(1 - F(x))\big)$.
+2. **Uniform Convergence (Glivenko–Cantelli Theorem)**: Stronger than pointwise convergence, the ECDF converges uniformly across the entire real line:
+   $$\sup_{x \in \mathbb{R}} |\hat{F}_n(x) - F(x)| \xrightarrow{\text{a.s.}} 0 \quad \text{as } n \to \infty$$
+3. **Finite-Sample Confidence Bands (DKW Inequality)**: The Dvoretzky–Kiefer–Wolfowitz inequality bounds the maximal deviation at any sample size $n$:
+   $$P\left(\sup_{x \in \mathbb{R}} |\hat{F}_n(x) - F(x)| > \epsilon\right) \le 2e^{-2n\epsilon^2} \quad \forall \epsilon > 0$$
+4. **The Plug-In Principle**: Many classical estimators arise by plugging $\hat{F}_n$ into the population functional $\theta = T(F)$, giving $\hat{\theta}_{\text{plug-in}} = T(\hat{F}_n)$—for example, $\int x \, d\hat{F}_n(x) = \bar{X}$.
+
+## Sampling Distributions of $\bar{X}$ and $S^2$
+
+Let $X_1, \dots, X_n \stackrel{\text{iid}}{\sim} F$ with finite mean $\mu = \mathbb{E}[X_i]$ and finite variance $\sigma^2 = \text{Var}(X_i)$. Understanding how the sample mean $\bar{X}$ and sample variance $S^2$ behave across repeated samples underpins nearly all classical inference.
+
+### 1. The Sample Mean ($\bar{X}$)
+
+Define the sample mean $\bar{X} = \frac{1}{n} \sum_{i=1}^n X_i$.
+
+* **Expectation (Unbiasedness)**: By linearity of expectation,
+  $$\mathbb{E}[\bar{X}] = \mathbb{E}\left[\frac{1}{n} \sum_{i=1}^n X_i\right] = \frac{1}{n} \sum_{i=1}^n \mathbb{E}[X_i] = \frac{1}{n}(n\mu) = \mu$$
+* **Variance and Standard Error**: Because $X_1, \dots, X_n$ are independent, $\text{Cov}(X_i, X_j) = 0$ for all $i \neq j$, so the variance of the sum equals the sum of the variances:
+  $$\text{Var}(\bar{X}) = \text{Var}\left(\frac{1}{n} \sum_{i=1}^n X_i\right) = \frac{1}{n^2} \sum_{i=1}^n \text{Var}(X_i) = \frac{n\sigma^2}{n^2} = \frac{\sigma^2}{n}$$
+  Thus, the **standard error** of the sample mean is $\text{SE}(\bar{X}) = \sqrt{\text{Var}(\bar{X})} = \frac{\sigma}{\sqrt{n}}$, quantifying how precision improves at rate $n^{-1/2}$.
+* **Distribution**: By the **Central Limit Theorem (CLT)**, regardless of the shape of $F$ (provided $\sigma^2 < \infty$),
+  $$\frac{\bar{X} - \mu}{\sigma / \sqrt{n}} \xrightarrow{d} N(0, 1) \quad \text{as } n \to \infty$$
+  When the underlying population is itself Normal, $X_i \stackrel{\text{iid}}{\sim} N(\mu, \sigma^2)$, we have the exact finite-sample distribution $\bar{X} \sim N(\mu, \sigma^2 / n)$ for every $n \ge 1$.
+
+### 2. The Sample Variance ($S^2$) and Bessel's Correction
+
+To estimate $\sigma^2$ when $\mu$ is unknown, the plug-in variance $\hat{\sigma}_{\text{plug-in}}^2 = \frac{1}{n} \sum_{i=1}^n (X_i - \bar{X})^2$ systematically underestimates $\sigma^2$. Instead, we define the **sample variance** using **Bessel's correction** (dividing by $n - 1$):
+
+$$S^2 = \frac{1}{n - 1} \sum_{i=1}^n (X_i - \bar{X})^2$$
+
+**Proof that $\mathbb{E}[S^2] = \sigma^2$:**
+
+Rewrite each deviation from the population mean $\mu$ by adding and subtracting $\bar{X}$:
+$$X_i - \mu = (X_i - \bar{X}) + (\bar{X} - \mu)$$
+Squaring both sides and summing over $i = 1, \dots, n$:
+$$\sum_{i=1}^n (X_i - \mu)^2 = \sum_{i=1}^n (X_i - \bar{X})^2 + 2(\bar{X} - \mu) \sum_{i=1}^n (X_i - \bar{X}) + \sum_{i=1}^n (\bar{X} - \mu)^2$$
+Because $\sum_{i=1}^n (X_i - \bar{X}) = \sum_{i=1}^n X_i - n\bar{X} = 0$, the cross-product term vanishes, leaving the algebraic decomposition:
+$$\sum_{i=1}^n (X_i - \bar{X})^2 = \sum_{i=1}^n (X_i - \mu)^2 - n(\bar{X} - \mu)^2$$
+Taking expectations on both sides and applying $\mathbb{E}[(X_i - \mu)^2] = \text{Var}(X_i) = \sigma^2$ together with $\mathbb{E}[(\bar{X} - \mu)^2] = \text{Var}(\bar{X}) = \frac{\sigma^2}{n}$:
+$$\mathbb{E}\left[\sum_{i=1}^n (X_i - \bar{X})^2\right] = \sum_{i=1}^n \sigma^2 - n \left(\frac{\sigma^2}{n}\right) = n\sigma^2 - \sigma^2 = (n - 1)\sigma^2$$
+Dividing by $n - 1$ (for $n \ge 2$) immediately yields:
+$$\mathbb{E}[S^2] = \frac{(n - 1)\sigma^2}{n - 1} = \sigma^2$$
+
+Intuitively, $\bar{X}$ minimizes $\sum_{i=1}^n (X_i - c)^2$ over all constants $c$, so squared deviations around $\bar{X}$ are strictly smaller on average than squared deviations around the true $\mu$ by $\sigma^2$; replacing $\mu$ with $\bar{X}$ consumes one degree of freedom, leaving $n - 1$ independent pieces of variation. Furthermore, under normal sampling $X_i \stackrel{\text{iid}}{\sim} N(\mu, \sigma^2)$, Cochran's theorem guarantees that $\bar{X}$ and $S^2$ are independent and that $\frac{(n - 1)S^2}{\sigma^2} \sim \chi^2_{n-1}$, which in turn produces the Student's $t$ pivot $\frac{\bar{X} - \mu}{S / \sqrt{n}} \sim t_{n-1}$.
+
+## Estimation vs. Hypothesis Testing Frameworks
+
+Classical frequentist inference addresses two complementary questions about an unknown parameter $\theta$:
+
+| Aspect | Estimation (Point & Interval) | Hypothesis Testing |
+| :--- | :--- | :--- |
+| **Primary Goal** | Quantify *how large* $\theta$ is and report plausible uncertainty bounds. | Assess *whether* sample evidence contradicts a specific scientific claim about $\theta$. |
+| **Core Objects** | Estimator $\hat{\theta}$ and confidence interval $[L(X), U(X)]$. | Null $H_0: \theta \in \Theta_0$, alternative $H_1: \theta \in \Theta_1$, test statistic $T(X)$, and rejection region $\mathcal{R}$. |
+| **Evaluation Criteria** | **Bias** $\mathbb{E}[\hat{\theta}] - \theta$, **Variance** $\text{Var}(\hat{\theta})$, **MSE** $= \text{Bias}^2 + \text{Var}$, consistency ($\hat{\theta}_n \xrightarrow{p} \theta$), and **coverage** $P_\theta(\theta \in [L, U]) \ge 1 - \alpha$. | **Type I error** $\alpha = \sup_{\theta \in \Theta_0} P_\theta(X \in \mathcal{R})$, **Type II error** $\beta(\theta) = P_\theta(X \notin \mathcal{R})$, **Power** $1 - \beta(\theta)$ for $\theta \in \Theta_1$, and the **$p$-value**. |
+
+These two frameworks are mathematically dual to one another: a $(1-\alpha)$ two-sided confidence interval $C(X)$ collects precisely those candidate parameter values $\theta_0$ for which a level-$\alpha$ test of $H_0: \theta = \theta_0$ vs. $H_1: \theta \neq \theta_0$ would *fail* to reject $H_0$. Thus, interval estimation simultaneously communicates statistical significance, direction, and practical magnitude.
+
+## Chapter Roadmap
+
+The subchapters in this part develop these principles from foundational data summaries through multivariable modeling:
+
+1. **`02_01` — [Descriptive Statistics and Empirical Distribution Functions](02_01_descriptive statistics.qmd)**: Formalizes sample location ($\bar{x}, \tilde{x}$), dispersion ($s^2, R, Q_p$), skewness, kurtosis, and nonparametric ECDF estimation with Glivenko–Cantelli convergence and DKW confidence bands.
+2. **`02_02` — [Mean Test (Hypothesis Testing for Means)](02_02_mean test.qmd)**: Applies the sampling distributions of $\bar{X}$ and $S^2$ to derive and compute one-sample, pooled two-sample, Welch unequal-variance, and paired Student's $t$-tests.
+3. **`02_03` — [Variance Test (Hypothesis Testing for Variances)](02_03_variance test.qmd)**: Uses the $\chi^2_{n-1}$ distribution of $(n-1)S^2/\sigma^2$ and the $F_{n_1-1, n_2-1}$ ratio of independent sample variances to test homogeneity of variance assumptions.
+4. **`02_04` — [Correlation Analysis](02_04_correlation.qmd)**: Quantifies linear and monotonic association between two variables via Pearson's $r$ (with $t$-test and Fisher $z$-transformation) and Spearman's rank correlation $\rho_s$.
+5. **`02_05` — [Introduction to Linear Regression](02_05_regression.qmd)**: Derives Ordinary Least Squares (OLS) estimators $\hat{\beta}_0, \hat{\beta}_1$ for modeling conditional expectations, decomposes variation via $R^2$, and conducts slope inference.
+6. **`02_06` — [Analysis of Variance (ANOVA)](02_06_anova.qmd)**: Extends mean comparisons to $k \ge 3$ groups by proving the sum-of-squares partition $\text{SST} = \text{SSB} + \text{SSE}$ and constructing the one-way ANOVA $F$-test.
+
+## References
+
+- Wasserman, L. *All of Statistics: A Concise Course in Statistical Inference*.

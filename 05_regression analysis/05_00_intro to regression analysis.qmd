@@ -1,0 +1,29 @@
+# Introduction to Regression Analysis
+
+Regression analysis is one of the most widely used statistical techniques. It allows us to examine the relationship between a dependent variable (the response or outcome) and one or more independent variables (the predictors or features).
+
+## Purpose of Regression
+
+Regression is generally used for two main purposes:
+1. **Inference**: Understanding *how* the dependent variable changes when an independent variable changes. For example, "How much does a student's test score increase for every additional hour of studying?"
+2. **Prediction**: Forecasting the value of a dependent variable given a set of independent variables. For example, predicting the price of a house based on its square footage and location.
+
+## Ordinary Least Squares (OLS)
+
+The most common method for fitting a linear regression model is Ordinary Least Squares (OLS). OLS finds the line of best fit by minimizing the sum of the squared differences (residuals) between the observed values and the values predicted by the model.
+
+### The Gauss-Markov Assumptions
+
+For OLS to provide the "Best Linear Unbiased Estimator" (BLUE), the following assumptions must hold:
+1. **Linearity**: The relationship between the predictors and the response is linear in the parameters.
+2. **Random Sample**: The data is a random sample from the population.
+3. **No Perfect Multicollinearity**: The independent variables are not perfectly correlated with each other.
+4. **Zero Conditional Mean**: The expected value of the error term given the predictors is zero ($E[\epsilon | X] = 0$).
+5. **Homoscedasticity**: The error term has a constant variance ($Var(\epsilon | X) = \sigma^2$).
+6. **Normality of Errors** (Optional but required for exact inference): The error term is normally distributed.
+
+When assumptions 4, 5, or 6 are violated, we encounter issues like Heteroscedasticity, which we will address later in this chapter.
+
+## References
+
+- Alvin C. Rencher and G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.

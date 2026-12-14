@@ -1,0 +1,197 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Economic Indicators (GDP and GNI)
+
+Economic indicators are fundamental statistics used by governments, central banks, and researchers to gauge the macroeconomic health of a nation. The two most foundational measures of aggregate economic activity are **Gross Domestic Product (GDP)** and **Gross National Income (GNI)**.
+
+---
+
+## Macroeconomic Accounting Framework and GDP Approaches
+
+GDP measures the total monetary value of all final goods and services produced within a country's geographical borders during a specific period (typically a quarter or a year). There are three mathematically equivalent approaches to calculating GDP:
+
+### 1. Expenditure Approach
+This approach sums the final expenditures of all economic sectors:
+$$ \text{GDP} = C + I + G + (X - M) $$
+Where:
+- $C$ is private household consumption.
+- $I$ is gross private domestic investment (gross capital formation).
+- $G$ is government consumption and investment.
+- $X$ is exports of goods and services.
+- $M$ is imports of goods and services.
+- $(X - M)$ represents net exports.
+
+### 2. Production (Value-Added) Approach
+This approach calculates the sum of the value added at each stage of production across all domestic industries to prevent double-counting of intermediate goods:
+$$ \text{GDP} = \sum_{j=1}^K \text{GVA}_j + (T_p - S_p) $$
+Where:
+- $\text{GVA}_j = \text{Gross Output}_j - \text{Intermediate Consumption}_j$ is the Gross Value Added of industry $j$.
+- $T_p$ is taxes on products.
+- $S_p$ is subsidies on products.
+
+### 3. Income Approach
+This approach sums all incomes earned by the factors of production involved in domestic output:
+$$ \text{GDP} = \text{COE} + \text{GOS} + \text{GMI} + (T_{p,i} - S_{p,i}) $$
+Where:
+- $\text{COE}$ is Compensation of Employees (wages and benefits).
+- $\text{GOS}$ is Gross Operating Surplus of corporations (profits and depreciation of capital).
+- $\text{GMI}$ is Gross Mixed Income (income of unincorporated self-employed enterprises).
+- $T_{p,i} - S_{p,i}$ is taxes less subsidies on production and imports.
+
+### Gross National Income (GNI) and Net National Income (NNI)
+While GDP measures production *within a country's borders*, GNI measures the primary income earned by a country's *residents*, regardless of where the underlying production took place:
+$$ \text{GNI} = \text{GDP} + \text{NPI} $$
+Where $\text{NPI}$ is the Net Primary Income from the rest of the world (inflows of employee compensation and property income from abroad minus outflows to non-residents).
+
+To account for the wear-and-tear of physical capital, we subtract the Consumption of Fixed Capital (CFC, or depreciation) from GNI to obtain the **Net National Income (NNI)**:
+$$ \text{NNI} = \text{GNI} - \text{CFC} $$
+
+---
+
+## Step-by-Step Manual Calculations
+
+To illustrate the equivalence of the three GDP approaches and the calculation of GNI and NNI, consider a simple closed economy consisting of three production stages:
+1. **Farm (Wheat production):** Produces wheat worth \$100 using no intermediate inputs. Pays \$60 in wages and retains \$40 in operating profit.
+2. **Mill (Flour production):** Buys wheat for \$100, grinds it, and produces flour worth \$150. Pays \$30 in wages and retains \$20 in operating profit.
+3. **Bakery (Bread production):** Buys flour for \$150 and produces bread worth \$250. Pays \$60 in wages and retains \$40 in operating profit. Households consume all bread.
+
+Additionally, assume:
+- Residents of this economy earn \$10 working abroad, while foreign residents earn \$15 within the economy.
+- Depreciation of bakery ovens (CFC) is \$12.
+
+### 1. Production (Value-Added) Approach
+$$ \text{GVA}_{\text{Farm}} = \$100 - \$0 = \$100 $$
+$$ \text{GVA}_{\text{Mill}} = \$150 - \$100 = \$50 $$
+$$ \text{GVA}_{\text{Bakery}} = \$250 - \$150 = \$100 $$
+$$ \text{GDP} = \sum \text{GVA} = \$100 + \$50 + \$100 = \$250 $$
+
+### 2. Expenditure Approach
+The only final good is bread consumed by households:
+$$ C = \$250, \quad I = 0, \quad G = 0, \quad (X - M) = 0 $$
+$$ \text{GDP} = \$250 $$
+
+### 3. Income Approach
+Sum of wages and profits across all production units:
+$$ \text{COE} = \text{Wages}_{\text{Farm}} + \text{Wages}_{\text{Mill}} + \text{Wages}_{\text{Bakery}} = 60 + 30 + 60 = \$150 $$
+$$ \text{GOS} = \text{Profits}_{\text{Farm}} + \text{Profits}_{\text{Mill}} + \text{Profits}_{\text{Bakery}} = 40 + 20 + 40 = \$100 $$
+$$ \text{GDP} = \$150 + \$100 = \$250 $$
+
+*Conclusion:* All three approaches lead to the identical GDP value of **\$250**.
+
+### 4. GNI and NNI Calculations
+- Net Primary Income ($\text{NPI}$) = Inflows - Outflows = \$10 - \$15 = -\$5
+$$ \text{GNI} = \text{GDP} + \text{NPI} = \$250 + (-\$5) = \$245 $$
+$$ \text{NNI} = \text{GNI} - \text{CFC} = \$245 - \$12 = \$233 $$
+
+---
+
+## Implementation in R and Python
+
+The following implementations compute GDP through the three approaches, as well as GNI and NNI, using a simulated dataset.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+# 1. Simulate National Accounts Data (in Billions)
+expenditure_data <- data.frame(
+  year = c(2020, 2021, 2022),
+  C = c(1200, 1250, 1320),
+  I = c(300, 320, 350),
+  G = c(400, 450, 430),
+  X = c(250, 280, 310),
+  M = c(280, 290, 330),
+  npi = c(-50, -40, -45),
+  cfc = c(120, 125, 130)
+)
+
+# Income Approach components
+income_data <- data.frame(
+  year = c(2020, 2021, 2022),
+  coe = c(1100, 1150, 1220),
+  gos = c(600, 630, 670),
+  gmi = c(100, 110, 115),
+  net_taxes_prod = c(70, 70, 75)
+)
+
+# 2. Calculations using Expenditure and Income
+economy_r <- expenditure_data |>
+  inner_join(income_data, by = "year") |>
+  mutate(
+    # Expenditure GDP
+    GDP_exp = C + I + G + (X - M),
+    
+    # Income GDP
+    GDP_inc = coe + gos + gmi + net_taxes_prod,
+    
+    # Gross National Income
+    GNI = GDP_exp + npi,
+    
+    # Net National Income
+    NNI = GNI - cfc
+  ) |>
+  select(year, GDP_exp, GDP_inc, GNI, NNI)
+
+print(economy_r)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+
+# 1. Simulate National Accounts Data (in Billions)
+exp_data = {
+    'year': [2020, 2021, 2022],
+    'C': [1200, 1250, 1320],
+    'I': [300, 320, 350],
+    'G': [400, 450, 430],
+    'X': [250, 280, 310],
+    'M': [280, 290, 330],
+    'npi': [-50, -40, -45],
+    'cfc': [120, 125, 130]
+}
+exp_df = pd.DataFrame(exp_data)
+
+inc_data = {
+    'year': [2020, 2021, 2022],
+    'coe': [1100, 1150, 1220],
+    'gos': [600, 630, 670],
+    'gmi': [100, 110, 115],
+    'net_taxes_prod': [70, 70, 75]
+}
+inc_df = pd.DataFrame(inc_data)
+
+# Merge datasets
+economy_df = pd.merge(exp_df, inc_df, on='year')
+
+# 2. Calculations
+economy_df['GDP_exp'] = economy_df['C'] + economy_df['I'] + economy_df['G'] + (economy_df['X'] - economy_df['M'])
+economy_df['GDP_inc'] = economy_df['coe'] + economy_df['gos'] + economy_df['gmi'] + economy_df['net_taxes_prod']
+economy_df['GNI'] = economy_df['GDP_exp'] + economy_df['npi']
+economy_df['NNI'] = economy_df['GNI'] - economy_df['cfc']
+
+print(economy_df[['year', 'GDP_exp', 'GDP_inc', 'GNI', 'NNI']])
+```
+
+:::
+
+---
+
+## References
+
+- Richard L. Scheaffer, William Mendenhall III, R. Lyman Ott, Kenneth Gerow. *Elementary Survey Sampling (Seventh Edition)*.
+- William G. Cochran. *Sampling Techniques (Third Edition)*.
+- United Nations Development Programme (UNDP). *Human Development Report 1995*.

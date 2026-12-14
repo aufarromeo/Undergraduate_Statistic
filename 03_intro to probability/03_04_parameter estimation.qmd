@@ -1,0 +1,196 @@
+# Parameter Estimation
+
+Once we know the family of probability distributions that data follows, we need to estimate the parameters of that distribution (e.g., finding the true $\mu$ and $\sigma$ of a Normal distribution). The two most common techniques are the Method of Moments (MoM) and Maximum Likelihood Estimation (MLE).
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(MASS)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+from scipy.stats import norm
+from scipy.optimize import minimize
+```
+
+## Method of Moments (MoM)
+
+The Method of Moments involves equating the sample moments to the theoretical population moments and solving the resulting equations for the unknown parameters.
+
+Let $X_1, X_2, \dots, X_n$ be an i.i.d. sample from a distribution with PDF/PMF $f(x | \theta_1, \dots, \theta_k)$. The $j$-th population moment is defined as:
+$$\mu_j' = E[X^j]$$
+
+The $j$-th sample moment is:
+$$m_j' = \frac{1}{n} \sum_{i=1}^n X_i^j$$
+
+To estimate the $k$ parameters $\theta_1, \dots, \theta_k$, we set up a system of $k$ equations:
+$$\mu_j'(\theta_1, \dots, \theta_k) = m_j', \quad j = 1, 2, \dots, k$$
+
+and solve for $\theta_j$.
+
+### Step-by-Step Derivation: Gamma Distribution MoM Estimators
+
+The Gamma distribution $\text{Gamma}(\alpha, \beta)$ has shape parameter $\alpha > 0$ and rate parameter $\beta > 0$. The PDF is:
+$$f(x | \alpha, \beta) = \frac{\beta^\alpha}{\Gamma(\alpha)} x^{\alpha - 1} e^{-\beta x}, \quad x \ge 0$$
+
+The first two theoretical moments (population moments) of the Gamma distribution are:
+$$\mu_1' = E[X] = \frac{\alpha}{\beta}$$
+$$\mu_2' = E[X^2] = V[X] + (E[X])^2 = \frac{\alpha}{\beta^2} + \left(\frac{\alpha}{\beta}\right)^2 = \frac{\alpha(\alpha + 1)}{\beta^2}$$
+
+We equate these to the first two sample moments, $m_1' = \bar{X}$ (sample mean) and $m_2' = \frac{1}{n} \sum_{i=1}^n X_i^2$. Equivalently, we can work directly with the sample variance $S^2 = \frac{1}{n} \sum_{i=1}^n (X_i - \bar{X})^2$ and equate it to the population variance:
+$$\sigma^2 = V[X] = \frac{\alpha}{\beta^2} = S^2$$
+
+We now solve the system:
+$$\frac{\alpha}{\beta} = \bar{X}$$
+$$\frac{\alpha}{\beta^2} = S^2$$
+
+Dividing the first equation by the second equation:
+$$\frac{\alpha/\beta}{\alpha/\beta^2} = \frac{\bar{X}}{S^2} \implies \hat{\beta}_{\text{MoM}} = \frac{\bar{X}}{S^2}$$
+
+Substituting $\hat{\beta}_{\text{MoM}}$ back into the first equation:
+$$\frac{\hat{\alpha}_{\text{MoM}}}{\hat{\beta}_{\text{MoM}}} = \bar{X} \implies \hat{\alpha}_{\text{MoM}} = \bar{X} \hat{\beta}_{\text{MoM}} = \frac{\bar{X}^2}{S^2}$$
+
+### MoM Estimation Implementation
+
+Let's implement the Gamma MoM estimation in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Generate Gamma distributed data: shape = 3, rate = 1.5
+set.seed(42)
+true_shape <- 3
+true_rate <- 1.5
+gamma_data <- rgamma(500, shape = true_shape, rate = true_rate)
+
+# Calculate sample moments
+sample_mean <- mean(gamma_data)
+sample_var <- var(gamma_data) * (499 / 500) # Biased/population sample variance
+
+# MoM Estimates
+mom_shape <- sample_mean^2 / sample_var
+mom_rate <- sample_mean / sample_var
+
+print("Gamma MoM Estimates:")
+print(paste("Shape (true=3):", mom_shape))
+print(paste("Rate (true=1.5):", mom_rate))
+```
+
+## Python
+```{python}
+# Generate Gamma distributed data: shape = 3, rate = 1.5
+import numpy as np
+np.random.seed(42)
+true_shape = 3.0
+true_rate = 1.5
+# Note: numpy's gamma uses scale = 1/rate
+gamma_data_py = np.random.gamma(shape=true_shape, scale=1/true_rate, size=500)
+
+# Calculate sample moments
+sample_mean_py = np.mean(gamma_data_py)
+sample_var_py = np.var(gamma_data_py, ddof=0) # population variance
+
+# MoM Estimates
+mom_shape_py = sample_mean_py**2 / sample_var_py
+mom_rate_py = sample_mean_py / sample_var_py
+
+print("Gamma MoM Estimates:")
+print(f"Shape (true=3): {mom_shape_py}")
+print(f"Rate (true=1.5): {mom_rate_py}")
+```
+:::
+
+
+## Maximum Likelihood Estimation (MLE)
+
+MLE aims to find the parameter values that maximize the probability (likelihood) of observing the data we actually observed.
+
+Let $f(x_i | \theta)$ be the PDF evaluated at data point $x_i$ given parameter $\theta$. Assuming independent observations, the Likelihood function is the product of the individual probabilities:
+$$L(\theta | x_1, \dots, x_n) = \prod_{i=1}^n f(x_i | \theta)$$
+
+Because products can cause underflow in computers, we typically maximize the **Log-Likelihood** function instead, as the logarithm turns products into sums:
+$$\ell(\theta) = \ln L(\theta) = \sum_{i=1}^n \ln f(x_i | \theta)$$
+
+The MLE $\hat{\theta}$ is found by taking the derivative of $\ell(\theta)$ with respect to $\theta$, setting it to zero, and solving.
+
+## Implementation: Manual vs Functions
+
+Let's estimate the mean ($\mu$) and standard deviation ($\sigma$) of a Normal distribution. 
+In code, optimizers typically *minimize* functions. Therefore, we define the **Negative Log-Likelihood (NLL)** and minimize it.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Generate data: N(50, 10)
+set.seed(42)
+data <- rnorm(500, mean = 50, sd = 10)
+
+# --- 1. Manual Math Approach (Minimizing Negative Log-Likelihood) ---
+nll_normal <- function(params) {
+  mu <- params[1]
+  sigma <- params[2]
+  # Calculate the negative sum of log probabilities
+  -sum(dnorm(data, mean = mu, sd = sigma, log = TRUE))
+}
+
+# Use optim to find parameters (starting guess: mu=0, sigma=1)
+mle_manual <- optim(par = c(0, 1), fn = nll_normal)
+print("Manual MLE Estimates (mu, sigma):")
+print(mle_manual$par)
+
+# --- 2. Fast Built-in Function Approach ---
+library(MASS)
+mle_fast <- fitdistr(data, "normal")
+print("Fast Function Estimates:")
+print(mle_fast$estimate)
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.stats import norm
+from scipy.optimize import minimize
+
+# Generate data: N(50, 10)
+np.random.seed(42)
+data_py = np.random.normal(loc=50, scale=10, size=500)
+
+# --- 1. Manual Math Approach (Minimizing Negative Log-Likelihood) ---
+def nll_normal(params):
+    mu, sigma = params
+    # We must ensure sigma is strictly positive to avoid math errors
+    if sigma <= 0:
+        return np.inf
+    # Calculate negative sum of log probabilities
+    log_pdf = norm.logpdf(data_py, loc=mu, scale=sigma)
+    return -np.sum(log_pdf)
+
+# Use minimize to find parameters (starting guess: mu=0, sigma=1)
+initial_guess = [0.0, 1.0]
+mle_manual_py = minimize(nll_normal, initial_guess, method='L-BFGS-B')
+
+print("Manual MLE Estimates (mu, sigma):")
+print(mle_manual_py.x)
+
+# --- 2. Fast Built-in Function Approach ---
+# The fit method in scipy.stats returns MLE estimates automatically
+mle_fast_py = norm.fit(data_py)
+
+print("\nFast Function Estimates (mu, sigma):")
+print(mle_fast_py)
+```
+:::
+
+## References
+
+- Olav Kallenberg. *Foundations of Modern Probability*.
+

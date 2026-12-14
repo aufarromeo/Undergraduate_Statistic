@@ -1,0 +1,79 @@
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Introduction to High Dimensional Statistics
+
+High-dimensional statistics deals with data where the number of features or predictors ($p$) is comparable to or exceeds the number of observations ($n$). This is commonly denoted as the $p \gg n$ regime.
+
+## Intuition and Mathematical Foundation
+
+In classical linear regression, the Ordinary Least Squares (OLS) estimator is given by:
+
+$$
+\hat{\beta}_{OLS} = (X^T X)^{-1} X^T y
+$$
+
+For $X^T X$ to be invertible, the $n \times p$ design matrix $X$ must have full column rank, which inherently requires $n \ge p$. When $p > n$, $X$ is a "fat" matrix, making $X^T X$ singular and not invertible. Mathematically, the linear system $X\beta = y$ becomes underdetermined, leading to infinitely many solutions that perfectly interpolate the observed data ($y = X\hat{\beta}$). This results in models with zero training error but extremely poor generalization (infinite variance). This breakdown of classical theory necessitates new methodologies, commonly referred to under the umbrella of **high-dimensional statistics**.
+
+The primary remedy is enforcing structure, typically **sparsity**, under the assumption that only a small subset of the $p$ variables truly influences the response $y$.
+
+## Demonstrating OLS Failure in High Dimensions
+
+Let's simulate a scenario where $n=20$ and $p=50$. We'll see that standard OLS cannot reliably estimate the parameters.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+set.seed(42)
+n <- 20
+p <- 50
+
+# Generate design matrix X and response y
+X <- matrix(rnorm(n * p), n, p)
+beta_true <- c(rep(3, 5), rep(0, p - 5)) # Only the first 5 variables are relevant
+y <- X %*% beta_true + rnorm(n)
+
+# Attempt to fit an OLS model
+# We will see that many coefficients are NA because the system is singular
+fit_ols <- lm(y ~ X - 1)
+head(coef(fit_ols), 10)
+```
+
+## Python
+
+```{python}
+import numpy as np
+from sklearn.linear_model import LinearRegression
+
+np.random.seed(42)
+n, p = 20, 50
+
+X = np.random.randn(n, p)
+beta_true = np.zeros(p)
+beta_true[:5] = 3.0
+y = X.dot(beta_true) + np.random.randn(n)
+
+# Attempt OLS
+model = LinearRegression(fit_intercept=False)
+model.fit(X, y)
+
+# The model will fit perfectly (R^2 = 1.0) but coefficients will be wild
+print("Training R-squared:", model.score(X, y))
+print("First 10 OLS coefficients:")
+print(model.coef_[:10])
+```
+
+:::
+
+## References
+
+- Christophe Giraud. *Introduction to High-Dimensional Statistics*.
+- Carlos Fernandez-Lozano. *Statistical Inference from High Dimensional Data*.

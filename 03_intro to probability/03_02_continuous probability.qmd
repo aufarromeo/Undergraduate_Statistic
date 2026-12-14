@@ -1,0 +1,370 @@
+# Continuous Probability Distributions
+
+Unlike discrete random variables, continuous random variables can take on any value within a specified range (e.g., height, weight, time). Formally, a random variable $X: \Omega \to \mathbb{R}$ is continuous if its induced probability distribution $P_X$ is absolutely continuous with respect to the **Lebesgue measure** $\lambda$ on $(\mathbb{R}, \mathcal{B}(\mathbb{R}))$. 
+
+According to the Radon-Nikodym Theorem, there exists a non-negative, Borel-measurable function $f: \mathbb{R} \to [0, \infty)$ such that the probability measure $P_X$ is the integral of $f$ with respect to the Lebesgue measure:
+
+$$P_X(A) = P(X \in A) = \int_A f(x) d\lambda(x)$$
+
+The function $f(x)$ is the **Probability Density Function (PDF)**, representing the Radon-Nikodym derivative:
+
+$$f(x) = \frac{d P_X}{d\lambda}(x)$$
+
+If $A = [a, b]$, the probability that the variable falls within this interval is:
+$$P(a \le X \le b) = \int_a^b f(x) dx$$
+Because the single-point set $\{x\}$ has Lebesgue measure $\lambda(\{x\}) = 0$, the probability of a continuous random variable taking on any *single exact* value is 0.
+
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+from scipy import stats
+```
+
+## Mathematical Foundations
+
+For a continuous random variable $X$ with PDF $f_X(x)$, the **Cumulative Distribution Function (CDF)** is $F_X(x) = \int_{-\infty}^x f_X(u)\,du$, the **Quantile Function** (generalized inverse) for $p \in (0, 1)$ is $Q_X(p) = \inf\{x \in \mathbb{R} : F_X(x) \ge p\}$ (reducing to $F_X^{-1}(p)$ when $F_X$ is strictly increasing), and the **Moment Generating Function (MGF)** is $M_X(t) = \mathbb{E}[e^{tX}] = \int_{-\infty}^\infty e^{tx} f_X(x)\,dx$ whenever the integral is finite on an open neighborhood of $t = 0$.
+
+---
+
+### 1. The Normal Distribution
+
+The Normal (or Gaussian) distribution $X \sim N(\mu, \sigma^2)$ with location $\mu \in \mathbb{R}$ and scale $\sigma > 0$ (variance $\sigma^2$) is the cornerstone of statistical inference because of the Central Limit Theorem.
+
+* **PDF**:
+  $$f_X(x) = \frac{1}{\sigma \sqrt{2\pi}} \exp\!\left(-\frac{(x - \mu)^2}{2\sigma^2}\right), \quad x \in \mathbb{R}$$
+  Using the substitution $z = \frac{x - \mu}{\sigma}$ ($dx = \sigma\,dz$) and the Gaussian integral $\int_{-\infty}^\infty e^{-z^2/2}\,dz = \sqrt{2\pi}$, the density integrates to $\int_{-\infty}^\infty f_X(x)\,dx = 1$.
+
+* **Standardization ($Z = \frac{X - \mu}{\sigma}$)**: Define the linear transformation $Z = \frac{X - \mu}{\sigma}$, so $X = \mu + \sigma Z$ and $\frac{dx}{dz} = \sigma > 0$. By the change-of-variables formula:
+  $$f_Z(z) = f_X(\mu + \sigma z)\left|\frac{dx}{dz}\right| = \frac{1}{\sigma\sqrt{2\pi}} e^{-z^2/2} \cdot \sigma = \frac{1}{\sqrt{2\pi}} e^{-z^2/2} =: \phi(z)$$
+  Hence $Z \sim N(0, 1)$, the **Standard Normal distribution**, whose CDF is $\Phi(z) = \int_{-\infty}^z \phi(u)\,du$.
+
+* **CDF and Quantile Function**: Using standardization,
+  $$F_X(x) = P(X \le x) = P\left(\frac{X - \mu}{\sigma} \le \frac{x - \mu}{\sigma}\right) = \Phi\!\left(\frac{x - \mu}{\sigma}\right)$$
+  Although $\Phi(z)$ has no elementary closed form, it is strictly increasing and continuous, so inverting $F_X(Q_X(p)) = p$ yields the quantile function:
+  $$Q_X(p) = F_X^{-1}(p) = \mu + \sigma \Phi^{-1}(p), \quad p \in (0, 1)$$
+
+* **Moment Generating Function (MGF)**: First compute $M_Z(t)$ for $Z \sim N(0, 1)$ by completing the square in the exponent:
+  $$M_Z(t) = \int_{-\infty}^\infty e^{tz} \frac{1}{\sqrt{2\pi}} e^{-z^2/2}\,dz = e^{t^2/2} \int_{-\infty}^\infty \frac{1}{\sqrt{2\pi}} e^{-(z - t)^2/2}\,dz = e^{t^2/2}$$
+  because the remaining integrand is the PDF of $N(t, 1)$ integrating to $1$. Since $X = \mu + \sigma Z$, for all $t \in \mathbb{R}$:
+  $$M_X(t) = \mathbb{E}\big[e^{t(\mu + \sigma Z)}\big] = e^{\mu t} M_Z(\sigma t) = \exp\!\left(\mu t + \frac{1}{2}\sigma^2 t^2\right)$$
+
+* **Expectation and Variance**: Differentiating $M_X(t)$:
+  $$M_X'(t) = (\mu + \sigma^2 t) M_X(t) \implies \mathbb{E}[X] = M_X'(0) = \mu$$
+  $$M_X''(t) = \big[\sigma^2 + (\mu + \sigma^2 t)^2\big] M_X(t) \implies \mathbb{E}[X^2] = M_X''(0) = \sigma^2 + \mu^2$$
+  Therefore, $\text{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2 = (\sigma^2 + \mu^2) - \mu^2 = \sigma^2$.
+
+---
+
+### 2. The Exponential Distribution
+
+The Exponential distribution $X \sim \text{Exp}(\lambda)$ with rate parameter $\lambda > 0$ models waiting times between independent arrivals in a homogeneous Poisson process.
+
+* **PDF**:
+  $$f_X(x) = \begin{cases} \lambda e^{-\lambda x} & \text{if } x \ge 0 \\ 0 & \text{if } x < 0 \end{cases}$$
+
+* **CDF and Quantile Function**: Integrating the PDF for $x \ge 0$:
+  $$F_X(x) = \int_0^x \lambda e^{-\lambda u}\,du = \Big[-e^{-\lambda u}\Big]_0^x = 1 - e^{-\lambda x}, \quad x \ge 0$$
+  (and $F_X(x) = 0$ for $x < 0$). The survival function is $S_X(x) = P(X > x) = e^{-\lambda x}$ for $x \ge 0$. Solving $1 - e^{-\lambda q} = p$ for $p \in [0, 1)$ gives the closed-form quantile function:
+  $$Q_X(p) = -\frac{\ln(1 - p)}{\lambda}, \quad p \in [0, 1)$$
+
+* **Proof of the Memoryless Property**: A non-negative random variable $X$ is memoryless if for all $s, t \ge 0$, $P(X > s + t \mid X > s) = P(X > t)$. Since $\{X > s + t\} \subseteq \{X > s\}$,
+  $$P(X > s + t \mid X > s) = \frac{P(X > s + t \text{ and } X > s)}{P(X > s)} = \frac{P(X > s + t)}{P(X > s)} = \frac{e^{-\lambda(s + t)}}{e^{-\lambda s}} = e^{-\lambda t} = P(X > t)$$
+  Remaining waiting time beyond $s$ has the exact same $\text{Exp}(\lambda)$ distribution as initial waiting time from $0$.
+
+* **Moment Generating Function (MGF)**: For $t < \lambda$ (so $\lambda - t > 0$ guarantees convergence),
+  $$M_X(t) = \int_0^\infty e^{tx} \lambda e^{-\lambda x}\,dx = \lambda \int_0^\infty e^{-(\lambda - t)x}\,dx = \lambda \left[ -\frac{e^{-(\lambda - t)x}}{\lambda - t} \right]_0^\infty = \frac{\lambda}{\lambda - t}$$
+
+* **Expectation and Variance**: Differentiating $M_X(t) = \lambda(\lambda - t)^{-1}$ at $t = 0$:
+  $$M_X'(t) = \frac{\lambda}{(\lambda - t)^2} \implies \mathbb{E}[X] = M_X'(0) = \frac{1}{\lambda}$$
+  $$M_X''(t) = \frac{2\lambda}{(\lambda - t)^3} \implies \mathbb{E}[X^2] = M_X''(0) = \frac{2}{\lambda^2}$$
+  Hence,
+  $$\text{Var}(X) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2 = \frac{2}{\lambda^2} - \left(\frac{1}{\lambda}\right)^2 = \frac{1}{\lambda^2}$$
+
+---
+
+### 3. The Uniform Distribution
+
+The Continuous Uniform distribution $X \sim \text{Uniform}(a, b)$ on a bounded interval $[a, b]$ ($-\infty < a < b < \infty$) assigns equal probability density to every subinterval of equal length.
+
+* **PDF**:
+  $$f_X(x) = \begin{cases} \dfrac{1}{b - a} & \text{if } a \le x \le b \\ 0 & \text{otherwise} \end{cases}$$
+
+* **CDF and Quantile Function**: Integrating over $[a, x]$ for $a \le x \le b$:
+  $$F_X(x) = \begin{cases} 0 & \text{if } x < a \\ \dfrac{x - a}{b - a} & \text{if } a \le x \le b \\ 1 & \text{if } x > b \end{cases}$$
+  Inverting $F_X(q) = p$ for $p \in [0, 1]$ yields:
+  $$Q_X(p) = a + p(b - a)$$
+
+* **Moment Generating Function (MGF)**: For $t \ne 0$,
+  $$M_X(t) = \int_a^b \frac{e^{tx}}{b - a}\,dx = \frac{e^{tb} - e^{ta}}{t(b - a)}$$
+  and by continuity (or direct integration at $t = 0$), $M_X(0) = 1$.
+
+* **Expectation and Variance**: Integrating directly against the PDF:
+  $$\mathbb{E}[X] = \int_a^b \frac{x}{b - a}\,dx = \frac{b^2 - a^2}{2(b - a)} = \frac{a + b}{2}$$
+  $$\mathbb{E}[X^2] = \int_a^b \frac{x^2}{b - a}\,dx = \frac{b^3 - a^3}{3(b - a)} = \frac{a^2 + ab + b^2}{3}$$
+  $$\text{Var}(X) = \frac{a^2 + ab + b^2}{3} - \left(\frac{a + b}{2}\right)^2 = \frac{4a^2 + 4ab + 4b^2 - 3a^2 - 6ab - 3b^2}{12} = \frac{(b - a)^2}{12}$$
+
+---
+
+### 4. The Gamma Distribution
+
+The Gamma distribution $X \sim \text{Gamma}(\alpha, \beta)$ with shape parameter $\alpha > 0$ and rate parameter $\beta > 0$ generalizes the Exponential distribution ($\text{Exp}(\lambda) = \text{Gamma}(1, \lambda)$) and Chi-Square distribution ($\chi^2_\nu = \text{Gamma}(\nu/2, 1/2)$). Recall the Gamma function $\Gamma(\alpha) = \int_0^\infty u^{\alpha - 1} e^{-u}\,du$, which satisfies $\Gamma(\alpha + 1) = \alpha \Gamma(\alpha)$.
+
+* **PDF**:
+  $$f_X(x) = \begin{cases} \dfrac{\beta^\alpha}{\Gamma(\alpha)} x^{\alpha - 1} e^{-\beta x} & \text{if } x > 0 \\ 0 & \text{if } x \le 0 \end{cases}$$
+  Substituting $u = \beta x$ confirms $\int_0^\infty f_X(x)\,dx = \frac{1}{\Gamma(\alpha)} \int_0^\infty u^{\alpha - 1} e^{-u}\,du = 1$.
+
+* **CDF and Quantile Function**: For $x > 0$,
+  $$F_X(x) = \int_0^x \frac{\beta^\alpha}{\Gamma(\alpha)} u^{\alpha - 1} e^{-\beta u}\,du = \frac{\gamma(\alpha, \beta x)}{\Gamma(\alpha)}$$
+  where $\gamma(\alpha, z) = \int_0^z u^{\alpha - 1} e^{-u}\,du$ is the lower incomplete gamma function (for positive integers $\alpha = n$, repeated integration by parts gives $F_X(x) = 1 - \sum_{k=0}^{n-1} \frac{(\beta x)^k e^{-\beta x}}{k!}$, matching the Poisson waiting-time duality). The quantile function $Q_X(p) = F_X^{-1}(p)$ has no elementary closed form for arbitrary $\alpha > 0$ and is evaluated numerically.
+
+* **Moment Generating Function (MGF)**: For $t < \beta$, substituting $u = (\beta - t)x$ (or recognizing the normalizing constant of $\text{Gamma}(\alpha, \beta - t)$):
+  $$M_X(t) = \int_0^\infty e^{tx} \frac{\beta^\alpha}{\Gamma(\alpha)} x^{\alpha - 1} e^{-\beta x}\,dx = \left(\frac{\beta}{\beta - t}\right)^\alpha \int_0^\infty \frac{(\beta - t)^\alpha}{\Gamma(\alpha)} x^{\alpha - 1} e^{-(\beta - t)x}\,dx = \left(1 - \frac{t}{\beta}\right)^{-\alpha}$$
+
+* **Expectation and Variance**: Using $\Gamma(\alpha + k) = \alpha(\alpha + 1)\cdots(\alpha + k - 1)\Gamma(\alpha)$ (or differentiating $M_X(t)$ at $t = 0$):
+  $$\mathbb{E}[X] = M_X'(0) = \left. \frac{\alpha}{\beta}\left(1 - \frac{t}{\beta}\right)^{-\alpha - 1} \right|_{t=0} = \frac{\alpha}{\beta}$$
+  $$\mathbb{E}[X^2] = M_X''(0) = \left. \frac{\alpha(\alpha + 1)}{\beta^2}\left(1 - \frac{t}{\beta}\right)^{-\alpha - 2} \right|_{t=0} = \frac{\alpha(\alpha + 1)}{\beta^2}$$
+  $$\text{Var}(X) = \frac{\alpha(\alpha + 1)}{\beta^2} - \left(\frac{\alpha}{\beta}\right)^2 = \frac{\alpha}{\beta^2}$$
+
+---
+
+## Step-by-Step Manual Calculation
+
+### 1. Exponential Distribution Integration: $X \sim \text{Exp}(\lambda = 0.5)$
+
+Let $X$ represent inter-arrival time (in minutes) with rate $\lambda = 0.5$, so the PDF is $f_X(x) = 0.5 e^{-0.5 x}$ for $x \ge 0$.
+
+1. **Moments and Median**:
+   $$\mathbb{E}[X] = \frac{1}{0.5} = 2.0, \qquad \text{Var}(X) = \frac{1}{0.5^2} = 4.0, \qquad Q_X(0.5) = -\frac{\ln(0.5)}{0.5} = 2\ln(2) \approx 1.386294$$
+2. **Integrating $P(X \le 2)$**:
+   $$P(X \le 2) = \int_0^2 0.5 e^{-0.5 x}\,dx = \Big[ -e^{-0.5 x} \Big]_0^2 = \left(-e^{-1}\right) - \left(-e^{0}\right) = 1 - e^{-1} \approx 1 - 0.367879 = 0.632121$$
+3. **Conditional Probability $P(X > 3 \mid X > 1)$**:
+   First integrate the two survival probabilities directly from the PDF:
+   $$P(X > 3) = \int_3^\infty 0.5 e^{-0.5 x}\,dx = \Big[ -e^{-0.5 x} \Big]_3^\infty = e^{-1.5} \approx 0.223130$$
+   $$P(X > 1) = \int_1^\infty 0.5 e^{-0.5 x}\,dx = \Big[ -e^{-0.5 x} \Big]_1^\infty = e^{-0.5} \approx 0.606531$$
+   Dividing gives the conditional probability:
+   $$P(X > 3 \mid X > 1) = \frac{P(X > 3)}{P(X > 1)} = \frac{e^{-1.5}}{e^{-0.5}} = e^{-1} \approx 0.367879$$
+   Notice that $P(X > 2) = \int_2^\infty 0.5 e^{-0.5 x}\,dx = e^{-1} \approx 0.367879$, matching the memoryless prediction $P(X > 1 + 2 \mid X > 1) = P(X > 2)$.
+
+### 2. Normal Standardization, Density, and Quantile: $X \sim N(\mu = 100, \sigma^2 = 15^2)$
+
+Consider IQ-style standardized test scores modeled by $X \sim N(100, 15^2)$ ($\mu = 100$, $\sigma = 15$), and examine the score $x = 115$.
+
+1. **Standardization**:
+   $$z = \frac{x - \mu}{\sigma} = \frac{115 - 100}{15} = \frac{15}{15} = 1.0$$
+2. **PDF Evaluation at $x = 115$**:
+   Using $f_X(x) = \frac{1}{\sigma} \phi(z)$ with $\phi(1.0) = \frac{1}{\sqrt{2\pi}} e^{-1^2/2} \approx \frac{0.606531}{2.506628} \approx 0.241971$:
+   $$f_X(115) = \frac{1}{15} \phi(1.0) \approx \frac{0.241971}{15} \approx 0.016131$$
+3. **CDF Evaluation $P(X \le 115)$**:
+   $$P(X \le 115) = P(Z \le 1.0) = \Phi(1.0) \approx 0.841345$$
+4. **Quantile Verification**:
+   * *90th Percentile ($p = 0.90$)*: Using the standard normal quantile $\Phi^{-1}(0.90) \approx 1.281552$:
+     $$Q_X(0.90) = 100 + 15(1.281552) = 100 + 19.223273 = 119.223273$$
+   * *Inverse Check at $p = \Phi(1.0) \approx 0.841345$*:
+     $$Q_X(\Phi(1.0)) = 100 + 15(1.0) = 115.0$$
+
+### 3. Uniform and Gamma Moments Check
+
+* For $U \sim \text{Uniform}(a = 2, b = 6)$: $\mathbb{E}[U] = \frac{2+6}{2} = 4.0$, $\text{Var}(U) = \frac{(6-2)^2}{12} = \frac{16}{12} = \frac{4}{3} \approx 1.3333$, $P(3 \le U \le 5) = \frac{5-3}{6-2} = 0.5$, and $Q_U(0.75) = 2 + 0.75(4) = 5.0$.
+* For $G \sim \text{Gamma}(\alpha = 3, \beta = 0.5)$: $\mathbb{E}[G] = \frac{3}{0.5} = 6.0$ and $\text{Var}(G) = \frac{3}{0.5^2} = 12.0$.
+
+---
+
+## Implementations
+
+### 1. Normal Distribution Standardization and Quantiles
+
+::: {.panel-tabset group="language"}
+
+## R
+
+In R, the functions are `dnorm()`, `pnorm()`, `qnorm()`, and `rnorm()`.
+
+```{r}
+mu <- 100
+sigma <- 15
+x <- 115
+z <- (x - mu) / sigma
+
+# 1. PDF via direct scale vs standardized density
+density_x <- dnorm(x, mean = mu, sd = sigma)
+density_via_z <- dnorm(z, mean = 0, sd = 1) / sigma
+cat("z =", z, "\n")
+cat("f_X(115):", round(density_x, 6), "| phi(1)/15:", round(density_via_z, 6), "\n")
+
+# 2. CDF: P(X <= 115) vs Phi(1.0)
+prob_le_115 <- pnorm(x, mean = mu, sd = sigma)
+prob_z_1 <- pnorm(z)
+cat("P(X <= 115):", round(prob_le_115, 6), "| Phi(1.0):", round(prob_z_1, 6), "\n")
+
+# 3. Quantiles: 90th percentile and inverse check at Phi(1.0)
+q90 <- qnorm(0.90, mean = mu, sd = sigma)
+q_check <- qnorm(prob_le_115, mean = mu, sd = sigma)
+cat("90th Percentile:", round(q90, 6), "| Q_X(Phi(1)):", round(q_check, 6), "\n")
+```
+
+## Python
+
+In Python, `scipy.stats.norm` uses `loc` for the mean $\mu$ and `scale` for the standard deviation $\sigma$.
+
+```{python}
+from scipy.stats import norm
+
+mu = 100.0
+sigma = 15.0
+x = 115.0
+z = (x - mu) / sigma
+
+# 1. PDF via direct scale vs standardized density
+density_x_py = norm.pdf(x, loc=mu, scale=sigma)
+density_via_z_py = norm.pdf(z, loc=0.0, scale=1.0) / sigma
+print(f"z = {z:.1f}")
+print(f"f_X(115): {density_x_py:.6f} | phi(1)/15: {density_via_z_py:.6f}")
+
+# 2. CDF: P(X <= 115) vs Phi(1.0)
+prob_le_115_py = norm.cdf(x, loc=mu, scale=sigma)
+prob_z_1_py = norm.cdf(z)
+print(f"P(X <= 115): {prob_le_115_py:.6f} | Phi(1.0): {prob_z_1_py:.6f}")
+
+# 3. Quantiles: 90th percentile and inverse check at Phi(1.0)
+q90_py = norm.ppf(0.90, loc=mu, scale=sigma)
+q_check_py = norm.ppf(prob_le_115_py, loc=mu, scale=sigma)
+print(f"90th Percentile: {q90_py:.6f} | Q_X(Phi(1)): {q_check_py:.6f}")
+```
+:::
+
+### 2. Exponential Distribution and Empirical Memoryless Verification
+
+We verify the manual $\text{Exp}(\lambda = 0.5)$ probabilities analytically and simulate $N = 100{,}000$ draws to verify $P(X > 3 \mid X > 1) = P(X > 2) = e^{-1}$ empirically.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+In R, the `rate` argument corresponds to $\lambda$.
+
+```{r}
+set.seed(42)
+lambda <- 0.5
+
+# Analytical checks
+p_le_2 <- pexp(2, rate = lambda)
+p_gt_3_given_gt_1 <- pexp(3, rate = lambda, lower.tail = FALSE) /
+                     pexp(1, rate = lambda, lower.tail = FALSE)
+p_gt_2 <- pexp(2, rate = lambda, lower.tail = FALSE)
+med_exp <- qexp(0.5, rate = lambda)
+
+cat("P(X <= 2):", round(p_le_2, 6), "\n")
+cat("Analytical P(X > 3 | X > 1):", round(p_gt_3_given_gt_1, 6),
+    "| P(X > 2):", round(p_gt_2, 6), "\n")
+cat("Median Q_X(0.5):", round(med_exp, 6), "\n")
+
+# Empirical simulation (N = 100,000 draws)
+x_sim <- rexp(100000, rate = lambda)
+x_cond <- x_sim[x_sim > 1]
+emp_cond <- mean(x_cond > 3)
+emp_marg <- mean(x_sim > 2)
+
+cat("Empirical P(X > 3 | X > 1):", round(emp_cond, 4),
+    "| Empirical P(X > 2):", round(emp_marg, 4), "\n")
+cat("Simulated Mean:", round(mean(x_sim), 4), "(theory 2.0) |",
+    "Simulated Var:", round(var(x_sim), 4), "(theory 4.0)\n")
+```
+
+## Python
+
+In `scipy.stats.expon`, the `scale` parameter is $1/\lambda$.
+
+```{python}
+import numpy as np
+from scipy.stats import expon
+
+rng = np.random.default_rng(42)
+lambda_val = 0.5
+scale_val = 1.0 / lambda_val
+
+# Analytical checks
+p_le_2_py = expon.cdf(2, scale=scale_val)
+p_gt_3_given_gt_1_py = expon.sf(3, scale=scale_val) / expon.sf(1, scale=scale_val)
+p_gt_2_py = expon.sf(2, scale=scale_val)
+med_exp_py = expon.ppf(0.5, scale=scale_val)
+
+print(f"P(X <= 2): {p_le_2_py:.6f}")
+print(f"Analytical P(X > 3 | X > 1): {p_gt_3_given_gt_1_py:.6f} | P(X > 2): {p_gt_2_py:.6f}")
+print(f"Median Q_X(0.5): {med_exp_py:.6f}")
+
+# Empirical simulation (N = 100,000 draws)
+x_sim_py = expon.rvs(scale=scale_val, size=100000, random_state=rng)
+x_cond_py = x_sim_py[x_sim_py > 1]
+emp_cond_py = np.mean(x_cond_py > 3)
+emp_marg_py = np.mean(x_sim_py > 2)
+
+print(f"Empirical P(X > 3 | X > 1): {emp_cond_py:.4f} | Empirical P(X > 2): {emp_marg_py:.4f}")
+print(f"Simulated Mean: {np.mean(x_sim_py):.4f} (theory 2.0) | Simulated Var: {np.var(x_sim_py, ddof=1):.4f} (theory 4.0)")
+```
+:::
+
+### 3. Uniform and Gamma Distributions
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+set.seed(42)
+
+# Uniform(a = 2, b = 6)
+u_prob <- punif(5, min = 2, max = 6) - punif(3, min = 2, max = 6)
+u_q75 <- qunif(0.75, min = 2, max = 6)
+u_sim <- runif(100000, min = 2, max = 6)
+cat("Uniform(2,6) -> P(3 <= U <= 5):", u_prob, "| Q(0.75):", u_q75, "\n")
+cat("Uniform Sim Mean:", round(mean(u_sim), 4), "(theory 4.0) |",
+    "Sim Var:", round(var(u_sim), 4), "(theory 1.3333)\n")
+
+# Gamma(alpha = 3, beta = 0.5)
+g_cdf_6 <- pgamma(6, shape = 3, rate = 0.5)
+g_sim <- rgamma(100000, shape = 3, rate = 0.5)
+cat("Gamma(3, 0.5) -> P(G <= 6):", round(g_cdf_6, 6), "\n")
+cat("Gamma Sim Mean:", round(mean(g_sim), 4), "(theory 6.0) |",
+    "Sim Var:", round(var(g_sim), 4), "(theory 12.0)\n")
+```
+
+## Python
+
+In `scipy.stats.uniform`, `loc = a` and `scale = b - a`; in `scipy.stats.gamma`, `a = alpha` and `scale = 1 / beta`.
+
+```{python}
+import numpy as np
+from scipy.stats import uniform, gamma
+
+rng = np.random.default_rng(42)
+
+# Uniform(a = 2, b = 6) -> loc = 2, scale = 4
+u_prob_py = uniform.cdf(5, loc=2, scale=4) - uniform.cdf(3, loc=2, scale=4)
+u_q75_py = uniform.ppf(0.75, loc=2, scale=4)
+u_sim_py = uniform.rvs(loc=2, scale=4, size=100000, random_state=rng)
+print(f"Uniform(2,6) -> P(3 <= U <= 5): {u_prob_py:.4f} | Q(0.75): {u_q75_py:.4f}")
+print(f"Uniform Sim Mean: {np.mean(u_sim_py):.4f} (theory 4.0) | Sim Var: {np.var(u_sim_py, ddof=1):.4f} (theory 1.3333)")
+
+# Gamma(alpha = 3, beta = 0.5) -> a = 3, scale = 1 / 0.5 = 2
+g_cdf_6_py = gamma.cdf(6, a=3, scale=2)
+g_sim_py = gamma.rvs(a=3, scale=2, size=100000, random_state=rng)
+print(f"Gamma(3, 0.5) -> P(G <= 6): {g_cdf_6_py:.6f}")
+print(f"Gamma Sim Mean: {np.mean(g_sim_py):.4f} (theory 6.0) | Sim Var: {np.var(g_sim_py, ddof=1):.4f} (theory 12.0)")
+```
+:::
+
+## References
+
+- Olav Kallenberg. *Foundations of Modern Probability*.
+

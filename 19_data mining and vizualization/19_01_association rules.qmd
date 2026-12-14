@@ -1,0 +1,186 @@
+# Association Rules
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Association rule mining is a rule-based machine learning method for discovering interesting relations between variables in large databases. It is often used in market basket analysis to identify items that frequently co-occur in transactions.
+
+## Theoretical Intuition and Mathematics
+
+Let $I = \{i_1, i_2, \dots, i_d\}$ be a set of all items. Let $D = \{t_1, t_2, \dots, t_N\}$ be a set of transactions, where each transaction $t_i \subseteq I$ represents a basket of items.
+
+An association rule is an implication of the form:
+$$X \Rightarrow Y$$
+where $X, Y \subset I$ are disjoint itemsets ($X \cap Y = \emptyset$). $X$ is referred to as the antecedent, and $Y$ is the consequent.
+
+### Evaluation Metrics
+
+To identify meaningful rules, we evaluate them using several statistical metrics:
+
+#### 1. Support
+Support indicates how frequently an itemset appears in the database.
+$$\text{Support}(X \Rightarrow Y) = P(X \cup Y) = \frac{\text{Count}(X \cup Y)}{N}$$
+
+#### 2. Confidence
+Confidence measures the conditional probability that a transaction contains $Y$ given that it contains $X$.
+$$\text{Confidence}(X \Rightarrow Y) = P(Y \mid X) = \frac{\text{Support}(X \cup Y)}{\text{Support}(X)}$$
+
+#### 3. Lift
+Lift measures the ratio of the observed joint support of $X$ and $Y$ to the expected joint support if $X$ and $Y$ were statistically independent.
+$$\text{Lift}(X \Rightarrow Y) = \frac{P(X \cup Y)}{P(X)P(Y)} = \frac{\text{Support}(X \cup Y)}{\text{Support}(X) \times \text{Support}(Y)}$$
+*   $\text{Lift} = 1$: $X$ and $Y$ are independent.
+*   $\text{Lift} > 1$: Positive association ($X$ and $Y$ co-occur more frequently than chance).
+*   $\text{Lift} < 1$: Negative association ($X$ and $Y$ are mutually exclusive or substitute products).
+
+#### 4. Leverage
+Leverage measures the difference between the observed frequency of $X$ and $Y$ appearing together and the expected frequency if they were independent. It is scaled between $[-0.25, 0.25]$.
+$$\text{Leverage}(X \Rightarrow Y) = \text{Support}(X \cup Y) - \text{Support}(X) \times \text{Support}(Y)$$
+
+#### 5. Conviction
+Conviction measures the ratio of the expected frequency that the rule is violated (i.e., $X$ occurs without $Y$) if they were independent, to the observed frequency of incorrect predictions.
+$$\text{Conviction}(X \Rightarrow Y) = \frac{1 - \text{Support}(Y)}{1 - \text{Confidence}(X \Rightarrow Y)}$$
+A conviction of $\infty$ indicates that the rule is never violated ($\text{Confidence} = 1.0$).
+
+---
+
+### The Apriori Principle and Proof of Anti-Monotonicity
+
+Generating association rules from a database requires identifying all frequent itemsets (those with $\text{Support} \ge \text{minsupp}$). However, the search space grows exponentially as $2^d$. To prune the search space, the Apriori algorithm utilizes the **Anti-Monotonicity Property of Support**.
+
+> **Apriori Principle:** If an itemset is frequent, then all of its subsets must also be frequent. Conversely, if an itemset is infrequent, then all of its supersets must also be infrequent.
+
+#### Mathematical Proof:
+Let $I_1$ and $I_2$ be two itemsets such that $I_1 \subseteq I_2$.
+Let $T(X)$ represent the set of transactions containing the itemset $X$:
+$$T(X) = \{t_i \in D \mid X \subseteq t_i\}$$
+
+Since $I_1 \subseteq I_2$, any transaction $t_i$ that contains all items in $I_2$ must also contain all items in $I_1$. Thus:
+$$T(I_2) \subseteq T(I_1)$$
+Taking the cardinality of the transaction sets:
+$$|T(I_2)| \le |T(I_1)|$$
+Dividing both sides by the total number of transactions $N$:
+$$\frac{|T(I_2)|}{N} \le \frac{|T(I_1)|}{N} \implies \text{Support}(I_2) \le \text{Support}(I_1)$$
+This proves that support is a monotonically decreasing function as the size of the itemset increases. $\blacksquare$
+
+---
+
+### Step-by-Step Manual Calculation
+
+Consider the following database of $N = 4$ transactions:
+*   $T_1 = \{A, B, C\}$
+*   $T_2 = \{A, C\}$
+*   $T_3 = \{A, D\}$
+*   $T_4 = \{B, E, F\}$
+
+We define the thresholds: $\text{minsupp} = 0.50$ (must appear in $\ge 2$ transactions) and $\text{minconf} = 0.75$.
+
+#### Step 1: Candidate 1-Itemsets ($C_1$)
+Count the frequency of each individual item:
+*   $\{A\}$: 3, $\{B\}$: 2, $\{C\}$: 2, $\{D\}$: 1, $\{E\}$: 1, $\{F\}$: 1
+
+#### Step 2: Frequent 1-Itemsets ($L_1$)
+Filter $C_1$ using $\text{minsupp} \ge 2$:
+*   $L_1 = \{\{A\}: 3, \{B\}: 2, \{C\}: 2\}$
+
+#### Step 3: Candidate 2-Itemsets ($C_2$)
+Generate candidates by taking combinations of $L_1$:
+*   $C_2 = \{\{A, B\}, \{A, C\}, \{B, C\}\}$
+
+#### Step 4: Count Support of $C_2$
+Scan database to find support:
+*   $\{A, B\}$ appears in $T_1$ only (count = 1)
+*   $\{A, C\}$ appears in $T_1, T_2$ (count = 2)
+*   $\{B, C\}$ appears in $T_1$ only (count = 1)
+
+#### Step 5: Frequent 2-Itemsets ($L_2$)
+Filter $C_2$ using $\text{minsupp} \ge 2$:
+*   $L_2 = \{\{A, C\}: 2\}$ (Support = 2/4 = 0.50)
+
+#### Step 6: Generate Association Rules from $L_2$
+We extract all possible rules from the frequent itemset $\{A, C\}$:
+
+1.  **Rule: $A \Rightarrow C$**
+    $$\text{Confidence}(A \Rightarrow C) = \frac{\text{Support}(\{A, C\})}{\text{Support}(\{A\})} = \frac{0.50}{3/4} = \frac{0.50}{0.75} = 0.67$$
+    Since $0.67 < \text{minconf}$ (0.75), this rule is **rejected**.
+
+2.  **Rule: $C \Rightarrow A$**
+    $$\text{Confidence}(C \Rightarrow A) = \frac{\text{Support}(\{A, C\})}{\text{Support}(\{C\})} = \frac{0.50}{2/4} = \frac{0.50}{0.50} = 1.00$$
+    Since $1.00 \ge \text{minconf}$ (0.75), this rule is **accepted**.
+
+We now compute the remaining metrics for the accepted rule $C \Rightarrow A$:
+*   $$\text{Lift}(C \Rightarrow A) = \frac{\text{Support}(\{A, C\})}{\text{Support}(\{C\}) \times \text{Support}(\{A\})} = \frac{0.50}{0.50 \times 0.75} = 1.33$$
+*   $$\text{Leverage}(C \Rightarrow A) = 0.50 - (0.50 \times 0.75) = 0.125$$
+*   $$\text{Conviction}(C \Rightarrow A) = \frac{1 - \text{Support}(\{A\})}{1 - \text{Confidence}(C \Rightarrow A)} = \frac{1 - 0.75}{1 - 1.00} = \frac{0.25}{0} = \infty$$
+
+---
+
+## Implementations
+
+We will generate a synthetic transactional dataset and apply the Apriori algorithm to find association rules.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Load library
+library(arules)
+
+# Create synthetic transaction data
+transactions <- list(
+  c("milk", "bread", "butter"),
+  c("milk", "bread"),
+  c("milk", "diaper", "beer", "bread"),
+  c("diaper", "beer"),
+  c("milk", "diaper", "beer"),
+  c("diaper", "beer", "bread")
+)
+trans_data <- transactions(transactions)
+
+# Run Apriori algorithm
+rules <- apriori(trans_data, parameter = list(supp = 0.3, conf = 0.6, target="rules"))
+
+# Inspect the rules
+inspect(rules)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+from mlxtend.frequent_patterns import apriori, association_rules
+
+# Create synthetic transaction data
+dataset = [
+  ["milk", "bread", "butter"],
+  ["milk", "bread"],
+  ["milk", "diaper", "beer", "bread"],
+  ["diaper", "beer"],
+  ["milk", "diaper", "beer"],
+  ["diaper", "beer", "bread"]
+]
+
+# Convert to one-hot encoding
+from mlxtend.preprocessing import TransactionEncoder
+te = TransactionEncoder()
+te_ary = te.fit(dataset).transform(dataset)
+df = pd.DataFrame(te_ary, columns=te.columns_)
+
+# Find frequent itemsets
+frequent_itemsets = apriori(df, min_support=0.3, use_colnames=True)
+
+# Generate rules
+rules = association_rules(frequent_itemsets, metric="confidence", min_threshold=0.6)
+print(rules[['antecedents', 'consequents', 'support', 'confidence', 'lift']])
+```
+
+:::
+
+## References
+
+- Max Kuhn, Kjell Johnson. *Applied Predictive Modeling*.

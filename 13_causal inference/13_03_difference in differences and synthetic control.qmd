@@ -1,0 +1,172 @@
+# Difference in Differences and Synthetic Control
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+When panel data is available, Difference in Differences (DiD) and Synthetic Control methods can estimate causal effects by comparing the changes in outcomes over time between a treatment group and a control group.
+
+---
+
+## Mathematical Foundation
+
+### 1. Difference in Differences (DiD) and Parallel Trends
+Let $Y_{it}(d)$ represent the potential outcome for unit $i$ at time $t \in \{0, 1\}$ (where $t=0$ is pre-treatment, $t=1$ is post-treatment) under treatment status $d \in \{0, 1\}$.
+Let $G_i \in \{0, 1\}$ be the treatment group indicator ($G_i=1$ if treated, $G_i=0$ if control). Only units in group $G_i=1$ receive treatment in period $t=1$. The observed outcome is:
+$$ Y_{it} = Y_{it}(0) + G_i \cdot t \cdot (Y_{it}(1) - Y_{it}(0)) $$
+
+We wish to estimate the **Average Treatment Effect on the Treated (ATT)** in period $t=1$:
+$$ \text{ATT} = \mathbb{E}[Y_{i1}(1) - Y_{i1}(0) | G_i = 1] $$
+
+**Parallel Trends Assumption**: In the absence of treatment, the average outcomes of the treated and control groups would follow parallel paths over time:
+$$ \mathbb{E}[Y_{i1}(0) - Y_{i0}(0) | G_i = 1] = \mathbb{E}[Y_{i1}(0) - Y_{i0}(0) | G_i = 0] $$
+
+**Proof of Identification**:
+Consider the difference in average outcomes for the treated group:
+$$ \mathbb{E}[Y_{i1} | G_i=1] - \mathbb{E}[Y_{i0} | G_i=1] = \mathbb{E}[Y_{i1}(1) | G_i=1] - \mathbb{E}[Y_{i0}(0) | G_i=1] $$
+Add and subtract $\mathbb{E}[Y_{i1}(0) | G_i=1]$:
+$$ = \mathbb{E}[Y_{i1}(1) - Y_{i1}(0) | G_i=1] + \mathbb{E}[Y_{i1}(0) - Y_{i0}(0) | G_i=1] $$
+$$ = \text{ATT} + \mathbb{E}[Y_{i1}(0) - Y_{i0}(0) | G_i=1] $$
+Using the Parallel Trends Assumption, substitute the control group's trend:
+$$ = \text{ATT} + \mathbb{E}[Y_{i1}(0) - Y_{i0}(0) | G_i=0] $$
+Since control units never receive treatment, $Y_{it}(0) = Y_{it}$ for $G_i=0$:
+$$ = \text{ATT} + \left( \mathbb{E}[Y_{i1} | G_i=0] - \mathbb{E}[Y_{i0} | G_i=0] \right) $$
+Rearranging gives the DiD identifier for the ATT:
+$$ \text{ATT} = \left( \mathbb{E}[Y_{i1} | G_i=1] - \mathbb{E}[Y_{i0} | G_i=1] \right) - \left( \mathbb{E}[Y_{i1} | G_i=0] - \mathbb{E}[Y_{i0} | G_i=0] \right) $$
+
+**Event Study Model (Testing Parallel Trends)**:
+To verify parallel trends prior to treatment, we estimate a dynamic model with leads and lags of treatment:
+$$ Y_{it} = \alpha_i + \lambda_t + \sum_{\tau = -P}^{-2} \beta_{\tau} D_{i\tau} + \sum_{\tau = 0}^F \beta_{\tau} D_{i\tau} + \epsilon_{it} $$
+where $D_{i\tau}$ is an indicator for being $\tau$ periods away from treatment. If the pre-treatment coefficients $\beta_{\tau}$ (for $\tau \le -2$) are statistically indistinguishable from zero, the parallel trends assumption is supported.
+
+---
+
+### 2. Synthetic Control Method
+When there is only a single treated unit ($i=1$) and several untreated units ($j = 2, \dots, J+1$, the donor pool), Synthetic Control constructs an optimal weighted combination of the donor pool.
+
+Let $X_1$ be a $(K \times 1)$ vector of pre-treatment characteristics for the treated unit. Let $X_0$ be a $(K \times J)$ matrix of the same pre-treatment characteristics for the $J$ control units.
+We seek a $(J \times 1)$ vector of weights $W = (w_2, \dots, w_{J+1})^T$ that minimizes the distance:
+$$ || X_1 - X_0 W ||_V = \sqrt{(X_1 - X_0 W)^T V (X_1 - X_0 W)} $$
+subject to the constraints:
+$$ w_j \geq 0 \quad \text{for } j=2,\dots,J+1 \quad \text{and} \quad \sum_{j=2}^{J+1} w_j = 1 $$
+where $V$ is a $(K \times K)$ diagonal, positive semidefinite matrix reflecting the relative importance of the $K$ predictors.
+Once the optimal weights $W^*$ are found, the estimated treatment effect at post-treatment time $t$ is:
+$$ \hat{\tau}_{1t} = Y_{1t} - \sum_{j=2}^{J+1} w_j^* Y_{jt} $$
+
+---
+
+## Implementations
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# 1. Difference-in-Differences Estimation
+set.seed(42)
+n <- 500
+period <- rep(c(0, 1), each = n)
+group <- rep(rbinom(n, 1, 0.5), 2)
+treatment <- group * period
+# True ATE/ATT is 3.5
+Y <- 5 + 2 * group + 1.2 * period + 3.5 * treatment + rnorm(2 * n)
+df_did <- data.frame(Y, group, period, treatment)
+
+did_model <- lm(Y ~ group + period + group:period, data = df_did)
+print("Difference-in-Differences (DiD) Regression:")
+print(summary(did_model)$coefficients["group:period", ])
+
+# 2. Manual Synthetic Control Optimization
+# Target unit pre-treatment predictors
+X1 <- c(10, 15, 20) 
+# Donor pool (4 units) pre-treatment predictors
+X0 <- matrix(c(9,  14, 19,
+               11, 16, 21,
+               5,  10, 15,
+               12, 17, 22), nrow = 3, ncol = 4)
+
+# Loss function
+loss_fn <- function(W) {
+  diff <- X1 - X0 %*% W
+  return(sum(diff^2))
+}
+
+# Constraint function: project weights to sum to 1 and be non-negative
+project_weights <- function(W) {
+  W <- pmax(W, 0)
+  if (sum(W) > 0) W <- W / sum(W)
+  return(W)
+}
+
+# Simple optimization using optim
+init_W <- rep(0.25, 4)
+res <- optim(init_W, function(W) loss_fn(project_weights(W)), method = "BFGS")
+opt_W <- project_weights(res$par)
+
+print("Optimal Synthetic Control Weights:")
+print(round(opt_W, 4))
+print("Synthetic Control Predictors vs Target:")
+print(data.frame(Target = X1, Synthetic = as.vector(X0 %*% opt_W)))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from scipy.optimize import minimize
+
+# 1. Difference-in-Differences Estimation
+np.random.seed(42)
+n = 500
+period = np.repeat([0, 1], n)
+group = np.tile(np.random.binomial(1, 0.5, n), 2)
+treatment = group * period
+# True ATE/ATT is 3.5
+Y = 5 + 2 * group + 1.2 * period + 3.5 * treatment + np.random.normal(size=2*n)
+df_did = pd.DataFrame({'Y': Y, 'group': group, 'period': period})
+
+did_model = smf.ols('Y ~ group + period + group:period', data=df_did).fit()
+print("Difference-in-Differences (DiD) Regression:")
+print(did_model.summary().tables[1])
+
+# 2. Manual Synthetic Control Optimization
+# Target unit pre-treatment predictors
+X1 = np.array([10, 15, 20])
+# Donor pool (4 units) pre-treatment predictors
+X0 = np.array([[9, 11, 5, 12],
+               [14, 16, 10, 17],
+               [19, 21, 15, 22]])
+
+def loss_fn(W):
+    diff = X1 - X0.dot(W)
+    return np.sum(diff**2)
+
+# Constraints: weights sum to 1
+cons = ({'type': 'eq', 'fun': lambda W: np.sum(W) - 1})
+# Bounds: weights between 0 and 1
+bounds = [(0, 1) for _ in range(4)]
+
+init_W = np.array([0.25, 0.25, 0.25, 0.25])
+res = minimize(loss_fn, init_W, method='SLSQP', bounds=bounds, constraints=cons)
+opt_W = res.x
+
+print("\nOptimal Synthetic Control Weights:")
+print(np.round(opt_W, 4))
+print("Synthetic Control Predictors vs Target:")
+for t, s in zip(X1, X0.dot(opt_W)):
+    print(f"Target: {t:.2f} | Synthetic: {s:.2f}")
+```
+:::
+
+---
+
+## References
+
+- Abadie, Alberto, Alexis Diamond, and Jens Hainmueller. *Synthetic Control Methods for Comparative Case Studies: Estimating the Effect of California’s Tobacco Control Program*. Journal of the American Statistical Association 105, no. 490 (2010): 493-505.
+- Scott Cunningham. *Causal Inference: The Mixtape*.
+- Victor Chernozhukov, Christian Hansen, Nathan Kallus, Martin Spindler, Vasilis Syrgkanis. *Applied Causal Inference Powered by ML and AI*.
+- Stefan Wager. *Causal Inference: A Statistical Learning Approach*.

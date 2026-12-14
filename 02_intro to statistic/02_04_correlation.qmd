@@ -1,3 +1,7 @@
+# Correlation Analysis
+
+Correlation analysis measures the strength and direction of the association between two random variables. This chapter covers the mathematical foundations, significance tests, manual calculations, and implementations of Pearson linear correlation and Spearman rank correlation.
+
 ```{r}
 #| echo: false
 #| warning: false
@@ -7,35 +11,123 @@ library(tidyverse)
 reticulate::use_condaenv('andat')
 ```
 
-Data
-::: {.panel-tabset group = "language"}
+## Mathematical Derivations
 
-#### R
+### 1. Pearson Product-Moment Correlation Coefficient ($r$)
+
+The Pearson correlation coefficient measures the linear relationship between two continuous variables $X$ and $Y$. 
+
+#### Population Correlation ($\rho$)
+Let $(X, Y)$ be a bivariate random vector. The population correlation coefficient is defined as:
+$$\rho_{X,Y} = \frac{Cov(X, Y)}{\sigma_X \sigma_Y} = \frac{E[(X - \mu_X)(Y - \mu_Y)]}{\sqrt{E[(X - \mu_X)^2] E[(Y - \mu_Y)^2]}}$$
+By the Cauchy-Schwarz inequality, $|\rho_{X,Y}| \le 1$.
+
+#### Sample Correlation ($r$)
+Given a sample of paired observations $(x_1, y_1), \ldots, (x_n, y_n)$, we substitute sample moments for population moments to obtain:
+$$r = \frac{\sum_{i=1}^n (x_i - \bar{x})(y_i - \bar{y})}{\sqrt{\sum_{i=1}^n (x_i - \bar{x})^2 \sum_{i=1}^n (y_i - \bar{y})^2}}$$
+
+---
+
+### 2. Spearman Rank Correlation Coefficient ($\rho_s$)
+
+The Spearman correlation coefficient is a nonparametric measure that assesses monotonic relationships. It is equivalent to calculating the Pearson correlation coefficient on the ranks of the data.
+
+Let $R(x_i)$ and $R(y_i)$ be the ranks of $x_i$ and $y_i$ respectively.
+If there are no ties, the ranks are permutations of $\{1, 2, \dots, n\}$. The mean rank is $\overline{R(x)} = \overline{R(y)} = \frac{n+1}{2}$, and the sum of squared deviations of the ranks is:
+$$\sum_{i=1}^n (R(x_i) - \overline{R(x)})^2 = \frac{n(n^2 - 1)}{12}$$
+Substituting these into the Pearson formula yields the simplified Spearman rank correlation formula:
+$$\rho_s = 1 - \frac{6 \sum_{i=1}^n d_i^2}{n(n^2 - 1)}$$
+where $d_i = R(x_i) - R(y_i)$ is the difference between the two ranks for subject $i$.
+
+---
+
+### 3. Hypothesis Testing for Correlation Significance
+
+We test if the population correlation is zero:
+$$H_0: \rho = 0 \quad \text{vs} \quad H_1: \rho \neq 0$$
+
+Assuming bivariate normality of $(X, Y)$, under $H_0$, the sample correlation $r$ can be transformed into a statistic that follows a Student's t-distribution:
+$$t = r \sqrt{\frac{n - 2}{1 - r^2}} \sim t_{n-2}$$
+
+---
+
+## Step-by-Step Manual Calculations
+
+Let's calculate both correlation coefficients and test their significance using the sample:
+*   $x = \{1, 2, 3, 4, 5\}$
+*   $y = \{2, 5, 3, 6, 9\}$
+with $n=5$.
+
+### 1. Pearson Correlation ($r$)
+*   **Means**: $\bar{x} = 3.0$, $\bar{y} = 5.0$.
+*   **Deviations and Sum of Squares**:
+
+| $i$ | $x_i$ | $y_i$ | $x_i - \bar{x}$ | $y_i - \bar{y}$ | $(x_i - \bar{x})^2$ | $(y_i - \bar{y})^2$ | $(x_i - \bar{x})(y_i - \bar{y})$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| 1 | 1 | 2 | -2 | -3 | 4 | 9 | 6 |
+| 2 | 2 | 5 | -1 | 0 | 1 | 0 | 0 |
+| 3 | 3 | 3 | 0 | -2 | 0 | 4 | 0 |
+| 4 | 4 | 6 | 1 | 1 | 1 | 1 | 1 |
+| 5 | 5 | 9 | 2 | 4 | 4 | 16 | 8 |
+| **Sum**| | | | | **10** | **30** | **15** |
+
+*   **Pearson Correlation**:
+    $$r = \frac{15}{\sqrt{10 \times 30}} = \frac{15}{\sqrt{300}} = \frac{15}{17.3205} \approx 0.8660$$
+*   **Significance Test**:
+    $$t = 0.8660 \sqrt{\frac{5 - 2}{1 - 0.8660^2}} = 0.8660 \sqrt{\frac{3}{1 - 0.75}} = 0.8660 \sqrt{\frac{3}{0.25}} = 0.8660 \sqrt{12} = 3.0$$
+    Degrees of freedom: $\text{df} = 5 - 2 = 3$.
+
+### 2. Spearman Correlation ($\rho_s$)
+*   **Ranks**:
+    *   $x$ ranks $R(x_i) = \{1, 2, 3, 4, 5\}$
+    *   $y$ ranks $R(y_i) = \{1, 3, 2, 4, 5\}$ (since ordered $y$ is $\{2_1, 3_2, 5_3, 6_4, 9_5\}$)
+*   **Rank Differences ($d_i$)**:
+    *   $d_i = R(x_i) - R(y_i) = \{0, -1, 1, 0, 0\}$
+    *   $d_i^2 = \{0, 1, 1, 0, 0\} \implies \sum d_i^2 = 2$.
+*   **Spearman Correlation**:
+    $$\rho_s = 1 - \frac{6 \times 2}{5(25 - 1)} = 1 - \frac{12}{120} = 1 - 0.1 = 0.9$$
+
+---
+
+## Code Implementation
+
+::: {.panel-tabset group="language"}
+## R
+
 ```{r}
-df1 = c(1,1,1,1,3,3,3,3)
-df2 = c(4,4,4,4,6,6,6,6)
+x <- c(1, 2, 3, 4, 5)
+y <- c(2, 5, 3, 6, 9)
+
+# 1. Pearson Correlation
+pearson_res <- cor.test(x, y, method = "pearson")
+cat("Pearson r:", pearson_res$estimate, "t-statistic:", pearson_res$statistic, "p-value:", pearson_res$p.value, "\n")
+
+# 2. Spearman Correlation
+spearman_res <- cor.test(x, y, method = "spearman")
+cat("Spearman rho:", spearman_res$estimate, "p-value:", spearman_res$p.value, "\n")
 ```
 
+## Python
 
-#### Python
 ```{python}
+import numpy as np
 from scipy import stats
-df1 = [1,1,1,1,3,3,3,3]
-df2 = [4,4,4,4,6,6,6,6]
+
+x = np.array([1, 2, 3, 4, 5])
+y = np.array([2, 5, 3, 6, 9])
+
+# 1. Pearson Correlation
+r_pearson, p_pearson = stats.pearsonr(x, y)
+t_stat = r_pearson * np.sqrt((len(x) - 2) / (1 - r_pearson**2))
+print(f"Pearson r: {r_pearson:.4f}, t-statistic: {t_stat:.4f}, p-value: {p_pearson:.4f}")
+
+# 2. Spearman Correlation
+rho_spearman, p_spearman = stats.spearmanr(x, y)
+print(f"Spearman rho: {rho_spearman:.4f}, p-value: {p_spearman:.4f}")
 ```
 :::
 
-Correlation
-::: {.panel-tabset group = "language"}
+## References
 
-#### R
-```{r}
-cor.test(df1,df2)
-```
-
-
-#### Python
-```{python}
-stats.pearsonr(df1,df2)
-```
-:::
+- Wasserman, L. *All of Statistics: A Concise Course in Statistical Inference*. Springer. (Chapter 14: Multivariate Models / Correlation).
+- Myers, J. L., Well, A. D., & Lorch, R. F. *Research Design and Statistical Analysis (Third Edition)*. Routledge.

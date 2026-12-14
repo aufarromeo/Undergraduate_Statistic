@@ -1,0 +1,205 @@
+# Dirichlet Process and Chinese Restaurant Process
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Intuition and Theoretical Foundation
+
+The **Dirichlet Process (DP)** is the most widely used prior in nonparametric Bayesian statistics. It defines a probability distribution over probability distributions, allowing us to perform inference on the space of all possible distribution functions.
+
+### Definitional Properties
+
+Let $(\Theta, \mathcal{B})$ be a measurable space, and let $G_0$ be a probability measure on $(\Theta, \mathcal{B})$ (called the **base distribution**). Let $\alpha > 0$ be a scalar parameter (called the **concentration parameter**).
+
+**Definition (Ferguson, 1973):** A random probability measure $G$ on $(\Theta, \mathcal{B})$ is distributed according to a Dirichlet Process, denoted $G \sim \text{DP}(\alpha, G_0)$, if for any finite partition $(A_1, \dots, A_r)$ of $\Theta$ (where $A_k \in \mathcal{B}$, $A_i \cap A_j = \emptyset$ for $i \neq j$, and $\bigcup_{k=1}^r A_k = \Theta$), the vector of probabilities $(G(A_1), \dots, G(A_r))$ is a random vector following a Dirichlet distribution:
+$$ (G(A_1), \dots, G(A_r)) \sim \text{Dir}(\alpha G_0(A_1), \dots, \alpha G_0(A_r)) $$
+
+#### Expected Value and Variance
+Using the properties of the Dirichlet distribution, we can derive the mean and variance of $G(A)$ for any measurable set $A$:
+1.  **Expected Value:**
+    $$ \mathbb{E}[G(A)] = \frac{\alpha G_0(A)}{\sum_{k=1}^r \alpha G_0(A_k)} = \frac{\alpha G_0(A)}{\alpha} = G_0(A) $$
+    Thus, on average, a distribution $G$ drawn from the DP is centered around the base distribution $G_0$.
+2.  **Variance:**
+    $$ \text{Var}(G(A)) = \frac{G_0(A)(1 - G_0(A))}{\alpha + 1} $$
+    The concentration parameter $\alpha$ controls the dispersion of $G$ around $G_0$. As $\alpha \to \infty$, the variance goes to 0, meaning $G$ approaches $G_0$ almost surely. As $\alpha \to 0$, the variance increases, and $G$ becomes highly discrete and concentrated on a few spikes.
+
+---
+
+### The Stick-Breaking Construction
+
+Sethuraman (1994) showed that any random distribution $G \sim \text{DP}(\alpha, G_0)$ is discrete with probability 1. It can be represented explicitly as:
+$$ G = \sum_{k=1}^{\infty} \pi_k \delta_{\theta_k} $$
+where:
+1.  $\theta_k \sim G_0$ are independent and identically distributed draws from the base distribution $G_0$. These represent the locations of the point masses.
+2.  $\delta_{\theta_k}$ is the Dirac delta measure centered at $\theta_k$.
+3.  $\pi_k$ are the mixture weights, which are constructed by sequentially "breaking" a stick of length 1:
+    *   Draw $\beta_k \sim \text{Beta}(1, \alpha)$ for $k = 1, 2, \dots$
+    *   Set the weights as:
+        $$
+        \begin{aligned}
+        \pi_1 &= \beta_1 \\
+        \pi_k &= \beta_k \prod_{j=1}^{k-1} (1 - \beta_j), \quad k \geq 2
+        \end{aligned}
+        $$
+        By construction, $\sum_{k=1}^\infty \pi_k = 1$ almost surely.
+
+---
+
+### The Chinese Restaurant Process (CRP)
+
+Suppose we draw parameters $\theta_1, \theta_2, \dots, \theta_n$ from a random distribution $G$, where $G \sim \text{DP}(\alpha, G_0)$:
+$$
+\begin{aligned}
+\theta_i \mid G &\sim G, \quad i = 1, \dots, n \\
+G &\sim \text{DP}(\alpha, G_0)
+\end{aligned}
+$$
+
+Since $G$ is discrete, the $\theta_i$ values will exhibit ties. Integrating out the random distribution $G$ reveals the predictive distribution of $\theta_n$ given $\theta_{1:n-1}$, which is known as the **Blackwell-MacQueen Urn scheme**:
+$$ \theta_n \mid \theta_1, \dots, \theta_{n-1} \sim \frac{\alpha}{\alpha + n - 1} G_0 + \sum_{k=1}^{K} \frac{c_k}{\alpha + n - 1} \delta_{\theta^*_k} $$
+where $\theta^*_1, \dots, \theta^*_K$ are the $K$ distinct values among the first $n-1$ draws, and $c_k$ is the number of times $\theta^*_k$ has been observed.
+
+The **Chinese Restaurant Process (CRP)** is a culinary analogy that describes the partition structure of this process. Let customers $1, \dots, n$ enter a restaurant with an infinite number of tables:
+*   Customer 1 sits at the first table.
+*   Customer $n$ sits at an already occupied table $k$ with probability:
+    $$ P(\text{joins table } k) = \frac{c_k}{n - 1 + \alpha} $$
+*   Customer $n$ starts a new table with probability:
+    $$ P(\text{starts a new table}) = \frac{\alpha}{n - 1 + \alpha} $$
+
+---
+
+### Polya Trees
+
+A **Polya Tree (PT)** is a random probability measure that generalizes the Dirichlet Process by allowing the generated distributions to be absolutely continuous (having a smooth density), rather than strictly discrete.
+
+#### Definitional Properties and Partition Structure
+A Polya Tree is defined relative to a recursive partitioning of the sample space $\Omega$ (typically $\mathbb{R}$). 
+Let $E_0 = \Omega$. At level 1, we partition $\Omega$ into two disjoint halves, $E_0$ and $E_1$. At level 2, we partition $E_0$ into $E_{00}$ and $E_{01}$, and $E_1$ into $E_{10}$ and $E_{11}$. 
+In general, at level $m$, a partition cell $E_\epsilon$ (where $\epsilon = \epsilon_1 \dots \epsilon_{m-1}$ is a binary string of length $m-1$) is partitioned into $E_{\epsilon 0}$ and $E_{\epsilon 1}$.
+
+Let $Y_\epsilon$ be the conditional probability of branching to the left sub-cell $E_{\epsilon 0}$, given that we are in cell $E_\epsilon$. We assume these branching probabilities are independent random variables following Beta distributions:
+$$ Y_\epsilon \sim \text{Beta}(a_{\epsilon 0}, a_{\epsilon 1}) $$
+
+A random probability measure $G$ on $\Omega$ is a Polya tree, denoted $G \sim \text{PT}(\Pi, \mathcal{A})$ where $\Pi$ is the partition structure and $\mathcal{A} = \{a_\epsilon\}$ is the family of Beta parameters, if for every partition cell $E_{\epsilon_1 \dots \epsilon_m}$:
+$$ G(E_{\epsilon_1 \dots \epsilon_m}) = \prod_{j=1}^m Y_{\epsilon_1 \dots \epsilon_{j-1}}^{\epsilon_j} $$
+where we define $Y_\epsilon^0 = Y_\epsilon$ and $Y_\epsilon^1 = 1 - Y_\epsilon$.
+
+#### Posterior Parameter Updates
+Let $x_1, \dots, x_n$ be independent observations drawn from $G \sim \text{PT}(\Pi, \mathcal{A})$. Due to the conjugacy between the Beta and Binomial distributions, the posterior distribution of $G$ is also a Polya Tree:
+$$ G \mid x_1, \dots, x_n \sim \text{PT}(\Pi, \mathcal{A}^*) $$
+where the Beta parameters are updated by counting how many observations fall into each branch:
+$$ a^*_{\epsilon 0} = a_{\epsilon 0} + n_{\epsilon 0}, \quad a^*_{\epsilon 1} = a_{\epsilon 1} + n_{\epsilon 1} $$
+where $n_{\epsilon 0}$ and $n_{\epsilon 1}$ are the number of observations in $x_{1:n}$ falling into $E_{\epsilon 0}$ and $E_{\epsilon 1}$, respectively.
+
+#### Comparison with Dirichlet Processes
+*   **Continuity:** A Dirichlet Process generates discrete distributions with probability 1. A Polya Tree $G \sim \text{PT}(\Pi, \mathcal{A})$ generates absolutely continuous distributions (possessing a density) with probability 1 if the parameters $a_\epsilon$ grow sufficiently fast with the level $m$. A common choice is $a_{\epsilon_1 \dots \epsilon_m} = c \cdot m^2$ or $a_{\epsilon_1 \dots \epsilon_m} = c \cdot 2^m$.
+*   **Partition Dependence:** Unlike the DP, a Polya tree is not partition-free. The resulting random measures can exhibit artificial discontinuities at the boundaries of the partition cells.
+
+---
+
+## Implementation
+
+We implement:
+1.  A simulation of the Chinese Restaurant Process.
+2.  A simulation of the Stick-Breaking Construction to generate mixture weights.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(42)
+
+# 1. Chinese Restaurant Process Simulation
+simulate_crp <- function(n_customers, alpha) {
+  tables <- c(1)
+  for (i in 2:n_customers) {
+    p_existing <- tables / (i - 1 + alpha)
+    p_new <- alpha / (i - 1 + alpha)
+    probs <- c(p_existing, p_new)
+    
+    chosen_table <- sample(1:(length(tables) + 1), size = 1, prob = probs)
+    
+    if (chosen_table > length(tables)) {
+      tables <- c(tables, 1)
+    } else {
+      tables[chosen_table] <- tables[chosen_table] + 1
+    }
+  }
+  return(tables)
+}
+
+# 2. Stick-Breaking Construction Simulation
+simulate_stick_breaking <- function(alpha, K = 50) {
+  beta <- rbeta(K, 1, alpha)
+  pi <- numeric(K)
+  pi[1] <- beta[1]
+  for (k in 2:K) {
+    pi[k] <- beta[k] * prod(1 - beta[1:(k-1)])
+  }
+  return(pi)
+}
+
+# Run simulations
+n <- 1000
+alpha_val <- 5.0
+crp_result <- simulate_crp(n, alpha_val)
+stick_weights <- simulate_stick_breaking(alpha_val, K = 20)
+
+cat("CRP: Created", length(crp_result), "tables.\n")
+cat("CRP Table Sizes (top 5):", head(sort(crp_result, decreasing = TRUE), 5), "\n\n")
+cat("Stick-breaking Weights (top 5):", round(head(stick_weights, 5), 4), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# 1. Chinese Restaurant Process Simulation
+def simulate_crp(n_customers, alpha, random_state=42):
+    np.random.seed(random_state)
+    tables = [1]
+    for i in range(2, n_customers + 1):
+        denominator = (i - 1) + alpha
+        probs = [c / denominator for c in tables]
+        probs.append(alpha / denominator)
+        
+        chosen_table = np.random.choice(len(tables) + 1, p=probs)
+        if chosen_table == len(tables):
+            tables.append(1)
+        else:
+            tables[chosen_table] += 1
+    return tables
+
+# 2. Stick-Breaking Construction Simulation
+def simulate_stick_breaking(alpha, K=50, random_state=42):
+    np.random.seed(random_state)
+    beta = np.random.beta(1, alpha, size=K)
+    pi = np.zeros(K)
+    pi[0] = beta[0]
+    for k in range(1, K):
+        pi[k] = beta[k] * np.prod(1.0 - beta[:k])
+    return pi
+
+# Run simulations
+n = 1000
+alpha_val = 5.0
+crp_result = simulate_crp(n, alpha_val)
+stick_weights = simulate_stick_breaking(alpha_val, K=20)
+
+print(f"CRP: Created {len(crp_result)} tables.")
+crp_sorted = sorted(crp_result, reverse=True)
+print(f"CRP Table Sizes (top 5): {crp_sorted[:5]}\n")
+print(f"Stick-breaking Weights (top 5): {np.round(stick_weights[:5], 4)}")
+```
+:::
+
+## References
+
+- Peter Müller and Abel Rodriguez. *Nonparametric Bayesian Inference*.
+- Peter Müller, Riten Mitra. *Bayesian Nonparametric Inference - Why and How*.

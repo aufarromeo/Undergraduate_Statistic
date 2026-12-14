@@ -1,0 +1,167 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Exploratory Data Analysis for Time Series
+
+Exploratory Data Analysis (EDA) is critical in time series to uncover underlying structures like trend, seasonality, and cyclic patterns. The main tools for EDA in time series are plotting the series itself, computing the Autocorrelation Function (ACF), and the Partial Autocorrelation Function (PACF).
+
+## Mathematical Foundation
+
+Let $Y_t$ be a weakly stationary time series with constant mean $E(Y_t) = \mu$ and constant variance $Var(Y_t) = \sigma^2$.
+
+### Autocovariance and Autocorrelation
+- **Autocovariance function (ACVF):** Measures the linear dependence between two observations separated by $h$ time units:
+  $$ \gamma(h) = \text{Cov}(Y_t, Y_{t-h}) = E\left[(Y_t - \mu)(Y_{t-h} - \mu)\right] $$
+  By definition, $\gamma(0) = Var(Y_t) = \sigma^2$.
+- **Autocorrelation function (ACF):** Normalizes the autocovariance function to a correlation metric between -1 and 1:
+  $$ \rho(h) = \frac{\gamma(h)}{\gamma(0)} $$
+  Clearly, $\rho(0) = 1$.
+
+Given a sample of observations $y_1, y_2, \dots, y_n$ with sample mean $\bar{y} = \frac{1}{n}\sum_{t=1}^n y_t$, we estimate these parameters using:
+- **Sample Autocovariance:**
+  $$ \hat{\gamma}(h) = \frac{1}{n} \sum_{t=h+1}^n (y_t - \bar{y})(y_{t-h} - \bar{y}) \quad \text{for } 0 \le h < n $$
+  *Note:* We divide by $n$ rather than $n-h$. This ensures that the estimated covariance matrix is positive semi-definite.
+- **Sample ACF:**
+  $$ \hat{\rho}(h) = \frac{\hat{\gamma}(h)}{\hat{\gamma}(0)} $$
+
+### Partial Autocorrelation Function (PACF)
+The partial autocorrelation function (PACF) measures the linear association between $Y_t$ and $Y_{t-h}$ after filtering out the linear influence of the intermediate variables $Y_{t-1}, \dots, Y_{t-h+1}$.
+
+Mathematically, the PACF at lag $h$, denoted by $\phi_{hh}$, is the last coefficient in the best linear predictor of $Y_t$ based on the $h$ past values:
+$$ \hat{Y}_t = \phi_{h1} Y_{t-1} + \dots + \phi_{hh} Y_{t-h} $$
+
+We find the coefficients by solving the **Yule-Walker Equations**:
+$$ \left[ \begin{array}{cccc}
+1 & \rho(1) & \cdots & \rho(h-1) \\
+\rho(1) & 1 & \cdots & \rho(h-2) \\
+\vdots & \vdots & \ddots & \vdots \\
+\rho(h-1) & \rho(h-2) & \cdots & 1
+\end{array} \right]
+\left[ \begin{array}{c}
+\phi_{h1} \\
+\phi_{h2} \\
+\vdots \\
+\phi_{hh}
+\end{array} \right] = 
+\left[ \begin{array}{c}
+\rho(1) \\
+\rho(2) \\
+\vdots \\
+\rho(h)
+\end{array} \right] $$
+
+- **For lag 1 ($h=1$):**
+  $$ \phi_{11} = \rho(1) $$
+- **For lag 2 ($h=2$):**
+  The Yule-Walker system is:
+  $$ \left[ \begin{array}{cc} 1 & \rho(1) \\ \rho(1) & 1 \end{array} \right] \left[ \begin{array}{c} \phi_{21} \\ \phi_{22} \end{array} \right] = \left[ \begin{array}{c} \rho(1) \\ \rho(2) \end{array} \right] $$
+  Applying Cramer's rule to solve for the PACF $\phi_{22}$:
+  $$ \phi_{22} = \frac{\det \left[ \begin{array}{cc} 1 & \rho(1) \\ \rho(1) & \rho(2) \end{array} \right]}{\det \left[ \begin{array}{cc} 1 & \rho(1) \\ \rho(1) & 1 \end{array} \right]} = \frac{\rho(2) - \rho(1)^2}{1 - \rho(1)^2} $$
+
+## Why Use ACF and PACF?
+ACF and PACF plots are diagnostic tools used to identify the order of ARMA processes:
+- **Autoregressive Process ($\text{AR}(p)$):** The PACF cuts off (becomes non-significant) after lag $p$, while the ACF decays exponentially or as a damped sine wave.
+- **Moving Average Process ($\text{MA}(q)$):** The ACF cuts off after lag $q$, while the PACF decays.
+- **ARMA($p, q$) Process:** Both the ACF and PACF decay.
+
+## Manual Step-by-Step Calculations
+
+Let's compute the sample ACF and PACF manually for the first two lags using a small time series dataset of $n=5$ observations:
+$$ y = [10, \, 12, \, 11, \, 15, \, 12] $$
+
+## Step 1: Compute the Sample Mean ($\bar{y}$)
+$$ \bar{y} = \frac{10 + 12 + 11 + 15 + 12}{5} = \frac{60}{5} = 12.0 $$
+
+## Step 2: Compute Deviances ($y_t - \bar{y}$)
+- $y_1 - \bar{y} = 10 - 12 = -2$
+- $y_2 - \bar{y} = 12 - 12 = 0$
+- $y_3 - \bar{y} = 11 - 12 = -1$
+- $y_4 - \bar{y} = 15 - 12 = 3$
+- $y_5 - \bar{y} = 12 - 12 = 0$
+
+## Step 3: Compute Sample Autocovariance at Lag 0 ($\hat{\gamma}(0)$)
+$$ \hat{\gamma}(0) = \frac{(-2)^2 + (0)^2 + (-1)^2 + (3)^2 + (0)^2}{5} = \frac{4 + 0 + 1 + 9 + 0}{5} = \frac{14}{5} = 2.80 $$
+*(This represents the sample variance of the series)*.
+
+## Step 4: Compute Sample Autocovariance and ACF at Lag 1
+- **Autocovariance $\hat{\gamma}(1)$:**
+  $$ \begin{aligned}
+  \hat{\gamma}(1) &= \frac{1}{5} \sum_{t=2}^5 (y_t - 12)(y_{t-1} - 12) \\
+  &= \frac{1}{5} \left[ (y_2 - 12)(y_1 - 12) + (y_3 - 12)(y_2 - 12) + (y_4 - 12)(y_3 - 12) + (y_5 - 12)(y_4 - 12) \right] \\
+  &= \frac{1}{5} \left[ (0)(-2) + (-1)(0) + (3)(-1) + (0)(3) \right] \\
+  &= \frac{1}{5} \left[ 0 + 0 - 3 + 0 \right] = \frac{-3}{5} = -0.60
+  \end{aligned} $$
+- **ACF $\hat{\rho}(1)$:**
+  $$ \hat{\rho}(1) = \frac{\hat{\gamma}(1)}{\hat{\gamma}(0)} = \frac{-0.60}{2.80} \approx -0.2143 $$
+
+## Step 5: Compute Sample Autocovariance and ACF at Lag 2
+- **Autocovariance $\hat{\gamma}(2)$:**
+  $$ \begin{aligned}
+  \hat{\gamma}(2) &= \frac{1}{5} \sum_{t=3}^5 (y_t - 12)(y_{t-2} - 12) \\
+  &= \frac{1}{5} \left[ (y_3 - 12)(y_1 - 12) + (y_4 - 12)(y_2 - 12) + (y_5 - 12)(y_3 - 12) \right] \\
+  &= \frac{1}{5} \left[ (-1)(-2) + (3)(0) + (0)(-1) \right] \\
+  &= \frac{1}{5} \left[ 2 + 0 + 0 \right] = \frac{2}{5} = 0.40
+  \end{aligned} $$
+- **ACF $\hat{\rho}(2)$:**
+  $$ \hat{\rho}(2) = \frac{\hat{\gamma}(2)}{\hat{\gamma}(0)} = \frac{0.40}{2.80} \approx 0.1429 $$
+
+## Step 6: Compute Sample PACF at Lags 1 and 2
+- **PACF at lag 1 ($\phi_{11}$):**
+  $$ \phi_{11} = \hat{\rho}(1) \approx -0.2143 $$
+- **PACF at lag 2 ($\phi_{22}$):**
+  $$ \phi_{22} = \frac{\hat{\rho}(2) - \hat{\rho}(1)^2}{1 - \hat{\rho}(1)^2} = \frac{0.1429 - (-0.2143)^2}{1 - (-0.2143)^2} = \frac{0.1429 - 0.0459}{1 - 0.0459} = \frac{0.0970}{0.9541} \approx 0.1017 $$
+
+Summary: $\hat{\rho}(1) \approx -0.2143$, $\hat{\rho}(2) \approx 0.1429$, $\phi_{11} \approx -0.2143$, and $\phi_{22} \approx 0.1017$.
+
+## Practical Example: Visualizing Air Passengers Data
+
+## Practical Example: Visualizing Air Passengers Data
+
+Let's look at the classic AirPassengers dataset to demonstrate trend and seasonality.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Load AirPassengers dataset
+data(AirPassengers)
+ap <- as.numeric(AirPassengers)
+
+# ACF and PACF plots
+par(mfrow=c(2,1))
+acf(ap, main="ACF of Air Passengers")
+pacf(ap, main="PACF of Air Passengers")
+par(mfrow=c(1,1))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+from statsmodels.datasets import get_rdataset
+
+# Load AirPassengers dataset
+ap = get_rdataset('AirPassengers').data['value']
+
+fig, axes = plt.subplots(2, 1, figsize=(8, 8))
+plot_acf(ap, ax=axes[0], title="ACF of Air Passengers")
+plot_pacf(ap, ax=axes[1], title="PACF of Air Passengers", method='ywm')
+plt.tight_layout()
+plt.show()
+```
+:::
+
+Notice how the ACF shows a slow decay combined with a recurring wave every 12 lags, clearly indicating strong trend and annual seasonality.
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.

@@ -1,0 +1,174 @@
+# Probabilistic Programming
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Foundation First
+
+Writing custom MCMC samplers (like the Metropolis-Hastings algorithm) from scratch is educational but highly inefficient for complex, high-dimensional models. To scale Bayesian inference, modern computational statistics relies on **Probabilistic Programming Languages (PPLs)**.
+
+PPLs allow the user to specify the probabilistic model (the priors and the data likelihood) in a high-level syntax. The PPL compiler then automatically computes log-posterior gradients and uses advanced sampling algorithms like **Hamiltonian Monte Carlo (HMC)** or the **No-U-Turn Sampler (NUTS)** to explore the posterior space.
+
+---
+
+### 1. Hamiltonian Monte Carlo (HMC) and Leapfrog Integration
+
+Standard random-walk Metropolis suffers from the curse of dimensionality because the step size must decrease as the dimension increases to maintain a reasonable acceptance rate, leading to slow exploration. HMC solves this by simulating physical Hamiltonian dynamics, introducing auxiliary momentum variables $p \sim N(0, M)$ where $M$ is a positive-definite mass matrix.
+
+The state space is expanded to $(\theta, p)$. The total energy, or the **Hamiltonian** $H(\theta, p)$, is defined as:
+$$ H(\theta, p) = U(\theta) + K(p) $$
+Where:
+* $U(\theta) = -\log P(\theta \mid y)$ is the potential energy (the negative log-posterior).
+* $K(p) = \frac{1}{2} p^T M^{-1} p$ is the kinetic energy.
+
+The system evolves over time $t$ according to Hamilton's equations:
+$$ \frac{d\theta}{dt} = \frac{\partial H}{\partial p} = M^{-1}p, \quad \frac{dp}{dt} = -\frac{\partial H}{\partial \theta} = -\nabla_\theta U(\theta) $$
+
+#### Step-by-Step Leapfrog Integration
+To solve these differential equations numerically, HMC uses the **Leapfrog Integrator**. For a step size $\epsilon$ and momentum update:
+1. Update momentum by a half-step:
+   $$ p\left(t + \frac{\epsilon}{2}\right) = p(t) - \frac{\epsilon}{2} \nabla_\theta U(\theta(t)) $$
+2. Update position (parameters) by a full step:
+   $$ \theta(t + \epsilon) = \theta(t) + \epsilon M^{-1} p\left(t + \frac{\epsilon}{2}\right) $$
+3. Update momentum by another half-step:
+   $$ p(t + \epsilon) = p\left(t + \frac{\epsilon}{2}\right) - \frac{\epsilon}{2} \nabla_\theta U(\theta(t + \epsilon)) $$
+
+A trajectory of $L$ leapfrog steps is simulated, and the final state $(\theta^*, p^*)$ is accepted or rejected using a Metropolis step with ratio:
+$$ \alpha = \min\left(1, \, \exp\left( -H(\theta^*, p^*) + H(\theta^{(0)}, p^{(0)}) \right) \right) $$
+
+---
+
+### 2. The No-U-Turn Sampler (NUTS)
+
+HMC requires two user-specified parameters: the step size $\epsilon$ and the number of steps $L$.
+* If $L$ is too small, the sampler exhibits random-walk behavior.
+* If $L$ is too large, the trajectory might loop back on itself (wasting computation).
+
+The **No-U-Turn Sampler (NUTS)** (Hoffman and Gelman, 2014) automates this by building a recursive binary tree of leapfrog steps forward and backward in time. The trajectory is stopped automatically when the simulated particles begin to turn back on themselves. Specifically, the criterion checks if the inner product of the momentum and the vector from the starting to the current position is negative:
+$$ \langle p, \, \theta - \theta_{\text{start}} \rangle < 0 $$
+This self-tuning behavior makes NUTS the default engine in modern PPLs.
+
+---
+
+### 3. PPL Frameworks: Stan, brms, and PyMC
+
+To implement these models, three major frameworks are widely utilized:
+
+#### A. Stan
+Stan is a stand-alone, highly optimized C++ library. Stan models are written in a domain-specific language with static type declarations and explicit blocks:
+```stan
+data {
+  int<lower=0> N;
+  vector[N] x;
+  vector[N] y;
+}
+parameters {
+  real beta0;
+  real beta1;
+  real<lower=0> sigma;
+}
+model {
+  beta0 ~ normal(0, 10);
+  beta1 ~ normal(0, 10);
+  sigma ~ exponential(1);
+  y ~ normal(beta0 + beta1 * x, sigma);
+}
+```
+The Stan compiler translates this code into C++ and compiles it into an executable binary for high-speed sampling.
+
+#### B. brms (Bayesian Regression Models using Stan)
+`brms` is an R package that translates R's standard formula syntax (e.g., `y ~ x`) into raw Stan code behind the scenes. This allows users to benefit from Stan's speed and NUTS sampler without writing custom C++ blocks.
+
+#### C. PyMC
+`PyMC` is a Python-native PPL that uses a context manager syntax. Instead of compiling C++ code, PyMC builds a computational graph using the **PyTensor** backend, allowing for dynamic graph optimization and reverse-mode automatic differentiation.
+
+---
+
+## Implementation
+
+We will demonstrate a simple linear regression using Probabilistic Programming. In R, we will use `brms` to interface with Stan, while in Python, we will use `PyMC`.
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# Load libraries
+suppressMessages(library(brms))
+
+# Generate synthetic data
+set.seed(42)
+n <- 100
+X <- rnorm(n, 5, 2)
+true_beta0 <- 1.5
+true_beta1 <- 2.0
+sigma <- 1.0
+Y <- true_beta0 + true_beta1 * X + rnorm(n, 0, sigma)
+data <- data.frame(X = X, Y = Y)
+
+# Fit Bayesian Regression using brms (NUTS under the hood)
+fit <- brm(Y ~ X, data = data, family = gaussian(),
+           prior = c(prior(normal(0, 10), class = Intercept),
+                     prior(normal(0, 10), class = b),
+                     prior(exponential(1), class = sigma)),
+           chains = 2, iter = 1000, warmup = 500, refresh = 0)
+
+# Summary of the posterior
+print(summary(fit))
+
+# Plotting posterior draws
+plot(fit, pars = c("b_Intercept", "b_X"))
+```
+
+## Python
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+import pymc as pm
+
+# Generate synthetic data
+np.random.seed(42)
+n = 100
+X = np.random.normal(5, 2, n)
+true_beta0 = 1.5
+true_beta1 = 2.0
+sigma = 1.0
+Y = true_beta0 + true_beta1 * X + np.random.normal(0, sigma, n)
+
+# Define the probabilistic model in PyMC
+with pm.Model() as bayesian_regression:
+    # Priors
+    beta0 = pm.Normal('beta0', mu=0, sigma=10)
+    beta1 = pm.Normal('beta1', mu=0, sigma=10)
+    epsilon = pm.Exponential('sigma', 1)
+    
+    # Expected value
+    mu = beta0 + beta1 * X
+    
+    # Likelihood
+    y_obs = pm.Normal('y_obs', mu=mu, sigma=epsilon, observed=Y)
+    
+    # Inference (Sampling)
+    trace = pm.sample(draws=1000, tune=1000, chains=2, return_inferencedata=True, progressbar=False)
+
+# Summary
+import arviz as az
+print(az.summary(trace, round_to=3))
+
+# Plotting
+az.plot_posterior(trace, var_names=['beta0', 'beta1'], ref_val=[true_beta0, true_beta1])
+plt.show()
+```
+
+:::
+
+## References
+
+- Andrew Gelman, John B. Carlin, Hal S. Stern, David B. Dunson, Aki Vehtari, Donald B. Rubin. *Bayesian Data Analysis, Third edition*.
+- Richard McElreath. *Statistical Rethinking: A Bayesian Course with Examples in R and Stan, Second Edition*.
+- Matthew D. Hoffman, Andrew Gelman. *The No-U-Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo*. Journal of Machine Learning Research, 2014.
+- Paul-Christian Bürkner. *brms: An R Package for Bayesian Multilevel Models Using Stan*. Journal of Statistical Software, 2017.

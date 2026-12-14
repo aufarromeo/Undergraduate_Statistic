@@ -1,0 +1,146 @@
+# Gradient Boosting Machines
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematics
+
+Gradient Boosting Machines (GBM) build an ensemble of shallow and weak successive trees, with each tree learning and improving on the previous one. While Random Forests build trees independently and in parallel using bagging, Gradient Boosting builds trees sequentially using **boosting**.
+
+The core idea is to fit the new model to the **pseudo-residuals** of the previous model, effectively taking a step in the direction of the negative gradient of the loss function.
+
+### The Algorithm
+
+Let $L(y, F(x))$ be a differentiable loss function (e.g., squared error for regression, log-loss for classification). 
+
+1. **Initialize** the model with a constant value:
+   $$ F_0(x) = \arg\min_{\gamma} \sum_{i=1}^n L(y_i, \gamma) $$
+2. **For $m = 1$ to $M$** (where $M$ is the number of trees):
+   a. Compute the **pseudo-residuals** (negative gradient) for $i = 1, \dots, n$:
+      $$ r_{im} = - \left[ \frac{\partial L(y_i, F(x_i))}{\partial F(x_i)} \right]_{F(x) = F_{m-1}(x)} $$
+   b. Fit a base learner (e.g., a regression tree) $h_m(x)$ to the pseudo-residuals, i.e., train it using the training set $\{(x_i, r_{im})\}_{i=1}^n$.
+   c. Compute the multiplier $\gamma_m$ by solving a one-dimensional optimization problem:
+      $$ \gamma_m = \arg\min_{\gamma} \sum_{i=1}^n L(y_i, F_{m-1}(x_i) + \gamma h_m(x_i)) $$
+   d. Update the model:
+      $$ F_m(x) = F_{m-1}(x) + \nu \gamma_m h_m(x) $$
+      where $0 < \nu \leq 1$ is the **learning rate** (or shrinkage parameter), which scales the contribution of each tree to prevent overfitting.
+
+### Loss Functions
+
+- **Squared Error (Regression):** $L(y, F) = \frac{1}{2}(y - F)^2$. The negative gradient is simply $r_i = y_i - F_{m-1}(x_i)$, the standard residual. Thus, in each step, we fit a tree to the residuals.
+- **Log-Loss (Classification):** Used for binary classification, similar to logistic regression.
+
+### Regularization
+
+GBMs are prone to overfitting if $M$ is too large or the trees are too deep. Regularization techniques include:
+- **Shrinkage (Learning Rate):** The parameter $\nu$. Smaller values require larger $M$ but generally lead to better generalization.
+- **Tree Constraints:** Limiting the maximum depth of the trees, minimum samples per leaf, etc.
+- **Stochastic Gradient Boosting:** Subsampling the training data (similar to bagging) or subsampling features for each tree.
+
+### XGBoost and LightGBM
+
+Modern implementations like **XGBoost** and **LightGBM** improve upon standard GBM by:
+1. Adding an explicit regularization term to the objective function (penalizing tree complexity).
+2. Using a second-order Taylor expansion (using both gradients and Hessians) to approximate the loss function, allowing for faster and more accurate optimization.
+3. Implementing advanced tree splitting algorithms (histogram-based splits, handling missing values automatically).
+
+## Manual Step-by-step Example (Regression)
+
+Suppose we want to predict a target $Y$ using $X$, using squared error loss $L(y, F) = \frac{1}{2}(y - F)^2$. 
+Let $\nu = 0.1$.
+
+1. **Initialization:** $F_0(x) = \bar{y}$, the mean of the target values.
+2. **Iteration 1 ($m=1$):**
+   - Calculate residuals: $r_{i1} = y_i - F_0(x_i)$.
+   - Fit a weak decision tree $h_1(x)$ to predict $r_{i1}$ from $x_i$.
+   - Update model: $F_1(x) = F_0(x) + 0.1 \cdot h_1(x)$.
+3. **Iteration 2 ($m=2$):**
+   - Calculate new residuals: $r_{i2} = y_i - F_1(x_i)$.
+   - Fit a weak decision tree $h_2(x)$ to predict $r_{i2}$ from $x_i$.
+   - Update model: $F_2(x) = F_1(x) + 0.1 \cdot h_2(x)$.
+   
+This process continues until $M$ trees are built. The final prediction is a sum of the initial mean and the scaled predictions from all trees.
+
+## Implementation
+
+Let's implement a Gradient Boosting Regressor (XGBoost) on the `mtcars` dataset to predict `mpg` (miles per gallon).
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Load necessary libraries
+library(xgboost)
+library(caret)
+
+# Load data
+data(mtcars)
+set.seed(42)
+
+# Split data into training and testing sets
+trainIndex <- createDataPartition(mtcars$mpg, p = .8, list = FALSE)
+train_data <- mtcars[trainIndex, ]
+test_data  <- mtcars[-trainIndex, ]
+
+# Prepare matrices for XGBoost
+dtrain <- xgb.DMatrix(data = as.matrix(train_data[, -1]), label = train_data$mpg)
+dtest <- xgb.DMatrix(data = as.matrix(test_data[, -1]), label = test_data$mpg)
+
+# Set parameters
+params <- list(
+  objective = "reg:squarederror",
+  eta = 0.1,
+  max_depth = 3
+)
+
+# Fit XGBoost model
+xgb_model <- xgb.train(params = params, data = dtrain, nrounds = 50, verbose = 0)
+
+# Make predictions
+predictions <- predict(xgb_model, dtest)
+
+# Evaluate model
+mse <- mean((test_data$mpg - predictions)^2)
+cat("Mean Squared Error (MSE):", mse, "\n")
+```
+
+## Python
+
+```{python}
+import pandas as pd
+import xgboost as xgb
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error
+import statsmodels.api as sm
+
+# Load data
+mtcars = sm.datasets.get_rdataset("mtcars").data
+X = mtcars.drop('mpg', axis=1)
+y = mtcars['mpg']
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Fit XGBoost model
+xgb_model = xgb.XGBRegressor(objective='reg:squarederror', learning_rate=0.1, max_depth=3, n_estimators=50, random_state=42)
+xgb_model.fit(X_train, y_train)
+
+# Make predictions
+predictions = xgb_model.predict(X_test)
+
+# Evaluate model
+mse = mean_squared_error(y_test, predictions)
+print(f"Mean Squared Error (MSE): {mse:.4f}")
+```
+
+:::
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

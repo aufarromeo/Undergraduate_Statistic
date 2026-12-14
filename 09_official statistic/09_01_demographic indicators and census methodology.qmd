@@ -1,0 +1,228 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Demographic Indicators and Census Methodology
+
+Demography is the statistical study of human populations, analyzing their size, structure, distribution, and dynamics. Official statistics rely heavily on demographic indicators to inform policy regarding healthcare, education, social security, and economic planning. The primary method of gathering these base statistics is through a **Census**, a complete enumeration of a population, supplemented by vital registration systems (recording births, deaths, marriages) and inter-censal surveys.
+
+---
+
+## Mathematical Foundations of Demographic Indicators
+
+Demographic analysis employs several mathematically rigorous metrics to capture population dynamics. Let $P(t)$ denote the population size at time $t$.
+
+### 1. Population Growth Models
+To model population changes between two time points, $t = 0$ (base period) and $t = T$, three primary models are utilized:
+
+- **Linear Growth Model:** Assumes a constant absolute change in population per unit time:
+  $$ P_T = P_0 (1 + r_{linear} T) \implies r_{linear} = \frac{P_T - P_0}{P_0 \cdot T} $$
+
+- **Geometric Growth Model:** Assumes growth compounding at discrete intervals (e.g., annually):
+  $$ P_T = P_0 (1 + r_{geom})^T \implies r_{geom} = \left(\frac{P_T}{P_0}\right)^{1/T} - 1 $$
+
+- **Exponential Growth Model:** Assumes continuous compounding of growth, which is the standard for human populations over short to medium periods:
+  $$ P_T = P_0 e^{r_{exp} T} \implies r_{exp} = \frac{\ln(P_T / P_0)}{T} $$
+
+### 2. Sex Ratio
+The sex ratio measures the gender balance in a population, defined as the number of males per 100 females:
+$$ \text{Sex Ratio} = \left( \frac{M}{F} \right) \times 100 $$
+Where $M$ is the male population and $F$ is the female population. A ratio greater than 100 indicates a male surplus, whereas a ratio below 100 indicates a female surplus.
+
+### 3. Age Dependency Ratio (ADR)
+The Age Dependency Ratio measures the economic burden on the working-age population by comparing the size of dependent age groups (young and elderly) to the productive age group:
+$$ \text{ADR} = \text{CADR} + \text{EADR} = \left( \frac{P_{0-14} + P_{65+}}{P_{15-64}} \right) \times 100 $$
+Where:
+- $\text{CADR} = \frac{P_{0-14}}{P_{15-64}} \times 100$ is the Child Age Dependency Ratio.
+- $\text{EADR} = \frac{P_{65+}}{P_{15-64}} \times 100$ is the Elderly Age Dependency Ratio.
+- $P_{a-b}$ is the population within the age interval $[a, b]$.
+
+### 4. Vital Rates (Births, Deaths, and Natural Increase)
+Vital rates normalize births and deaths against the total population, typically expressed per 1,000 individuals:
+
+- **Crude Birth Rate (CBR):**
+  $$ \text{CBR} = \frac{B}{P_{mid}} \times 1000 $$
+  Where $B$ is the total live births during a year and $P_{mid}$ is the mid-year population.
+
+- **Crude Death Rate (CDR):**
+  $$ \text{CDR} = \frac{D}{P_{mid}} \times 1000 $$
+  Where $D$ is the total deaths during a year.
+
+- **Rate of Natural Increase (RNI):** The rate at which a population grows naturally (excluding migration), computed as:
+  $$ \text{RNI (\%)} = \frac{\text{CBR} - \text{CDR}}{10} = \left( \frac{B - D}{P_{mid}} \right) \times 100 $$
+
+### 5. Infant Mortality Rate (IMR)
+The Infant Mortality Rate measures the probability of dying before reaching one year of age:
+$$ \text{IMR} = \frac{D_0}{B} \times 1000 $$
+Where $D_0$ is the number of deaths of infants under age 1 during the year, and $B$ is the total number of live births in the same year.
+
+### 6. Total Fertility Rate (TFR)
+The TFR represents the average number of children a woman would bear if she experienced current age-specific fertility rates throughout her reproductive years (ages 15-49):
+$$ \text{TFR} = 5 \times \sum_{a=1}^{7} \frac{\text{ASFR}_a}{1000} = 5 \times \sum_{a=1}^{7} \left( \frac{B_a}{P_{f,a}} \right) $$
+Where:
+- $a$ indexes the seven 5-year age groups: $15-19, 20-24, \dots, 45-49$.
+- $B_a$ is the number of live births to mothers in age group $a$.
+- $P_{f,a}$ is the mid-year population of females in age group $a$.
+- The multiplier $5$ accounts for the 5-year width of each age interval.
+
+---
+
+## Step-by-Step Manual Calculations
+
+To illustrate these formulas, consider a hypothetical municipality with the following recorded census and vital registration data for the year 2020:
+- **Base Population ($P_0$ in 2010):** 40,000
+- **Mid-year Population 2020 ($P_{mid}$):** 50,000
+- **Male Population 2020 ($M$):** 24,500
+- **Female Population 2020 ($F$):** 25,500
+- **Age-group Populations 2020:**
+  - $P_{0-14} = 15,000$
+  - $P_{15-64} = 32,000$
+  - $P_{65+} = 3,000$
+- **Vital Statistics (for the year 2020):**
+  - Total Births ($B$) = 750
+  - Total Deaths ($D$) = 400
+  - Infant Deaths under age 1 ($D_0$) = 15
+
+### 1. Annualized Exponential Growth Rate ($r_{exp}$)
+Over the 10-year period ($T = 10$) from 2010 to 2020:
+$$ r_{exp} = \frac{\ln(P_T / P_0)}{T} = \frac{\ln(50,000 / 40,000)}{10} = \frac{\ln(1.25)}{10} \approx \frac{0.22314}{10} = 0.022314 \text{ or } 2.23\% $$
+
+### 2. Sex Ratio
+$$ \text{Sex Ratio} = \left( \frac{24,500}{25,500} \right) \times 100 \approx 0.96078 \times 100 = 96.08 \text{ males per 100 females} $$
+
+### 3. Age Dependency Ratio (ADR)
+$$ \text{ADR} = \left( \frac{15,000 + 3,000}{32,000} \right) \times 100 = \left( \frac{18,000}{32,000} \right) \times 100 = 56.25\% $$
+
+### 4. Crude Birth Rate (CBR) & Crude Death Rate (CDR)
+$$ \text{CBR} = \frac{750}{50,000} \times 1000 = 15 \text{ births per 1,000 population} $$
+$$ \text{CDR} = \frac{400}{50,000} \times 1000 = 8 \text{ deaths per 1,000 population} $$
+
+### 5. Rate of Natural Increase (RNI)
+$$ \text{RNI (\%)} = \frac{15 - 8}{10} = 0.7\% $$
+
+### 6. Infant Mortality Rate (IMR)
+$$ \text{IMR} = \frac{15}{750} \times 1000 = 20 \text{ infant deaths per 1,000 live births} $$
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side implementations perform demographic analysis on regional simulated datasets.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+# 1. Simulate Census and Vital Statistics Dataset
+census_data <- data.frame(
+  region = c("Region A", "Region B", "Region C"),
+  pop_2010 = c(40000, 60000, 45000),
+  pop_males_2020 = c(24500, 31000, 23000),
+  pop_females_2020 = c(25500, 32000, 24000),
+  pop_0_14_2020 = c(15000, 18000, 14000),
+  pop_15_64_2020 = c(32000, 40000, 30000),
+  pop_65_plus_2020 = c(3000, 5000, 3000),
+  births_2020 = c(750, 900, 600),
+  deaths_2020 = c(400, 500, 380),
+  infant_deaths_2020 = c(15, 12, 10)
+)
+
+# 2. Compute Demographic Indicators
+demographic_indicators <- census_data |>
+  mutate(
+    # Total population in 2020
+    pop_2020 = pop_males_2020 + pop_females_2020,
+    
+    # 1. Annualized Exponential Growth Rate (T = 10)
+    growth_rate_exp = (log(pop_2020 / pop_2010) / 10) * 100,
+    
+    # 2. Sex Ratio
+    sex_ratio = (pop_males_2020 / pop_females_2020) * 100,
+    
+    # 3. Age Dependency Ratio
+    adr = ((pop_0_14_2020 + pop_65_plus_2020) / pop_15_64_2020) * 100,
+    
+    # 4. Crude Birth Rate
+    cbr = (births_2020 / pop_2020) * 1000,
+    
+    # 5. Crude Death Rate
+    cdr = (deaths_2020 / pop_2020) * 1000,
+    
+    # 6. Rate of Natural Increase (%)
+    rni = (cbr - cdr) / 10,
+    
+    # 7. Infant Mortality Rate
+    imr = (infant_deaths_2020 / births_2020) * 1000
+  ) |>
+  select(region, pop_2020, growth_rate_exp, sex_ratio, adr, cbr, cdr, rni, imr)
+
+print(as.data.frame(demographic_indicators))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+
+# 1. Simulate Census and Vital Statistics Dataset
+data = {
+    'region': ["Region A", "Region B", "Region C"],
+    'pop_2010': [40000, 60000, 45000],
+    'pop_males_2020': [24500, 31000, 23000],
+    'pop_females_2020': [25500, 32000, 24000],
+    'pop_0_14_2020': [15000, 18000, 14000],
+    'pop_15_64_2020': [32000, 40000, 30000],
+    'pop_65_plus_2020': [3000, 5000, 3000],
+    'births_2020': [750, 900, 600],
+    'deaths_2020': [400, 500, 380],
+    'infant_deaths_2020': [15, 12, 10]
+}
+census_df = pd.DataFrame(data)
+
+# 2. Compute Demographic Indicators
+census_df['pop_2020'] = census_df['pop_males_2020'] + census_df['pop_females_2020']
+
+# 1. Annualized Exponential Growth Rate (T = 10)
+census_df['growth_rate_exp'] = (np.log(census_df['pop_2020'] / census_df['pop_2010']) / 10) * 100
+
+# 2. Sex Ratio
+census_df['sex_ratio'] = (census_df['pop_males_2020'] / census_df['pop_females_2020']) * 100
+
+# 3. Age Dependency Ratio
+census_df['adr'] = ((census_df['pop_0_14_2020'] + census_df['pop_65_plus_2020']) / census_df['pop_15_64_2020']) * 100
+
+# 4. Crude Birth Rate
+census_df['cbr'] = (census_df['births_2020'] / census_df['pop_2020']) * 1000
+
+# 5. Crude Death Rate
+census_df['cdr'] = (census_df['deaths_2020'] / census_df['pop_2020']) * 1000
+
+# 6. Rate of Natural Increase (%)
+census_df['rni'] = (census_df['cbr'] - census_df['cdr']) / 10
+
+# 7. Infant Mortality Rate
+census_df['imr'] = (census_df['infant_deaths_2020'] / census_df['births_2020']) * 1000
+
+print(census_df[['region', 'pop_2020', 'growth_rate_exp', 'sex_ratio', 'adr', 'cbr', 'cdr', 'rni', 'imr']])
+```
+
+:::
+
+---
+
+## References
+
+- Richard L. Scheaffer, William Mendenhall III, R. Lyman Ott, Kenneth Gerow. *Elementary Survey Sampling (Seventh Edition)*.
+- William G. Cochran. *Sampling Techniques (Third Edition)*.
+- United Nations Development Programme (UNDP). *Human Development Report 1995*.

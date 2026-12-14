@@ -1,0 +1,158 @@
+# Order Statistics
+
+Let $X_1, X_2, \dots, X_n$ be a random sample from a continuous distribution with probability density function (pdf) $f(x)$ and cumulative distribution function (cdf) $F(x)$. 
+
+The **order statistics** of the sample are the sample values sorted in ascending order, denoted as:
+$$X_{(1)} \le X_{(2)} \le \dots \le X_{(n)}$$
+Where $X_{(1)} = \min(X_1, \dots, X_n)$ and $X_{(n)} = \max(X_1, \dots, X_n)$.
+
+Order statistics are fundamental in non-parametric statistics and for constructing estimators that rely on the extremes of a distribution (like the range or median).
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import matplotlib.pyplot as plt
+```
+
+## Rigorous Derivation of Order Statistics Distributions
+
+Let $X_1, X_2, \dots, X_n$ be independent and identically distributed (iid) continuous random variables with PDF $f(x)$ and CDF $F(x)$. 
+
+### 1. The Maximum $X_{(n)}$ and Minimum $X_{(1)}$
+The cumulative distribution function (CDF) of the maximum is:
+$$F_{X_{(n)}}(x) = P(X_{(n)} \le x) = P(X_1 \le x, \dots, X_n \le x) = \prod_{i=1}^n P(X_i \le x) = [F(x)]^n$$
+Differentiating both sides with respect to $x$ yields the probability density function (PDF):
+$$f_{X_{(n)}}(x) = n [F(x)]^{n-1} f(x)$$
+
+For the minimum:
+$$F_{X_{(1)}}(x) = P(X_{(1)} \le x) = 1 - P(X_{(1)} > x) = 1 - P(X_1 > x, \dots, X_n > x)$$
+$$F_{X_{(1)}}(x) = 1 - \prod_{i=1}^n P(X_i > x) = 1 - [1 - F(x)]^n$$
+Differentiating yields:
+$$f_{X_{(1)}}(x) = n [1 - F(x)]^{n-1} f(x)$$
+
+---
+
+### 2. The General $k$-th Order Statistic $X_{(k)}$
+We derive the PDF of $X_{(k)}$ using a multinomial partition of the real line.
+
+Consider the probability that $X_{(k)}$ falls in the infinitesimal interval $[x, x + dx]$. For this event to occur, the $n$ independent trials must be partitioned into three intervals:
+1. Exactly $k-1$ observations fall in $(-\infty, x)$, each with probability $p_1 = F(x)$.
+2. Exactly $1$ observation falls in $[x, x + dx]$, with probability $p_2 = f(x)dx$.
+3. Exactly $n-k$ observations fall in $(x + dx, \infty)$, each with probability $p_3 = 1 - F(x + dx) \approx 1 - F(x)$.
+
+The number of ways to partition $n$ distinct observations into these three groups is given by the multinomial coefficient:
+$$\binom{n}{k-1, 1, n-k} = \frac{n!}{(k-1)! 1! (n-k)!}$$
+
+The joint probability of this multinomial event is:
+$$P(x \le X_{(k)} \le x + dx) \approx \frac{n!}{(k-1)!(n-k)!} [F(x)]^{k-1} [1 - F(x)]^{n-k} f(x) dx$$
+
+Dividing by $dx$ and taking the limit as $dx \to 0$ yields the PDF of $X_{(k)}$:
+$$f_{X_{(k)}}(x) = \frac{n!}{(k-1)!(n-k)!} [F(x)]^{k-1} [1 - F(x)]^{n-k} f(x)$$
+
+---
+
+### 3. Joint Distribution of Two Order Statistics
+For $i < j$, the joint PDF of $X_{(i)}$ and $X_{(j)}$ at $u < v$ is derived by partitioning the real line into five intervals:
+1. $i-1$ observations in $(-\infty, u)$ with probability $F(u)$.
+2. $1$ observation in $[u, u+du]$ with probability $f(u)du$.
+3. $j-i-1$ observations in $(u+du, v)$ with probability $F(v) - F(u)$.
+4. $1$ observation in $[v, v+dv]$ with probability $f(v)dv$.
+5. $n-j$ observations in $(v+dv, \infty)$ with probability $1 - F(v)$.
+
+Applying the multinomial coefficient for this 5-part partition:
+$$f_{X_{(i)}, X_{(j)}}(u, v) = \frac{n!}{(i-1)!(j-i-1)!(n-j)!} [F(u)]^{i-1} [F(v) - F(u)]^{j-i-1} [1 - F(v)]^{n-j} f(u) f(v)$$
+for $-\infty < u < v < \infty$, and $0$ otherwise.
+
+---
+
+## Analytical Examples
+
+### Example 1: Order Statistics of the Uniform(0,1) Distribution
+Let $X_1, \dots, X_n \sim \text{Uniform}(0, 1)$, so $f(x) = 1$ and $F(x) = x$ for $x \in [0, 1]$.
+The PDF of the $k$-th order statistic is:
+$$f_{X_{(k)}}(x) = \frac{n!}{(k-1)!(n-k)!} x^{k-1} (1-x)^{n-k}$$
+We recognize this as the PDF of a **Beta distribution** with parameters $\alpha = k$ and $\beta = n - k + 1$:
+$$X_{(k)} \sim \text{Beta}(k, n - k + 1)$$
+Its expected value is:
+$$\mathbb{E}[X_{(k)}] = \frac{\alpha}{\alpha + \beta} = \frac{k}{k + (n - k + 1)} = \frac{k}{n + 1}$$
+
+### Example 2: Minimum of Exponential(1) Distribution
+Let $X_1, \dots, X_n \sim \text{Exponential}(\lambda)$, so $F(x) = 1 - e^{-\lambda x}$ and $f(x) = \lambda e^{-\lambda x}$ for $x > 0$.
+The PDF of the minimum $X_{(1)}$ is:
+$$f_{X_{(1)}}(x) = n [1 - F(x)]^{n-1} f(x) = n \left[ e^{-\lambda x} \right]^{n-1} \lambda e^{-\lambda x} = n \lambda e^{-n \lambda x}$$
+Thus, the minimum of $n$ independent Exponential($\lambda$) variables is itself **Exponential** with rate $n \lambda$:
+$$X_{(1)} \sim \text{Exponential}(n \lambda)$$
+
+---
+
+## Empirical Simulation
+
+Below we simulate the empirical distribution of the maximum $X_{(5)}$ from $n=5$ independent $\text{Uniform}(0,1)$ variables and compare it to the theoretical Beta(5, 1) density, $f_{X_{(5)}}(x) = 5x^4$.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+n_sim <- 10000
+n_sample <- 5
+
+# Generate uniform matrix (10000 rows, 5 columns)
+samples <- matrix(runif(n_sim * n_sample), ncol = n_sample)
+
+# Find the maximum in each row
+max_vals <- apply(samples, 1, max)
+
+# Plot empirical histogram against theoretical density
+hist(max_vals, freq = FALSE, breaks = 50, col = "lightblue", 
+     main = "Distribution of X_(5) from Uniform(0,1)", xlab = "x", ylim = c(0, 5.5))
+curve(5 * x^4, from = 0, to = 1, add = TRUE, col = "red", lwd = 2)
+legend("topleft", legend=c("Empirical", "Theoretical 5x^4"), 
+       fill=c("lightblue", NA), border=c("black", NA), 
+       col=c(NA, "red"), lwd=c(NA, 2))
+```
+
+## Python
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+np.random.seed(42)
+n_sim = 10000
+n_sample = 5
+
+# Generate samples
+samples_py = np.random.uniform(0, 1, (n_sim, n_sample))
+
+# Find maximum across the columns (axis=1)
+max_vals_py = np.max(samples_py, axis=1)
+
+# Plotting
+plt.figure(figsize=(6, 4))
+plt.hist(max_vals_py, bins=50, density=True, color='lightblue', edgecolor='black', alpha=0.7)
+
+# Theoretical PDF: f(x) = 5x^4
+x_ax = np.linspace(0, 1, 100)
+plt.plot(x_ax, 5 * x_ax**4, 'r-', lw=2, label='Theoretical $5x^4$')
+
+plt.title("Distribution of $X_{(5)}$ from Uniform(0,1)")
+plt.xlabel("x")
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Casella, G., & Berger, R. L. (2002). *Statistical Inference* (2nd ed.). Duxbury.
+- Hogg, R. V., McKean, J. W., & Craig, A. T. (2019). *Introduction to Mathematical Statistics* (8th ed.). Pearson.
+- Ramachandran, K. M., & Tsokos, C. P. (2015). *Mathematical Statistics with Applications*. Academic Press.

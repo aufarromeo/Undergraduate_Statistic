@@ -1,0 +1,56 @@
+- `[x]` Part I - Foundation & Classical Statistics
+  - `[x]` Chapter 01 Intro to R and Python
+  - `[x]` Chapter 02 Intro to Statistic
+  - `[x]` Chapter 03 Intro to Probability
+  - `[x]` Chapter 04 Numerical Analysis
+  - `[x]` Chapter 05 Regression Analysis
+  - `[x]` Chapter 06 Experimental Design
+  - `[x]` Chapter 07 Sampling and Survey
+  - `[x]` Chapter 08 Mathematical Statistic
+- `[x]` Part II - Specialized Statistical Domains
+  - `[x]` Chapter 09 Official Statistic
+    - `[x]` 09_00_intro to official statistic
+    - `[x]` 09_01_demographic indicators and census methodology
+    - `[x]` 09_02_economic indicators
+    - `[x]` 09_03_price indexes and inflation
+    - `[x]` 09_04_poverty and inequality measurement
+  - `[x]` Chapter 10 Nonparametric Analysis
+  - `[x]` Chapter 11 Stochastic Process
+  - `[x]` Chapter 12 Intro to Econometrics
+  - `[x]` Chapter 13 Causal Inference and Double Machine Learning
+  - `[x]` Chapter 14 Applied Multivariate Analysis
+  - `[x]` Chapter 15 Categorical Analysis
+  - `[x]` Chapter 16 Intro to Survival Analysis
+  - `[x]` Chapter 17 Intro to Time Series Analysis
+  - `[x]` Chapter 18 Statistical Quality Control
+  - `[x]` Chapter 19 Data Mining and Vizualization
+  - `[x]` Chapter 20 Simulation Techniques
+- `[x]` Part III - Advanced Modeling & Spatial
+  - `[x]` Chapter 21 Statistical Machine Learning
+  - `[x]` Chapter 22 Interpretable Machine Learning
+  - `[x]` Chapter 23 Data Analysis
+  - `[x]` Chapter 24 Intro to Spatial Statistic
+  - `[x]` Chapter 25 Computational Bayesian Analysis
+  - `[x]` Chapter 26 Actuarial Statistics
+  - `[x]` Chapter 27 High Dimensional Statistics
+- `[x]` Part IV - Modern AI & Deep Learning
+  - `[x]` Chapter 28 Probabilistic Machine Learning
+  - `[x]` Chapter 29 Deep Learning
+  - `[x]` Chapter 30 Natural Language Processing
+  - `[x]` Chapter 31 Computer Vision
+- `[x]` Part V - Advanced & Specialized Topics
+  - `[x]` Chapter 32 Optimization and Mathematical Programming
+  - `[x]` Chapter 33 Nonparametric Bayesian
+  - `[x]` Chapter 34 Advanced Time Series
+  - `[x]` Chapter 35 Advanced Spatial and Spatio-Temporal Modeling
+- `[x]` Multi-Agent Reference Mapping (54 PDFs -> `reference_catalog.md` -> verified `## References`)
+- `[x]` Structural Audit, Normalization, & Cleanup
+  - `[x]` Fix `_quarto.yml` missing/unlinked chapters (`02_00`, `09_00`–`09_04`, `31_00`–`31_04` rename, `cover-image`)
+  - `[x]` Remove 28 orphan/legacy stub `.qmd` files and 2 debug dump logs (`temp_ref.txt`, `ref_check.txt`)
+  - `[x]` Overhaul frontmatter (`index.qmd`, `intro.qmd`) and bibliography (`references.qmd`, `references.bib`)
+  - `[x]` Strip 75 conflicting per-file YAML headers, convert 81 static code-fence files to `{r}`/`{python}`, normalize tabsets, standardize `reticulate`, enforce `|>` pipes, uncollapse inline lists
+- `[x]` Content Enrichment of Thin Intros, Subchapters, & Manual Calculations
+  - `[x]` Part intros (`02_00`, `21_00`) & Probability/Causal (`03_01`, `03_02`, `13_04`)
+  - `[x]` Statistical Machine Learning (`21_03`, `21_04`, `21_09`)
+  - `[x]` Advanced Time Series (`34_02`–`34_07`) & Spatio-Temporal (`35_01`, `35_05`)
+- `[x]` Quarto Structural Verification (`quarto inspect` & `quarto render --to html --no-execute`)

@@ -1,0 +1,226 @@
+# Relationships Between Distributions
+
+Distributions in probability theory do not exist in isolation. Many are deeply connected through mathematical limits and physical analogies. Understanding how distributions relate to one another is a cornerstone of advanced statistical inference.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import binom, poisson, norm
+```
+
+## Binomial to Poisson Approximation
+
+The Poisson distribution can be derived as a limiting case of the Binomial distribution. 
+
+If we have a Binomial distribution with $n$ trials and probability of success $p$, as $n \to \infty$ and $p \to 0$, such that the mean $np = \lambda$ remains constant, the Binomial distribution converges to the Poisson distribution with parameter $\lambda$.
+
+This means when we have a huge number of trials but a very small chance of success for each, we can use the Poisson distribution as a highly accurate (and mathematically simpler) approximation.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+n <- 1000
+p <- 0.005
+lambda <- n * p  # lambda = 5
+
+x <- 0:15
+
+# Calculate probabilities using both distributions
+prob_binom <- dbinom(x, size = n, prob = p)
+prob_pois <- dpois(x, lambda = lambda)
+
+# Plotting the comparison
+plot(x, prob_binom, type = "h", lwd = 2, col = "blue", 
+     main = "Binomial vs Poisson Approximation", ylab = "Probability")
+points(x, prob_pois, col = "red", pch = 16)
+legend("topright", legend = c("Binomial", "Poisson"), 
+       col = c("blue", "red"), lwd = c(2, NA), pch = c(NA, 16))
+```
+
+## Python
+```{python}
+n = 1000
+p = 0.005
+lambda_val = n * p
+
+x = np.arange(0, 16)
+
+prob_binom = binom.pmf(x, n, p)
+prob_pois = poisson.pmf(x, lambda_val)
+
+plt.figure(figsize=(8, 5))
+plt.vlines(x, 0, prob_binom, colors='blue', lw=2, label='Binomial PMF')
+plt.plot(x, prob_pois, 'ro', label='Poisson PMF')
+plt.title('Binomial vs Poisson Approximation')
+plt.xlabel('x')
+plt.ylabel('Probability')
+plt.legend()
+plt.show()
+```
+:::
+
+## Binomial to Normal Approximation
+
+According to the Central Limit Theorem, the sum of many independent random variables tends toward a normal distribution. Since a binomial variable is the sum of $n$ independent Bernoulli variables, it approaches a Normal distribution as $n$ gets large.
+
+Specifically, if $n$ is large (typically $np > 5$ and $n(1-p) > 5$), the Binomial distribution $B(n, p)$ can be approximated by a Normal distribution $N(\mu, \sigma^2)$ where:
+- $\mu = np$
+- $\sigma^2 = np(1-p)$
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+n <- 100
+p <- 0.5
+mu <- n * p
+sigma <- sqrt(n * p * (1 - p))
+
+x_b <- 30:70
+
+# Binomial
+prob_binom <- dbinom(x_b, size = n, prob = p)
+
+# Normal curve
+x_n <- seq(30, 70, length.out = 100)
+prob_norm <- dnorm(x_n, mean = mu, sd = sigma)
+
+plot(x_b, prob_binom, type = "h", lwd = 2, col = "blue", 
+     main = "Binomial vs Normal Approximation", ylab = "Probability")
+lines(x_n, prob_norm, col = "red", lwd = 2)
+legend("topright", legend = c("Binomial", "Normal Curve"), 
+       col = c("blue", "red"), lwd = 2)
+```
+
+## Python
+```{python}
+n = 100
+p = 0.5
+mu = n * p
+sigma = np.sqrt(n * p * (1 - p))
+
+x_b = np.arange(30, 71)
+prob_binom = binom.pmf(x_b, n, p)
+
+x_n = np.linspace(30, 70, 100)
+prob_norm = norm.pdf(x_n, loc=mu, scale=sigma)
+
+plt.figure(figsize=(8, 5))
+plt.vlines(x_b, 0, prob_binom, colors='blue', lw=2, label='Binomial PMF')
+plt.plot(x_n, prob_norm, 'r-', lw=2, label='Normal Curve')
+plt.title('Binomial vs Normal Approximation')
+plt.xlabel('x')
+plt.ylabel('Probability')
+plt.legend()
+plt.show()
+```
+:::
+
+## Other Notable Relationships
+
+- **Geometric to Exponential**: The continuous analog of the discrete Geometric distribution is the Exponential distribution. Both possess the "memoryless" property.
+- **Exponential to Gamma**: If you sum $k$ independent Exponentially distributed random variables, the resulting sum follows a Gamma distribution.
+- **Normal to Chi-Square**: If $Z$ is a standard normal variable ($Z \sim N(0,1)$), then its square follows a Chi-Square distribution with 1 degree of freedom ($Z^2 \sim \chi^2_1$). The sum of $k$ squared independent standard normal variables follows a $\chi^2_k$ distribution.
+
+## Characteristic Functions and Classical Limit Theorems
+
+To rigorously prove limit theorems like the Law of Large Numbers and the Central Limit Theorem, we use the method of characteristic functions, which act as a Fourier transform of a random variable's probability distribution.
+
+### Characteristic Functions
+
+The **characteristic function** of a random variable $X$ is defined for any $t \in \mathbb{R}$ as:
+$$\phi_X(t) = E[e^{itX}] = \int_{-\infty}^\infty e^{itx} dF_X(x)$$
+
+Unlike Moment Generating Functions (MGFs), which may not exist for some distributions (e.g., Cauchy), the characteristic function *always* exists because $|e^{itX}| = 1$, which is integrable with respect to any probability measure.
+
+#### Derivation: Standard Normal Characteristic Function
+
+Let $Z \sim N(0, 1)$ be a standard normal random variable. Its characteristic function is:
+$$\phi_Z(t) = E[e^{itZ}] = \frac{1}{\sqrt{2\pi}} \int_{-\infty}^\infty e^{itz} e^{-\frac{z^2}{2}} dz$$
+
+To evaluate this integral, we complete the square in the exponent:
+$$itz - \frac{z^2}{2} = -\frac{1}{2}(z^2 - 2itz) = -\frac{1}{2}(z - it)^2 - \frac{t^2}{2}$$
+
+Substituting this back:
+$$\phi_Z(t) = \frac{1}{\sqrt{2\pi}} \int_{-\infty}^\infty e^{-\frac{1}{2}(z - it)^2 - \frac{t^2}{2}} dz = e^{-\frac{t^2}{2}} \left( \frac{1}{\sqrt{2\pi}} \int_{-\infty}^\infty e^{-\frac{1}{2}(z - it)^2} dz \right)$$
+
+Let $w = z - it$. By shifting the contour of integration from the complex line $\mathbb{R} - it$ back to the real axis $\mathbb{R}$ (justified by Cauchy's Theorem since the integrand is entire and decays rapidly at infinity):
+$$\frac{1}{\sqrt{2\pi}} \int_{-\infty}^\infty e^{-\frac{1}{2}w^2} dw = 1$$
+
+Thus, the characteristic function of $N(0, 1)$ is:
+$$\phi_Z(t) = e^{-\frac{t^2}{2}}$$
+
+### Laws of Large Numbers (LLN)
+
+The Laws of Large Numbers describe the behavior of the sample mean as the sample size $n \to \infty$.
+
+Let $X_1, X_2, \dots$ be i.i.d. random variables with mean $E[X_i] = \mu$. Let $\bar{X}_n = \frac{1}{n} \sum_{i=1}^n X_i$.
+
+1. **Weak Law of Large Numbers (WLLN):** The sample mean converges in probability to the population mean:
+   $$\bar{X}_n \xrightarrow{P} \mu \quad \text{as } n \to \infty$$
+   which means for any $\epsilon > 0$, $\lim_{n \to \infty} P(|\bar{X}_n - \mu| \ge \epsilon) = 0$.
+2. **Strong Law of Large Numbers (SLLN):** The sample mean converges almost surely to the population mean:
+   $$\bar{X}_n \xrightarrow{a.s.} \mu \quad \text{as } n \to \infty$$
+   which means $P(\lim_{n \to \infty} \bar{X}_n = \mu) = 1$.
+
+#### Proof of WLLN (assuming finite variance $\sigma^2$):
+Using Chebyshev's inequality, we bound the probability of deviation of $\bar{X}_n$:
+$$P(|\bar{X}_n - \mu| \ge \epsilon) \le \frac{V[\bar{X}_n]}{\epsilon^2}$$
+
+Since $X_i$ are independent, the variance of the sample mean is:
+$$V[\bar{X}_n] = V\left( \frac{1}{n} \sum_{i=1}^n X_i \right) = \frac{1}{n^2} \sum_{i=1}^n V[X_i] = \frac{n\sigma^2}{n^2} = \frac{\sigma^2}{n}$$
+
+Substituting this into Chebyshev's inequality:
+$$P(|\bar{X}_n - \mu| \ge \epsilon) \le \frac{\sigma^2}{n\epsilon^2}$$
+
+Taking the limit as $n \to \infty$:
+$$\lim_{n \to \infty} P(|\bar{X}_n - \mu| \ge \epsilon) \le \lim_{n \to \infty} \frac{\sigma^2}{n\epsilon^2} = 0$$
+
+Since probability is non-negative, the limit is exactly 0. This completes the proof. $\blacksquare$
+
+### Central Limit Theorem (CLT) Derivation
+
+The Central Limit Theorem states that the normalized sum of i.i.d. random variables converges in distribution to a standard normal variable.
+
+Let $X_1, X_2, \dots$ be i.i.d. random variables with $E[X_i] = 0$ and $V[X_i] = 1$. Let $S_n = \sum_{k=1}^n X_k$. The normalized variable is:
+$$Z_n = \frac{S_n}{\sqrt{n}} = \frac{1}{\sqrt{n}} \sum_{k=1}^n X_k$$
+
+#### Proof using Characteristic Functions:
+Let $\phi(t) = E[e^{itX_1}]$ be the characteristic function of $X_1$. Since $E[X_1] = 0$ and $E[X_1^2] = 1$, the Taylor expansion of $\phi(t)$ around $t = 0$ is:
+$$\phi(t) = \phi(0) + t \phi'(0) + \frac{t^2}{2} \phi''(0) + o(t^2)$$
+
+The derivatives evaluated at 0 give the moments:
+- $\phi(0) = 1$
+- $\phi'(0) = i E[X_1] = 0$
+- $\phi''(0) = i^2 E[X_1^2] = -1$
+
+Thus, the expansion is:
+$$\phi(t) = 1 - \frac{t^2}{2} + o(t^2) \quad \text{as } t \to 0$$
+
+The characteristic function of the normalized sum $Z_n$ is:
+$$\phi_{Z_n}(t) = E\left[ e^{it Z_n} \right] = E\left[ \exp\left( it \frac{\sum_{k=1}^n X_k}{\sqrt{n}} \right) \right] = \prod_{k=1}^n E\left[ e^{i \frac{t}{\sqrt{n}} X_k} \right] = \left[ \phi\left( \frac{t}{\sqrt{n}} \right) \right]^n$$
+
+Substituting the Taylor expansion of $\phi(t)$:
+$$\phi_{Z_n}(t) = \left( 1 - \frac{t^2}{2n} + o\left(\frac{t^2}{n}\right) \right)^n$$
+
+Recall that for any complex sequence $c_n \to c$, $\lim_{n\to\infty} (1 + \frac{c_n}{n})^n = e^c$. Setting $c_n = -\frac{t^2}{2} + n \cdot o\left(\frac{t^2}{n}\right) \to -\frac{t^2}{2}$ as $n \to \infty$ for fixed $t$:
+$$\lim_{n \to \infty} \phi_{Z_n}(t) = e^{-\frac{t^2}{2}}$$
+
+This limit is exactly the characteristic function of the standard normal distribution $N(0, 1)$. By Levy's Continuity Theorem, point-wise convergence of characteristic functions to a continuous function implies convergence in distribution:
+$$Z_n \xrightarrow{d} N(0, 1) \quad \text{as } n \to \infty \quad \blacksquare$$
+
+## References
+
+- Olav Kallenberg. *Foundations of Modern Probability*.
+

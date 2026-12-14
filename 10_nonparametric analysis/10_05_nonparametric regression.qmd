@@ -1,0 +1,141 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Nonparametric Regression (Kernel Smoothing, Splines)
+
+In classical linear regression, we assume the relationship between a predictor $X$ and a response $Y$ follows a specific parametric shape (e.g., $Y_i = \beta_0 + \beta_1 X_i + \epsilon_i$). Nonparametric regression relaxes this structural assumption, allowing the data to organically dictate the shape of the regression function:
+$$ Y_i = m(X_i) + \epsilon_i $$
+where $m(x) = \mathbb{E}[Y \mid X = x]$ is an unknown smooth function, and $\epsilon_i$ are independent errors with mean 0.
+
+---
+
+## Mathematical Foundations and Derivations
+
+### 1. Derivation of the Nadaraya-Watson Kernel Estimator
+The regression function is the conditional expectation of $Y$ given $X = x$:
+$$ m(x) = \mathbb{E}[Y \mid X = x] = \int y \, f_{Y \mid X}(y \mid x) \, dy = \frac{\int y \, f(x, y) \, dy}{f_X(x)} $$
+where $f(x, y)$ is the joint probability density function and $f_X(x)$ is the marginal density of $X$.
+
+We can estimate $f_X(x)$ and $f(x, y)$ using Kernel Density Estimation (KDE). Let $K(\cdot)$ be a symmetric probability density function (the kernel) and $h > 0$ be the bandwidth:
+1. The marginal density estimator is:
+   $$ \hat{f}_X(x) = \frac{1}{n h} \sum_{i=1}^n K\left(\frac{x - X_i}{h}\right) $$
+2. The joint density estimator using product kernels is:
+   $$ \hat{f}(x, y) = \frac{1}{n h_x h_y} \sum_{i=1}^n K\left(\frac{x - X_i}{h_x}\right) K\left(\frac{y - Y_i}{h_y}\right) $$
+
+Now, substitute the joint density estimator into the numerator:
+$$ \int y \, \hat{f}(x, y) \, dy = \int y \left[ \frac{1}{n h_x h_y} \sum_{i=1}^n K\left(\frac{x - X_i}{h_x}\right) K\left(\frac{y - Y_i}{h_y}\right) \right] dy $$
+$$ = \frac{1}{n h_x} \sum_{i=1}^n K\left(\frac{x - X_i}{h_x}\right) \int \frac{y}{h_y} K\left(\frac{y - Y_i}{h_y}\right) dy $$
+
+Let $u = \frac{y - Y_i}{h_y} \implies y = Y_i + h_y u$ and $dy = h_y du$. Using the properties of the symmetric kernel $\int K(u) \, du = 1$ and $\int u K(u) \, du = 0$:
+$$ \int \frac{y}{h_y} K\left(\frac{y - Y_i}{h_y}\right) dy = \int (Y_i + h_y u) K(u) \, du = Y_i \int K(u) \, du + h_y \int u K(u) \, du = Y_i $$
+
+The estimated numerator is:
+$$ \int y \, \hat{f}(x, y) \, dy = \frac{1}{n h_x} \sum_{i=1}^n K\left(\frac{x - X_i}{h_x}\right) Y_i $$
+Combining the estimated numerator and denominator (letting $h_x = h$):
+$$ \hat{m}_h(x) = \frac{\frac{1}{n h} \sum_{i=1}^n K\left(\frac{x - X_i}{h}\right) Y_i}{\frac{1}{n h} \sum_{i=1}^n K\left(\frac{x - X_i}{h}\right)} = \frac{\sum_{i=1}^n K\left(\frac{x - X_i}{h}\right) Y_i}{\sum_{i=1}^n K\left(\frac{x - X_i}{h}\right)} $$
+This is the **Nadaraya-Watson kernel regression estimator**.
+
+---
+
+## Step-by-Step Manual Calculations
+
+Consider a small dataset of $n=3$ observations:
+- $(X_1, Y_1) = (1.0, 2.0)$
+- $(X_2, Y_2) = (2.0, 3.0)$
+- $(X_3, Y_3) = (3.0, 1.0)$
+
+We estimate $\hat{m}(x)$ at $x = 1.5$ using a Uniform kernel $K(u) = 0.5 \cdot I(|u| \le 1)$ with bandwidth $h = 1.0$.
+
+### 1. Compute Kernel Weights
+Evaluate the kernel at each standardized distance $u_i = \frac{x - X_i}{h}$:
+- For $X_1 = 1.0$: $u_1 = \frac{1.5 - 1.0}{1.0} = 0.5 \implies |u_1| \le 1 \implies K(u_1) = 0.5$
+- For $X_2 = 2.0$: $u_2 = \frac{1.5 - 2.0}{1.0} = -0.5 \implies |u_2| \le 1 \implies K(u_2) = 0.5$
+- For $X_3 = 3.0$: $u_3 = \frac{1.5 - 3.0}{1.0} = -1.5 \implies |u_3| > 1 \implies K(u_3) = 0.0$
+
+### 2. Compute the Estimator $\hat{m}(1.5)$
+$$ \hat{m}(1.5) = \frac{\sum K(u_i) Y_i}{\sum K(u_i)} = \frac{(0.5 \times 2.0) + (0.5 \times 3.0) + (0.0 \times 1.0)}{0.5 + 0.5 + 0.0} = \frac{1.0 + 1.5 + 0.0}{1.0} = 2.5 $$
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side codes perform nonparametric regression on simulated sinusoidal data.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+# Simulate data
+set.seed(1)
+n <- 100
+x <- sort(runif(n, 0, 2 * pi))
+y <- sin(x) + rnorm(n, sd = 0.3)
+
+# 1. Kernel Smoothing (Nadaraya-Watson)
+kernel_fit <- ksmooth(x, y, kernel = "normal", bandwidth = 0.5)
+
+# 2. Smoothing Spline
+spline_fit <- smooth.spline(x, y, cv = TRUE)
+
+# Plotting results
+plot(x, y, main = "Nonparametric Regression", col = "gray", pch = 16)
+lines(x, sin(x), col = "black", lty = 2, lwd = 2) # True function
+lines(kernel_fit$x, kernel_fit$y, col = "blue", lwd = 2) # Kernel
+lines(spline_fit$x, spline_fit$y, col = "red", lwd = 2) # Spline
+legend("topright", legend = c("True", "Kernel (bw=0.5)", "Spline"), 
+       col = c("black", "blue", "red"), lty = c(2, 1, 1), lwd = 2)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.nonparametric.kernel_regression import KernelReg
+from scipy.interpolate import UnivariateSpline
+
+# Simulate data
+np.random.seed(1)
+n = 100
+x = np.sort(np.random.uniform(0, 2*np.pi, n))
+y = np.sin(x) + np.random.normal(scale=0.3, size=n)
+
+# 1. Kernel Smoothing
+kr = KernelReg(endog=y, exog=x, var_type='c', bw=[0.5])
+y_kernel, _ = kr.fit(x)
+
+# 2. Smoothing Spline
+spline = UnivariateSpline(x, y)
+spline.set_smoothing_factor(10)
+y_spline = spline(x)
+
+plt.figure(figsize=(8, 5))
+plt.scatter(x, y, color='gray', label='Data', s=20)
+plt.plot(x, np.sin(x), 'k--', label='True function')
+plt.plot(x, y_kernel, 'b-', label='Kernel (bw=0.5)')
+plt.plot(x, y_spline, 'r-', label='Spline')
+plt.legend()
+plt.title("Nonparametric Regression")
+plt.show()
+```
+
+:::
+
+---
+
+## References
+
+- Larry Wasserman. *All of Nonparametric Statistics*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.
+- Robert V. Hogg, Joseph W. McKean, Allen T. Craig. *Introduction to Mathematical Statistics, Eighth Edition*.

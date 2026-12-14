@@ -1,0 +1,212 @@
+# Double Machine Learning (DML)
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+In observational studies with high-dimensional covariates, we often want to use machine learning methods to adjust for confounding. However, naively plugging ML predictions into causal estimators leads to severe bias due to regularization bias (e.g., overfitting or shrinkage). Double Machine Learning (Chernozhukov et al., 2018) provides a principled way to obtain unbiased and $\sqrt{n}$-consistent estimates of causal effects using any ML model.
+
+## Mathematical Foundation
+
+Suppose the Partially Linear Model (PLM):
+$$ Y = \theta D + g(X) + \epsilon, \quad \mathbb{E}[\epsilon | D, X] = 0 $$
+$$ D = m(X) + \nu, \quad \mathbb{E}[\nu | X] = 0 $$
+where $D$ is the treatment, $X$ are covariates, and $\theta$ is the causal effect of interest. The functions $g(X)$ and $m(X)$ are unknown nuisance functions that can be complex and high-dimensional.
+
+---
+
+### 1. Regularization Bias and Neyman Orthogonality
+If we estimate $g(X)$ with a machine learning model $\hat{g}(X)$ (e.g., Random Forest, Lasso) and estimate $\theta$ by regressing $Y - \hat{g}(X)$ on $D$, the estimator suffers from **regularization bias** because the bias in $\hat{g}(X)$ projects onto $D$.
+
+To resolve this, Double Machine Learning uses a **Neyman Orthogonal score**. The moment condition (score) is:
+$$ \psi(Y, D, X; \theta, \eta) = (Y - \theta D - g(X))(D - m(X)) $$
+where $\eta = (g, m)$ represents the nuisance parameters. The true parameter values $\theta_0$ and $\eta_0 = (g_0, m_0)$ satisfy:
+$$ \mathbb{E}[\psi(Y, D, X; \theta_0, \eta_0)] = 0 $$
+
+**Proof of Neyman Orthogonality:**
+A score is Neyman orthogonal if the Gateaux derivative with respect to the nuisance parameter vector $\eta$ vanishes at the true parameters $\theta_0, \eta_0$:
+$$ \partial_{\eta} \mathbb{E}[\psi(Y, D, X; \theta_0, \eta_0)] [\eta - \eta_0] = 0 $$
+Let us evaluate $\mathbb{E}[\psi(Y, D, X; \theta_0, \eta)]$ for arbitrary nuisance parameters $\eta = (g, m)$:
+$$ \mathbb{E}[\psi(Y, D, X; \theta_0, \eta)] = \mathbb{E}[(Y - \theta_0 D - g(X))(D - m(X))] $$
+Substituting $Y - \theta_0 D = g_0(X) + \epsilon$:
+$$ = \mathbb{E}[(g_0(X) - g(X) + \epsilon)(D - m(X))] $$
+Since $\mathbb{E}[\epsilon | D, X] = 0$, the term containing $\epsilon$ vanishes:
+$$ = \mathbb{E}[(g_0(X) - g(X))(D - m(X))] $$
+Substituting $D = m_0(X) + \nu$ where $\mathbb{E}[\nu | X] = 0$:
+$$ = \mathbb{E}[(g_0(X) - g(X))(m_0(X) - m(X) + \nu)] $$
+$$ = \mathbb{E}[(g_0(X) - g(X))(m_0(X) - m(X))] $$
+
+Now, we take the Gateaux derivative of this expectation with respect to $g$ in the direction $h_g = g - g_0$ and with respect to $m$ in the direction $h_m = m - m_0$, evaluated at $(g_0, m_0)$:
+- Derivative with respect to $g$:
+  $$ \left. \frac{d}{d\tau} \mathbb{E}[\psi(Y, D, X; \theta_0, g_0 + \tau h_g, m_0)] \right|_{\tau=0} = \mathbb{E}[-h_g(X)(m_0(X) - m_0(X))] = 0 $$
+- Derivative with respect to $m$:
+  $$ \left. \frac{d}{d\tau} \mathbb{E}[\psi(Y, D, X; \theta_0, g_0, m_0 + \tau h_m)] \right|_{\tau=0} = \mathbb{E}[(g_0(X) - g_0(X))(-h_m(X))] = 0 $$
+
+Because the first-order derivatives are zero, small errors in estimating $g_0(X)$ and $m_0(X)$ have only second-order effects on the estimation of $\theta$. Specifically, if $\hat{g}$ and $\hat{m}$ converge to $g_0$ and $m_0$ at rate $n^{-1/4}$, the estimator $\hat{\theta}$ still converges to $\theta_0$ at the parametric rate $\sqrt{n}$ and is asymptotically normal.
+
+---
+
+### 2. Double Machine Learning (DML) Algorithm
+1. **Sample Splitting (Cross-Fitting)**: Split the data into $K$ folds. For each fold $k$, use the other folds to train ML models $\hat{g}(X)$ (to predict $Y$ from $X$) and $\hat{m}(X)$ (to predict $D$ from $X$).
+2. **Residualization**: On fold $k$, compute the residuals:
+   $$ \tilde{Y} = Y - \hat{g}(X) $$
+   $$ \tilde{D} = D - \hat{m}(X) $$
+3. **Estimation**: Regress $\tilde{Y}$ on $\tilde{D}$ to estimate $\theta$:
+   $$ \hat{\theta} = \left( \frac{1}{n} \sum_{i=1}^n \tilde{D}_i^2 \right)^{-1} \frac{1}{n} \sum_{i=1}^n \tilde{D}_i \tilde{Y}_i $$
+
+By using cross-fitting and the Neyman orthogonal score formulation, DML immunizes the estimate $\hat{\theta}$ against the relatively slow convergence rates of the ML algorithms.
+
+---
+
+## Step-by-Step Manual Calculation
+
+To see 2-fold cross-fitting in action by hand, consider a concrete dataset of $n = 6$ observations $(X_i, D_i, Y_i)$ generated from the partially linear structure $Y_i = \theta_0 D_i + g_0(X_i) + \epsilon_i$ and $D_i = m_0(X_i) + \nu_i$ with true causal effect $\theta_0 = 2.0$, $m_0(X) = X$, and $g_0(X) = 3X$ (so the reduced-form conditional mean is $\mathbb{E}[Y \mid X] = \theta_0 m_0(X) + g_0(X) = 5X$).
+
+We partition the sample into two folds: **Fold 1** ($i = 1, 2, 3$) and **Fold 2** ($i = 4, 5, 6$). In the partialling-out algorithm above, models trained on Fold 2 produce out-of-fold predictions $\hat{m}^{(-1)}(X_i)$ and $\hat{g}^{(-1)}(X_i)$ on Fold 1, while models trained on Fold 1 produce $\hat{m}^{(-2)}(X_i)$ and $\hat{g}^{(-2)}(X_i)$ on Fold 2 (both exhibiting realistic regularization shrinkage toward their training-fold means):
+
+| Fold $k$ | $i$ | $X_i$ | $D_i$ | $Y_i$ | $\hat{m}^{(-k)}(X_i)$ | $\hat{g}^{(-k)}(X_i)$ |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | 1 | 1 | 2 | 7.2 | 1.5 | 6.0 |
+| 1 | 2 | 3 | 1 | 11.0 | 3.0 | 15.0 |
+| 1 | 3 | 5 | 6 | 26.8 | 4.5 | 24.0 |
+| 2 | 4 | 2 | 1 | 7.8 | 2.5 | 11.0 |
+| 2 | 5 | 4 | 6 | 24.0 | 4.0 | 20.0 |
+| 2 | 6 | 6 | 5 | 28.2 | 5.5 | 29.0 |
+
+### 1. Compute Cross-Fitted Residuals and Products
+
+For each observation $i$ in fold $k \in \{1, 2\}$, compute $\tilde{D}_i = D_i - \hat{m}^{(-k)}(X_i)$ and $\tilde{Y}_i = Y_i - \hat{g}^{(-k)}(X_i)$:
+
+* **$i = 1$ (Fold 1)**: $\tilde{D}_1 = 2 - 1.5 = 0.5$, $\tilde{Y}_1 = 7.2 - 6.0 = 1.2 \implies \tilde{D}_1^2 = 0.25$, $\tilde{D}_1 \tilde{Y}_1 = 0.60$.
+* **$i = 2$ (Fold 1)**: $\tilde{D}_2 = 1 - 3.0 = -2.0$, $\tilde{Y}_2 = 11.0 - 15.0 = -4.0 \implies \tilde{D}_2^2 = 4.00$, $\tilde{D}_2 \tilde{Y}_2 = 8.00$.
+* **$i = 3$ (Fold 1)**: $\tilde{D}_3 = 6 - 4.5 = 1.5$, $\tilde{Y}_3 = 26.8 - 24.0 = 2.8 \implies \tilde{D}_3^2 = 2.25$, $\tilde{D}_3 \tilde{Y}_3 = 4.20$.
+* **$i = 4$ (Fold 2)**: $\tilde{D}_4 = 1 - 2.5 = -1.5$, $\tilde{Y}_4 = 7.8 - 11.0 = -3.2 \implies \tilde{D}_4^2 = 2.25$, $\tilde{D}_4 \tilde{Y}_4 = 4.80$.
+* **$i = 5$ (Fold 2)**: $\tilde{D}_5 = 6 - 4.0 = 2.0$, $\tilde{Y}_5 = 24.0 - 20.0 = 4.0 \implies \tilde{D}_5^2 = 4.00$, $\tilde{D}_5 \tilde{Y}_5 = 8.00$.
+* **$i = 6$ (Fold 2)**: $\tilde{D}_6 = 5 - 5.5 = -0.5$, $\tilde{Y}_6 = 28.2 - 29.0 = -0.8 \implies \tilde{D}_6^2 = 0.25$, $\tilde{D}_6 \tilde{Y}_6 = 0.40$.
+
+| $i$ | $\tilde{D}_i = D_i - \hat{m}^{(-k)}(X_i)$ | $\tilde{Y}_i = Y_i - \hat{g}^{(-k)}(X_i)$ | $\tilde{D}_i^2$ | $\tilde{D}_i \tilde{Y}_i$ |
+| :---: | :---: | :---: | :---: | :---: |
+| 1 | $0.5$ | $1.2$ | $0.25$ | $0.60$ |
+| 2 | $-2.0$ | $-4.0$ | $4.00$ | $8.00$ |
+| 3 | $1.5$ | $2.8$ | $2.25$ | $4.20$ |
+| 4 | $-1.5$ | $-3.2$ | $2.25$ | $4.80$ |
+| 5 | $2.0$ | $4.0$ | $4.00$ | $8.00$ |
+| 6 | $-0.5$ | $-0.8$ | $0.25$ | $0.40$ |
+| **Sum** | **$0.0$** | **$0.0$** | **$13.00$** | **$26.00$** |
+
+### 2. Compute the DML Estimate
+
+Applying the pooled DML score estimator:
+$$\hat{\theta}_{\text{DML}} = \frac{\sum_{i=1}^6 \tilde{D}_i \tilde{Y}_i}{\sum_{i=1}^6 \tilde{D}_i^2} = \frac{26.00}{13.00} = 2.00$$
+(Evaluating fold-by-fold gives $\hat{\theta}^{(1)} = \frac{12.80}{6.50} \approx 1.969$ in Fold 1 and $\hat{\theta}^{(2)} = \frac{13.20}{6.50} \approx 2.031$ in Fold 2, whose average is likewise $2.000$.) Even though both nuisance predictors $\hat{m}^{(-k)}$ and $\hat{g}^{(-k)}$ suffer systematic shrinkage errors, Neyman orthogonality eliminates first-order nuisance bias and accurately recovers $\theta_0 = 2.0$.
+
+### 3. Comparison Against Naive Plug-In Bias
+
+Without orthogonalizing the treatment variable $D$ via $\hat{m}(X)$, naive estimation suffers severe first-order bias:
+
+1. **Naive Structural Plug-In ($\hat{g}_{\text{naive}}(X)$ shrunk by regularization, raw $D$)**: Suppose a regularized learner estimates only the baseline confounding term $g_0(X) = 3X$ and shrinks its slope to $\hat{g}_{\text{naive}}(X) = 1.5 X$, and we regress $Y_i - \hat{g}_{\text{naive}}(X_i) = [5.7, 6.5, 19.3, 4.8, 18.0, 19.2]$ directly on $D_i$:
+   $$\sum_{i=1}^6 D_i^2 = 2^2 + 1^2 + 6^2 + 1^2 + 6^2 + 5^2 = 103$$
+   $$\sum_{i=1}^6 D_i \big(Y_i - \hat{g}_{\text{naive}}(X_i)\big) = 2(5.7) + 1(6.5) + 6(19.3) + 1(4.8) + 6(18.0) + 5(19.2) = 342.5$$
+   $$\hat{\theta}_{\text{plug-in}} = \frac{342.5}{103} \approx 3.325$$
+   This exhibits an upward **regularization bias** of $+1.325$ above $\theta_0 = 2.0$ because the leftover nuisance error $g_0(X_i) - \hat{g}_{\text{naive}}(X_i) = 1.5 X_i$ projects directly onto $D_i$.
+2. **Regressing Partialling-Out $\tilde{Y}_i$ on Un-Residualized $D_i$**: Using $\tilde{Y}_i = Y_i - \hat{g}^{(-k)}(X_i)$ without subtracting $\hat{m}^{(-k)}(X_i)$ from $D_i$ yields:
+   $$\sum_{i=1}^6 D_i \tilde{Y}_i = 2(1.2) + 1(-4.0) + 6(2.8) + 1(-3.2) + 6(4.0) + 5(-0.8) = 32.0 \implies \hat{\theta}_{\text{no-orth}} = \frac{32.0}{103} \approx 0.311$$
+   which severely underestimates $\theta_0 = 2.0$ because $\hat{g}^{(-k)}(X_i) \approx \mathbb{E}[Y \mid X_i]$ has already subtracted out $\theta_0 m_0(X_i)$ while raw $D_i$ has not.
+
+## Implementations
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(randomForest)
+set.seed(42)
+n <- 1000
+p <- 10
+X <- matrix(rnorm(n * p), n, p)
+
+# Non-linear nuisance functions
+m_X <- sin(X[, 1]) + (X[, 2] > 0)
+D <- m_X + rnorm(n)
+g_X <- exp(X[, 3] / 2) + X[, 4]^2
+# True effect is 2.5
+Y <- 2.5 * D + g_X + rnorm(n)
+
+# Simple DML with 2 folds
+folds <- sample(rep(1:2, length.out = n))
+
+theta_hats <- numeric(2)
+
+for (k in 1:2) {
+  train_idx <- which(folds != k)
+  test_idx <- which(folds == k)
+  
+  # Model for D | X
+  mod_d <- randomForest(x = X[train_idx, ], y = D[train_idx])
+  d_hat <- predict(mod_d, X[test_idx, ])
+  d_res <- D[test_idx] - d_hat
+  
+  # Model for Y | X
+  mod_y <- randomForest(x = X[train_idx, ], y = Y[train_idx])
+  y_hat <- predict(mod_y, X[test_idx, ])
+  y_res <- Y[test_idx] - y_hat
+  
+  # OLS of residuals
+  theta_hats[k] <- coef(lm(y_res ~ d_res - 1))
+}
+
+dml_estimate <- mean(theta_hats)
+cat("DML Estimate:", round(dml_estimate, 3), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import KFold
+import statsmodels.api as sm
+
+np.random.seed(42)
+n = 1000
+p = 10
+X = np.random.normal(size=(n, p))
+
+m_X = np.sin(X[:, 0]) + (X[:, 1] > 0).astype(float)
+D = m_X + np.random.normal(size=n)
+g_X = np.exp(X[:, 2] / 2) + X[:, 3]**2
+Y = 2.5 * D + g_X + np.random.normal(size=n)
+
+kf = KFold(n_splits=2, shuffle=True, random_state=42)
+
+theta_hats = []
+
+for train_idx, test_idx in kf.split(X):
+    # Predict D from X
+    mod_d = RandomForestRegressor(random_state=42)
+    mod_d.fit(X[train_idx], D[train_idx])
+    d_res = D[test_idx] - mod_d.predict(X[test_idx])
+    
+    # Predict Y from X
+    mod_y = RandomForestRegressor(random_state=42)
+    mod_y.fit(X[train_idx], Y[train_idx])
+    y_res = Y[test_idx] - mod_y.predict(X[test_idx])
+    
+    # Regress Y residuals on D residuals
+    ols = sm.OLS(y_res, d_res).fit()
+    theta_hats.append(ols.params[0])
+
+dml_estimate = np.mean(theta_hats)
+print(f"DML Estimate: {dml_estimate:.3f}")
+```
+:::
+
+## References
+
+- Scott Cunningham. *Causal Inference: The Mixtape*.
+- Victor Chernozhukov, Christian Hansen, Nathan Kallus, Martin Spindler, Vasilis Syrgkanis. *Applied Causal Inference Powered by ML and AI*.
+- Stefan Wager. *Causal Inference: A Statistical Learning Approach*.

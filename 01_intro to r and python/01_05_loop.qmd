@@ -1,8 +1,221 @@
-# Loop
+# Loops and Iteration
 
-## For
+In programming, loops are used to execute a block of code repeatedly until a certain condition is met. This is known as iteration. In data analysis, loops are useful for tasks like reading multiple files, running simulations, or applying complex transformations across groups. However, note that in both R and Python (specifically NumPy/Pandas), vectorized operations are generally preferred over explicit loops for performance reasons.
 
-## While
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
 
-## Lapply
+## For Loops
+
+A `for` loop is used when you know exactly how many times you want the code to run. It iterates over a sequence (such as a list, array, or vector) and executes the code block for each element.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, a `for` loop iterates over a vector or list. 
+
+```{r}
+# Loop over a sequence of numbers
+for (i in 1:5) {
+  print(paste("Iteration number:", i))
+}
+
+# Loop over elements in a vector
+cities <- c("Jakarta", "Surabaya", "Bandung")
+for (city in cities) {
+  print(paste("Welcome to", city))
+}
+```
+
+## Python
+
+In Python, the `for` loop is highly versatile and can iterate over lists, tuples, dictionaries, and ranges.
+
+```{python}
+# Loop over a sequence of numbers using range()
+for i in range(1, 6):
+    print(f"Iteration number: {i}")
+
+# Loop over elements in a list
+cities = ["Jakarta", "Surabaya", "Bandung"]
+for city in cities:
+    print(f"Welcome to {city}")
+```
+:::
+
+## While Loops
+
+A `while` loop runs repeatedly as long as a specified condition remains `True`. It is crucial to ensure that the condition will eventually become `False`, otherwise, you will create an infinite loop.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, the syntax for a `while` loop is straightforward.
+
+```{r}
+# Initialize a counter
+count <- 1
+
+# Loop as long as count is less than or equal to 3
+while (count <= 3) {
+  print(paste("Count is at:", count))
+  count <- count + 1  # Increment the counter
+}
+```
+
+## Python
+
+In Python, `while` loops function similarly, using indentation to define the block.
+
+```{python}
+# Initialize a counter
+count = 1
+
+# Loop as long as count is less than or equal to 3
+while count <= 3:
+    print(f"Count is at: {count}")
+    count += 1  # Increment the counter
+```
+:::
+
+## Loop Control Statements
+
+Sometimes you need to alter the flow of a loop based on a specific condition. Control statements allow you to exit a loop early or skip specific iterations.
+
+- **Break**: Immediately exits the entire loop.
+- **Next / Continue**: Skips the rest of the current iteration and jumps to the next one.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, we use `break` to exit and `next` to skip an iteration.
+
+```{r}
+# Using 'next' to skip an iteration
+for (i in 1:5) {
+  if (i == 3) {
+    next  # Skip iteration 3
+  }
+  print(i)
+}
+
+# Using 'break' to exit the loop early
+for (i in 1:5) {
+  if (i == 4) {
+    break  # Exit the loop entirely when i reaches 4
+  }
+  print(i)
+}
+```
+
+## Python
+
+In Python, we use `break` to exit and `continue` to skip an iteration.
+
+```{python}
+# Using 'continue' to skip an iteration
+for i in range(1, 6):
+    if i == 3:
+        continue  # Skip iteration 3
+    print(i)
+
+# Using 'break' to exit the loop early
+for i in range(1, 6):
+    if i == 4:
+        break  # Exit the loop entirely when i reaches 4
+    print(i)
+```
+:::
+
+## Functional Programming: Apply Family vs. Comprehensions
+
+In statistical computing, writing explicit loops is often discouraged because:
+1. **Performance**: Vectorized functions or internal loops compiled in C (like the `apply` family in R or NumPy in Python) are significantly faster.
+2. **Readability**: Code is cleaner when we declare *what* to do rather than *how* to loop.
+
+Mathematically, functional mapping applies a function $f: X \to Y$ to each element of a set (or tuple) $S = (s_1, s_2, \ldots, s_k)$, yielding:
+$$f(S) = (f(s_1), f(s_2), \ldots, f(s_k))$$
+
+### Vector/List Mapping
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, the `apply` family (e.g., `lapply` for lists, `sapply` for vectors) is used to map a function over elements.
+
+```{r}
+x <- c(1, 2, 3, 4, 5)
+
+# Square each element and return a vector (sapply)
+squares_sapply <- sapply(x, function(val) val^2)
+print(squares_sapply)
+
+# Square each element and return a list (lapply)
+squares_lapply <- lapply(x, function(val) val^2)
+print(squares_lapply)
+```
+
+## Python
+
+In Python, list comprehensions and the `map()` function are the idiomatic ways to map functions over sequences.
+
+```{python}
+x = [1, 2, 3, 4, 5]
+
+# List comprehension (returns a list)
+squares_comp = [val ** 2 for val in x]
+print(squares_comp)
+
+# Using map (returns a map object, convert to list)
+squares_map = list(map(lambda val: val ** 2, x))
+print(squares_map)
+```
+:::
+
+### Matrix/2D Dimension-wise Mapping
+
+::: {.panel-tabset group="language"}
+## R
+
+Use the `apply()` function. The `MARGIN` argument specifies whether to apply the function over rows (`MARGIN = 1`) or columns (`MARGIN = 2`).
+
+```{r}
+mat <- matrix(1:9, nrow = 3, ncol = 3)
+print("Matrix:")
+print(mat)
+
+# Calculate row means (MARGIN = 1)
+row_means <- apply(mat, 1, mean)
+print("Row Means:")
+print(row_means)
+```
+
+## Python
+
+In Python, we use NumPy's `mean()` with the `axis` parameter (`axis=1` for rows, `axis=0` for columns).
+
+```{python}
+import numpy as np
+
+mat_py = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+print("Matrix:")
+print(mat_py)
+
+# Calculate row means (axis = 1)
+row_means_py = np.mean(mat_py, axis=1)
+print("Row Means:")
+print(row_means_py)
+```
+:::
+
+## References
+
+- R Core Team. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. URL: https://www.R-project.org/.
+- Wickham, H., & Grolemund, G. *R for Data Science*. O'Reilly Media. URL: https://r4ds.hadley.nz/.
+- Lutz, M. *Learning Python (5th Edition)*. O'Reilly Media.
 

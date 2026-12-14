@@ -1,0 +1,158 @@
+# Kaplan Meier Estimator
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+The Kaplan-Meier (KM) estimator is a non-parametric statistic used to estimate the survival function $S(t)$ from lifetime data, particularly when right censoring is present.
+
+## Mathematical Foundation
+
+Suppose events occur at ordered distinct times $t_1 < t_2 < \dots < t_k$. 
+At time $t_j$:
+- Let $n_j$ be the number of individuals at risk just prior to $t_j$.
+- Let $d_j$ be the number of individuals who experience the event at $t_j$.
+
+The estimated probability of surviving past $t_j$, given survival up to $t_{j-1}$, is the conditional probability:
+$$ p_j = 1 - \frac{d_j}{n_j} = \frac{n_j - d_j}{n_j} $$
+
+The Kaplan-Meier estimator for the survival function $S(t)$ is the product of these conditional probabilities over all event times less than or equal to $t$:
+$$ \hat{S}(t) = \prod_{t_j \le t} \left( 1 - \frac{d_j}{n_j} \right) $$
+
+For $t < t_1$, $\hat{S}(t) = 1$. Censoring that occurs between event times decreases the number of individuals at risk ($n_j$) at the next event time, but does not change the survival estimate at the moment of censoring.
+
+### Derivation of Greenwood's Variance Formula
+Because $\hat{S}(t)$ is a product of estimators, we use the delta method to derive its variance.
+Taking the natural logarithm of both sides:
+$$ \log \hat{S}(t) = \sum_{t_j \le t} \log \left( 1 - \frac{d_j}{n_j} \right) = \sum_{t_j \le t} \log(p_j) $$
+
+Assume that the conditional probabilities $p_j$ are independent. The variance of the sum is the sum of the variances:
+$$ Var(\log \hat{S}(t)) = \sum_{t_j \le t} Var(\log p_j) $$
+
+Let $d_j \sim \text{Binomial}(n_j, q_j)$ where $q_j = 1 - p_j$. The sample estimator $\hat{p}_j = 1 - \frac{d_j}{n_j}$ has variance:
+$$ Var(\hat{p}_j) \approx \frac{p_j q_j}{n_j} = \frac{p_j(1 - p_j)}{n_j} $$
+
+Using the delta method, for a transformation $g(x) = \log(x)$, we have $g'(x) = 1/x$. The variance of $\log \hat{p}_j$ is:
+$$ Var(\log \hat{p}_j) \approx [g'(p_j)]^2 Var(\hat{p}_j) = \frac{1}{p_j^2} \left[ \frac{p_j(1-p_j)}{n_j} \right] = \frac{1-p_j}{n_j p_j} = \frac{d_j / n_j}{n_j (1 - d_j / n_j)} = \frac{d_j}{n_j(n_j - d_j)} $$
+
+Summing these up:
+$$ Var(\log \hat{S}(t)) \approx \sum_{t_j \le t} \frac{d_j}{n_j(n_j - d_j)} $$
+
+Applying the delta method again to back-transform the log survival function using $h(x) = \exp(x)$ (where $h'(x) = \exp(x)$):
+$$ Var(\hat{S}(t)) \approx [h'(\log S(t))]^2 Var(\log \hat{S}(t)) = [\exp(\log S(t))]^2 Var(\log \hat{S}(t)) = S(t)^2 Var(\log \hat{S}(t)) $$
+
+Replacing parameters with their sample estimators yields **Greenwood's Formula**:
+$$ \widehat{Var}(\hat{S}(t)) = \hat{S}(t)^2 \sum_{t_j \le t} \frac{d_j}{n_j(n_j - d_j)} $$
+
+## Manual Step-by-Step Calculations
+
+Let's compute the survival curve and its Greenwood variance manually. Suppose we have $n=6$ patients with observed times (in months) and event status ($\delta=1$ for event, $\delta=0$ for censored):
+1. Patient 1: $4$ months, Event ($\delta = 1$)
+2. Patient 2: $7$ months, Censored ($\delta = 0$)
+3. Patient 3: $12$ months, Event ($\delta = 1$)
+4. Patient 4: $12$ months, Event ($\delta = 1$)
+5. Patient 5: $15$ months, Censored ($\delta = 0$)
+6. Patient 6: $20$ months, Event ($\delta = 1$)
+
+The ordered distinct event times are $t_1 = 4$, $t_2 = 12$, and $t_3 = 20$.
+
+### 1. Calculations at $t_1 = 4$
+- **Number at risk ($n_1$):** All 6 patients are alive and uncensored just before $t_1 = 4$, so $n_1 = 6$.
+- **Number of events ($d_1$):** 1 event occurred (Patient 1), so $d_1 = 1$.
+- **Conditional survival probability ($p_1$):** $p_1 = 1 - \frac{1}{6} = \frac{5}{6} \approx 0.8333$.
+- **Cumulative survival probability ($\hat{S}(4)$):** $\hat{S}(4) = 0.8333$.
+- **Greenwood variance sum:**
+  $$ \sum_{t_j \le 4} \frac{d_j}{n_j(n_j - d_j)} = \frac{1}{6(6-1)} = \frac{1}{30} \approx 0.0333 $$
+- **Greenwood variance estimate:** $\widehat{Var}(\hat{S}(4)) = (0.8333)^2 \times 0.0333 \approx 0.0231$.
+
+### 2. Time interval between $4$ and $12$
+Patient 2 is censored at $7$ months. This patient is removed from the risk set for the next event time, but is not counted as an event.
+
+### 3. Calculations at $t_2 = 12$
+- **Number at risk ($n_2$):** Out of 6 patients, 1 died at $4$ months, and 1 was censored at $7$ months. Thus, $n_2 = 6 - 1 - 1 = 4$.
+- **Number of events ($d_2$):** Patients 3 and 4 died at $12$ months, so $d_2 = 2$.
+- **Conditional survival probability ($p_2$):** $p_2 = 1 - \frac{2}{4} = 0.5000$.
+- **Cumulative survival probability ($\hat{S}(12)$):**
+  $$ \hat{S}(12) = \hat{S}(4) \times p_2 = \frac{5}{6} \times 0.5000 \approx 0.4167 $$
+- **Greenwood variance sum:**
+  $$ \sum_{t_j \le 12} \frac{d_j}{n_j(n_j-d_j)} = \frac{1}{30} + \frac{2}{4(4-2)} = \frac{1}{30} + \frac{2}{8} = \frac{1}{30} + \frac{1}{4} = \frac{17}{60} \approx 0.2833 $$
+- **Greenwood variance estimate:** $\widehat{Var}(\hat{S}(12)) = (0.4167)^2 \times 0.2833 \approx 0.0492$.
+
+### 4. Time interval between $12$ and $20$
+Patient 5 is censored at $15$ months.
+
+### 5. Calculations at $t_3 = 20$
+- **Number at risk ($n_3$):** Out of 4 patients at $t_2=12$, 2 died at $12$ and 1 was censored at $15$. Thus, $n_3 = 4 - 2 - 1 = 1$.
+- **Number of events ($d_3$):** 1 patient died at $20$ months, so $d_3 = 1$.
+- **Conditional survival probability ($p_3$):** $p_3 = 1 - \frac{1}{1} = 0.0$.
+- **Cumulative survival probability ($\hat{S}(20)$):** $\hat{S}(20) = \hat{S}(12) \times 0.0 = 0.0$.
+- **Greenwood variance estimate:** $\widehat{Var}(\hat{S}(20)) = 0.0$.
+
+## Summary of Kaplan-Meier Table
+$$\begin{array}{ccccccc}
+t_j & n_j & d_j & p_j & \hat{S}(t_j) & \text{Sum} & \widehat{Var}(\hat{S}(t_j)) \\
+\hline
+4 & 6 & 1 & 0.8333 & 0.8333 & 0.0333 & 0.0231 \\
+12 & 4 & 2 & 0.5000 & 0.4167 & 0.2833 & 0.0492 \\
+20 & 1 & 1 & 0.0000 & 0.0000 & - & - \\
+\end{array}$$
+
+## Implementation
+
+Let's use the veteran lung cancer dataset to estimate the survival curve.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+library(survival)
+
+# Use the built-in veteran dataset
+data(veteran)
+
+# Fit Kaplan-Meier model
+km_fit <- survfit(Surv(time, status) ~ 1, data = veteran)
+
+# Print summary
+print(km_fit)
+
+# Plotting using base R
+plot(km_fit, xlab = "Time (Days)", ylab = "Survival Probability", main = "Kaplan-Meier Survival Curve")
+```
+
+## Python
+
+```{python}
+import pandas as pd
+from lifelines import KaplanMeierFitter
+from lifelines.datasets import load_veterans_disease
+import matplotlib.pyplot as plt
+
+# Load veteran dataset
+df = load_veterans_disease()
+
+# Fit Kaplan-Meier model
+kmf = KaplanMeierFitter()
+kmf.fit(durations=df['time'], event_observed=df['status'])
+
+# Print summary
+print(kmf.survival_function_.head())
+
+# Plotting
+kmf.plot_survival_function()
+plt.title('Kaplan-Meier Survival Curve')
+plt.xlabel('Time (Days)')
+plt.ylabel('Survival Probability')
+plt.show()
+```
+
+:::
+
+## References
+
+- David G. Kleinbaum, Mitchel Klein. *Survival Analysis: A Self-Learning Text, Third Edition*.

@@ -1,0 +1,196 @@
+# Instrumental Variables and 2SLS
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+When there are unobserved confounders (i.e., unconfoundedness does not hold), standard regression and propensity score methods are biased. Instrumental Variables (IV) provide a way to identify causal effects in the presence of unobserved confounding.
+
+## Mathematical Foundation
+
+When there are unobserved confounders, standard regression and propensity score methods are biased. Instrumental Variables (IV) provide a way to identify causal effects in the presence of unobserved confounding.
+
+---
+
+## Mathematical Foundation
+
+Suppose the true structural model is:
+$$ Y = \beta_0 + \beta_1 D + U $$
+where $D$ is the treatment (endogenous, $\text{Cov}(D, U) \neq 0$), $\beta_1$ is the causal effect, and $U$ represents unobserved confounders.
+
+An Instrumental Variable $Z$ must satisfy three classical assumptions:
+1. **Relevance**: $Z$ affects $D$ ($\text{Cov}(Z, D) \neq 0$).
+2. **Exclusion Restriction**: $Z$ affects $Y$ only through its effect on $D$ ($\text{Cov}(Z, Y | D) = 0$).
+3. **Independence**: $Z$ is independent of the unobserved confounders $U$ ($\text{Cov}(Z, U) = 0$).
+
+Under these assumptions, the IV estimator is:
+$$ \beta_1^{\text{IV}} = \frac{\text{Cov}(Y, Z)}{\text{Cov}(D, Z)} $$
+
+---
+
+### 1. Two-Stage Least Squares (2SLS)
+When we have multiple instruments or covariates, 2SLS is the standard method:
+* **First Stage**: Project the endogenous variable $D$ onto the instrument $Z$ (and exogenous covariates $X$) to obtain predicted treatment $\hat{D}$:
+  $$ D = Z \gamma + X \delta + \nu \implies \hat{D} = P_{[Z, X]} D $$
+* **Second Stage**: Regress $Y$ on $\hat{D}$ (and covariates $X$) to estimate the causal effect:
+  $$ Y = \beta_0 + \beta_1 \hat{D} + X \theta + \epsilon $$
+
+---
+
+### 2. Local Average Treatment Effect (LATE) & Wald Estimator
+In a heterogeneous treatment effect setting with a binary instrument $Z_i \in \{0, 1\}$ and binary treatment $D_i \in \{0, 1\}$, Imbens and Angrist (1994) developed the LATE framework.
+
+**Compliance Types**: Individuals are classified into four groups based on potential treatment responses $D_i(z)$:
+1. **Compliers**: $D_i(1) = 1, D_i(0) = 0$ (follow their instrument assignment).
+2. **Always-takers**: $D_i(1) = 1, D_i(0) = 1$ (take treatment regardless of assignment).
+3. **Never-takers**: $D_i(1) = 0, D_i(0) = 0$ (never take treatment regardless of assignment).
+4. **Defiers**: $D_i(1) = 0, D_i(0) = 1$ (do the opposite of their assignment).
+
+**LATE Assumptions**:
+1. **Independence**: $Z_i$ is as-good-as-randomly assigned: $\{Y_i(d, z), D_i(1), D_i(0)\} \perp \!\! \perp Z_i$.
+2. **Exclusion Restriction**: $Y_i(d, 1) = Y_i(d, 0) = Y_i(d)$ (instrument does not directly affect the outcome).
+3. **Relevance**: $\mathbb{P}(D_i(1) = 1) \neq \mathbb{P}(D_i(0) = 1)$.
+4. **Monotonicity**: $D_i(1) \geq D_i(0)$ for all $i$ (no defiers).
+
+**Derivation of the Wald Estimator for LATE:**
+We expand the difference in expected outcomes across instrument states:
+$$ \mathbb{E}[Y_i | Z_i=1] - \mathbb{E}[Y_i | Z_i=0] = \mathbb{E}[Y_i(D_i(1)) - Y_i(D_i(0))] $$
+By partition over the compliance types:
+$$ \mathbb{E}[Y_i(D_i(1)) - Y_i(D_i(0))] = \mathbb{E}[Y_i(D_i(1)) - Y_i(D_i(0)) | \text{Compliers}] \cdot \mathbb{P}(\text{Compliers}) $$
+$$ + \mathbb{E}[Y_i(D_i(1)) - Y_i(D_i(0)) | \text{Always-takers}] \cdot \mathbb{P}(\text{Always-takers}) $$
+$$ + \mathbb{E}[Y_i(D_i(1)) - Y_i(D_i(0)) | \text{Never-takers}] \cdot \mathbb{P}(\text{Never-takers}) $$
+- For **Always-takers**, $D_i(1) = D_i(0) = 1$, so $Y_i(D_i(1)) - Y_i(D_i(0)) = Y_i(1) - Y_i(1) = 0$.
+- For **Never-takers**, $D_i(1) = D_i(0) = 0$, so $Y_i(D_i(1)) - Y_i(D_i(0)) = Y_i(0) - Y_i(0) = 0$.
+- For **Compliers**, $D_i(1) = 1$ and $D_i(0) = 0$, so $Y_i(D_i(1)) - Y_i(D_i(0)) = Y_i(1) - Y_i(0)$.
+
+Thus, the numerator reduces to:
+$$ \mathbb{E}[Y_i | Z_i=1] - \mathbb{E}[Y_i | Z_i=0] = \mathbb{E}[Y_i(1) - Y_i(0) | \text{Compliers}] \cdot \mathbb{P}(\text{Compliers}) $$
+
+Using a symmetric expansion for treatment status $D_i$:
+$$ \mathbb{E}[D_i | Z_i=1] - \mathbb{E}[D_i | Z_i=0] = \mathbb{E}[D_i(1) - D_i(0)] $$
+$$ = 1 \cdot \mathbb{P}(\text{Compliers}) + 0 \cdot \mathbb{P}(\text{Always-takers}) + 0 \cdot \mathbb{P}(\text{Never-takers}) = \mathbb{P}(\text{Compliers}) $$
+
+Dividing these two expressions yields the **Wald Estimator**, which identifies the LATE (the average treatment effect for the compliers):
+$$ \text{LATE} = \mathbb{E}[Y_i(1) - Y_i(0) | \text{Compliers}] = \frac{\mathbb{E}[Y_i | Z_i=1] - \mathbb{E}[Y_i | Z_i=0]}{\mathbb{E}[D_i | Z_i=1] - \mathbb{E}[D_i | Z_i=0]} $$
+
+---
+
+## Implementations
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(AER)
+
+# 1. Simulate setting with compliance heterogeneity (No Defiers)
+set.seed(42)
+n <- 2000
+Z <- rbinom(n, 1, 0.5) # Randomized instrument
+
+# Define compliance types: 40% compliers, 35% never-takers, 25% always-takers
+type <- sample(c("Complier", "NeverTaker", "AlwaysTaker"), n, replace=TRUE, prob=c(0.4, 0.35, 0.25))
+
+# Generate treatment status based on type and instrument
+D <- ifelse(type == "AlwaysTaker", 1,
+            ifelse(type == "NeverTaker", 0, Z)) # For compliers, D = Z
+
+# Nuisance u (correlated with compliance type and outcome)
+u <- rnorm(n)
+# Potential outcomes
+Y0 <- 1.5 * u + rnorm(n)
+# Treatment effect is 2.5 for Compliers, 1.0 for AlwaysTakers
+Y1 <- Y0 + ifelse(type == "Complier", 2.5, 1.0)
+Y <- D * Y1 + (1 - D) * Y0
+
+df <- data.frame(Y, D, Z)
+
+# 2. OLS (Biased due to selection)
+ols_mod <- lm(Y ~ D, data = df)
+print("OLS Coefficient:")
+print(coef(ols_mod)["D"])
+
+# 3. Manual Wald Estimator (LATE)
+mean_y_z1 <- mean(Y[Z == 1])
+mean_y_z0 <- mean(Y[Z == 0])
+mean_d_z1 <- mean(D[Z == 1])
+mean_d_z0 <- mean(D[Z == 0])
+
+itt_y <- mean_y_z1 - mean_y_z0
+itt_d <- mean_d_z1 - mean_d_z0
+wald_late <- itt_y / itt_d
+
+print(paste("ITT_Y:", round(itt_y, 4)))
+print(paste("ITT_D (Compliance Rate):", round(itt_d, 4)))
+print(paste("Manual Wald LATE Estimate:", round(wald_late, 4)))
+
+# 4. Package-based 2SLS
+iv_mod <- ivreg(Y ~ D | Z, data = df)
+print("Package-based 2SLS Coefficient:")
+print(coef(iv_mod)["D"])
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from linearmodels.iv import IV2SLS
+
+np.random.seed(42)
+n = 2000
+Z = np.random.binomial(1, 0.5, n)
+
+# Define compliance types
+types = np.random.choice(["Complier", "NeverTaker", "AlwaysTaker"], size=n, p=[0.4, 0.35, 0.25])
+
+D = np.zeros(n)
+D[types == "AlwaysTaker"] = 1
+D[types == "Complier"] = Z[types == "Complier"]
+
+u = np.random.normal(size=n)
+Y0 = 1.5 * u + np.random.normal(size=n)
+# Treatment effect is 2.5 for Compliers, 1.0 for AlwaysTakers
+Y1 = Y0 + np.where(types == "Complier", 2.5, 1.0)
+Y = D * Y1 + (1 - D) * Y0
+
+df = pd.DataFrame({'Y': Y, 'D': D, 'Z': Z})
+
+# 1. OLS
+X_ols = sm.add_constant(df['D'])
+ols_mod = sm.OLS(df['Y'], X_ols).fit()
+print(f"OLS Estimate: {ols_mod.params['D']:.4f}")
+
+# 2. Manual Wald Estimator (LATE)
+mean_y_z1 = df.loc[df['Z'] == 1, 'Y'].mean()
+mean_y_z0 = df.loc[df['Z'] == 0, 'Y'].mean()
+mean_d_z1 = df.loc[df['Z'] == 1, 'D'].mean()
+mean_d_z0 = df.loc[df['Z'] == 0, 'D'].mean()
+
+itt_y = mean_y_z1 - mean_y_z0
+itt_d = mean_d_z1 - mean_d_z0
+wald_late = itt_y / itt_d
+
+print(f"ITT_Y: {itt_y:.4f}")
+print(f"ITT_D (Compliance Rate): {itt_d:.4f}")
+print(f"Manual Wald LATE Estimate: {wald_late:.4f}")
+
+# 3. Package-based 2SLS
+iv_mod = IV2SLS(dependent=df['Y'], exog=sm.add_constant(pd.Series(np.ones(n), name='const')), endog=df['D'], instruments=df['Z']).fit()
+print(f"Package-based 2SLS Estimate: {iv_mod.params['D']:.4f}")
+```
+:::
+
+---
+
+## References
+
+- Imbens, Guido W., and Joshua D. Angrist. *Identification and Estimation of Local Average Treatment Effects*. Econometrica 62, no. 2 (1994): 467-475.
+- Angrist, Joshua D., Guido W. Imbens, and Donald B. Rubin. *Identification of Causal Effects Using Instrumental Variables*. Journal of the American Statistical Association 91, no. 434 (1996): 444-455.
+- Scott Cunningham. *Causal Inference: The Mixtape*.
+- Victor Chernozhukov, Christian Hansen, Nathan Kallus, Martin Spindler, Vasilis Syrgkanis. *Applied Causal Inference Powered by ML and AI*.
+- Stefan Wager. *Causal Inference: A Statistical Learning Approach*.

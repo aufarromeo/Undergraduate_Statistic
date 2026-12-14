@@ -1,0 +1,168 @@
+
+# CUSUM and EWMA Charts
+
+While standard Shewhart control charts ($\bar{X}$, $p$, etc.) are excellent at detecting large shifts in a process ($> 1.5\sigma$), they are relatively insensitive to small shifts. The Cumulative Sum (CUSUM) and Exponentially Weighted Moving Average (EWMA) charts are designed to rapidly detect small process shifts.
+
+## Theoretical Intuition and Mathematics
+
+### Cumulative Sum (CUSUM) Chart
+
+The CUSUM chart incorporates all historical information by plotting the cumulative sums of the deviations of sample values from a target value $\mu_0$. The tabular CUSUM is constructed by separating positive and negative deviations.
+
+Let $X_i$ be the sample average of the $i$-th subgroup. The upper CUSUM ($C_i^+$) and lower CUSUM ($C_i^-$) are defined as:
+$$C_i^+ = \max\left[0, X_i - (\mu_0 + K) + C_{i-1}^+\right]$$
+$$C_i^- = \max\left[0, (\mu_0 - K) - X_i + C_{i-1}^-\right]$$
+where the starting values are $C_0^+ = C_0^- = 0$.
+
+*   **Reference Value ($K$):** The parameter $K$ is the slack value or reference value, typically set to half of the process shift $\delta$ (in standard deviation units) that we want to detect:
+    $$K = \frac{\delta}{2} \sigma = \frac{|\mu_1 - \mu_0|}{2}$$
+*   **Decision Interval ($H$):** If either $C_i^+$ or $C_i^-$ exceeds the decision interval $H$, the process is declared out of control. Typically, $H = 4\sigma$ or $5\sigma$ is used.
+
+### Exponentially Weighted Moving Average (EWMA) Chart
+
+The EWMA chart plots a moving average where the weights decrease exponentially for older data points. The EWMA statistic is:
+$$Z_i = \lambda X_i + (1 - \lambda) Z_{i-1}$$
+where $0 < \lambda \le 1$ is a weighting constant, and $Z_0 = \mu_0$.
+
+#### Mathematical Derivation of EWMA Variance
+
+To compute the control limits, we derive the variance of $Z_i$ under the assumption that the observations $X_j$ are independent random variables with constant mean $\mu_0$ and variance $\sigma^2$.
+
+First, we solve the recurrence relation:
+$$Z_i = \lambda X_i + (1 - \lambda) \left[ \lambda X_{i-1} + (1 - \lambda) Z_{i-2} \right]$$
+By induction, we obtain the explicit form:
+$$Z_i = \lambda \sum_{j=0}^{i-1} (1 - \lambda)^j X_{i-j} + (1 - \lambda)^i Z_0$$
+
+Since $Z_0$ is a constant, taking the variance on both sides yields:
+$$\text{Var}(Z_i) = \text{Var}\left( \lambda \sum_{j=0}^{i-1} (1 - \lambda)^j X_{i-j} \right) = \lambda^2 \sum_{j=0}^{i-1} (1 - \lambda)^{2j} \text{Var}(X_{i-j})$$
+Using the formula for the sum of a finite geometric series:
+$$\sum_{j=0}^{i-1} \left[(1 - \lambda)^2\right]^j = \frac{1 - (1 - \lambda)^{2i}}{1 - (1 - \lambda)^2} = \frac{1 - (1 - \lambda)^{2i}}{2\lambda - \lambda^2}$$
+Substituting this back into the variance expression:
+$$\text{Var}(Z_i) = \lambda^2 \sigma^2 \left[ \frac{1 - (1 - \lambda)^{2i}}{\lambda(2 - \lambda)} \right] = \sigma^2 \frac{\lambda}{2 - \lambda} \left[ 1 - (1 - \lambda)^{2i} \right]$$
+
+Thus, the 3-sigma control limits for the EWMA chart at step $i$ are:
+$$\text{UCL}, \text{LCL} = \mu_0 \pm L \sigma \sqrt{\frac{\lambda}{2 - \lambda} \left[ 1 - (1 - \lambda)^{2i} \right]}$$
+where $L$ is the control limit multiplier (typically $L = 2.7$ to $3.0$). For large $i$, the term $(1 - \lambda)^{2i} \to 0$, and the limits converge to the asymptotic limits:
+$$\text{UCL}, \text{LCL} \approx \mu_0 \pm L \sigma \sqrt{\frac{\lambda}{2 - \lambda}}$$
+
+---
+
+### Step-by-Step Manual Calculations
+
+Suppose we have a process with target $\mu_0 = 10.0$ and standard deviation $\sigma = 1.0$. We observe $m = 5$ sequential measurements:
+$$x = (10.2, 10.4, 9.8, 10.8, 11.2)$$
+
+#### 1. CUSUM Calculation (with $K = 0.5$, $H = 4.0$)
+*   **$i = 0$:** $C_0^+ = 0$, $C_0^- = 0$
+*   **$i = 1$ ($x_1 = 10.2$):**
+    $$C_1^+ = \max[0, 10.2 - (10.0 + 0.5) + 0] = \max[0, -0.3] = 0$$
+    $$C_1^- = \max[0, (10.0 - 0.5) - 10.2 + 0] = \max[0, -0.7] = 0$$
+*   **$i = 2$ ($x_2 = 10.4$):**
+    $$C_2^+ = \max[0, 10.4 - 10.5 + 0] = \max[0, -0.1] = 0$$
+    $$C_2^- = \max[0, 9.5 - 10.4 + 0] = \max[0, -0.9] = 0$$
+*   **$i = 3$ ($x_3 = 9.8$):**
+    $$C_3^+ = \max[0, 9.8 - 10.5 + 0] = 0$$
+    $$C_3^- = \max[0, 9.5 - 9.8 + 0] = 0$$
+*   **$i = 4$ ($x_4 = 10.8$):**
+    $$C_4^+ = \max[0, 10.8 - 10.5 + 0] = \max[0, 0.3] = 0.3$$
+    $$C_4^- = \max[0, 9.5 - 10.8 + 0] = 0$$
+*   **$i = 5$ ($x_5 = 11.2$):**
+    $$C_5^+ = \max[0, 11.2 - 10.5 + 0.3] = \max[0, 1.0] = 1.0$$
+    $$C_5^- = \max[0, 9.5 - 11.2 + 0] = 0$$
+
+All CUSUM statistics are below $H = 4.0$, so the process remains in control.
+
+#### 2. EWMA Calculation (with $\lambda = 0.2$, $L = 3.0$, $Z_0 = 10.0$)
+*   **$i = 1$ ($x_1 = 10.2$):**
+    $$Z_1 = 0.2(10.2) + 0.8(10.0) = 2.04 + 8.00 = 10.04$$
+    $$\text{Limits}_1 = 10.0 \pm 3(1.0) \sqrt{\frac{0.2}{1.8}\left[1 - (0.8)^2\right]} = 10.0 \pm 3 \sqrt{0.1111(0.36)} = 10.0 \pm 3(0.20) = 10.0 \pm 0.60$$
+    So $\text{LCL}_1 = 9.40$, $\text{UCL}_1 = 10.60$.
+*   **$i = 2$ ($x_2 = 10.4$):**
+    $$Z_2 = 0.2(10.4) + 0.8(10.04) = 2.08 + 8.032 = 10.112$$
+    $$\text{Limits}_2 = 10.0 \pm 3 \sqrt{0.1111\left[1 - (0.8)^4\right]} = 10.0 \pm 3 \sqrt{0.1111(0.5904)} = 10.0 \pm 3(0.2561) = 10.0 \pm 0.768$$
+    So $\text{LCL}_2 = 9.232$, $\text{UCL}_2 = 10.768$.
+*   **$i = 3$ ($x_3 = 9.8$):**
+    $$Z_3 = 0.2(9.8) + 0.8(10.112) = 1.96 + 8.0896 = 10.0496$$
+    $$\text{Limits}_3 = 10.0 \pm 3 \sqrt{0.1111\left[1 - (0.8)^6\right]} = 10.0 \pm 3(0.2882) = 10.0 \pm 0.865$$
+    So $\text{LCL}_3 = 9.135$, $\text{UCL}_3 = 10.865$.
+*   **$i = 4$ ($x_4 = 10.8$):**
+    $$Z_4 = 0.2(10.8) + 0.8(10.0496) = 2.16 + 8.0397 = 10.1997$$
+*   **$i = 5$ ($x_5 = 11.2$):**
+    $$Z_5 = 0.2(11.2) + 0.8(10.1997) = 2.24 + 8.1598 = 10.3998$$
+
+---
+
+## Implementation
+
+We will simulate a process where the mean shifts slightly at sample 15, and compare how EWMA identifies it.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+```{r}
+library(qcc)
+
+set.seed(321)
+# 14 samples on target, 16 samples slightly shifted
+data_target <- rnorm(14, mean = 10, sd = 1)
+data_shifted <- rnorm(16, mean = 11, sd = 1)
+process_data <- c(data_target, data_shifted)
+
+# EWMA chart
+ewma_chart <- ewma(process_data, center = 10, std.dev = 1, lambda = 0.2, nsigmas = 3)
+
+# CUSUM chart
+cusum_chart <- cusum(process_data, center = 10, std.dev = 1, decision.interval = 5, se.shift = 1)
+```
+
+## Python
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+np.random.seed(321)
+data_target = np.random.normal(loc=10, scale=1, size=14)
+data_shifted = np.random.normal(loc=11, scale=1, size=16)
+process_data = np.concatenate([data_target, data_shifted])
+
+# EWMA parameters
+lambda_ = 0.2
+mu_0 = 10
+sigma = 1
+L = 3
+
+z = [mu_0]
+UCL = []
+LCL = []
+
+for i, x in enumerate(process_data, 1):
+    z_new = lambda_ * x + (1 - lambda_) * z[-1]
+    z.append(z_new)
+    
+    # Calculate limits for each step
+    limit_term = L * sigma * np.sqrt((lambda_ / (2 - lambda_)) * (1 - (1 - lambda_)**(2*i)))
+    UCL.append(mu_0 + limit_term)
+    LCL.append(mu_0 - limit_term)
+
+plt.figure(figsize=(8, 4))
+plt.plot(range(1, len(process_data)+1), z[1:], marker='o', color='blue', label='EWMA statistic')
+plt.plot(range(1, len(process_data)+1), UCL, color='red', linestyle='--', label='UCL')
+plt.plot(range(1, len(process_data)+1), LCL, color='red', linestyle='--', label='LCL')
+plt.axhline(y=mu_0, color='green', label='Target')
+plt.title("EWMA Chart")
+plt.xlabel("Sample")
+plt.ylabel("EWMA Value")
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Douglas C. Montgomery. *Introduction to Statistical Quality Control (Eighth Edition)*.

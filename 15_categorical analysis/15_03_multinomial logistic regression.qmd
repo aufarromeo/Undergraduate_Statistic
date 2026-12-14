@@ -1,0 +1,160 @@
+# Multinomial Logistic Regression
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematical Foundation
+
+When the categorical response variable $Y$ has more than two nominal categories ($J > 2$), binary logistic regression is generalized to **Multinomial Logistic Regression** (also known as the **Baseline-Category Logit Model**). Instead of a single logit equation, we specify a set of logit models comparing each category to a chosen baseline reference category.
+
+### Baseline-Category Logit Model
+Let $Y$ be a nominal response variable with $J$ categories. We choose one category, say the last category $J$, as the baseline (reference) category. We then construct $J-1$ logits comparing each category $j = 1, \dots, J-1$ to $J$:
+
+$$ \log\left(\frac{P(Y=j \mid \mathbf{x})}{P(Y=J \mid \mathbf{x})}\right) = \beta_{j0} + \mathbf{\beta}_j^T \mathbf{x} = \beta_{j0} + \beta_{j1} X_1 + \dots + \beta_{jp} X_p \quad \text{for } j = 1, \dots, J-1 $$
+
+By setting the parameter vector for the baseline category to zero ($\beta_{J0} = 0, \mathbf{\beta}_J = \mathbf{0}$), the probability of choosing category $j$ (for any $j = 1, \dots, J$) is:
+
+$$ P(Y=j \mid \mathbf{x}) = \frac{\exp(\beta_{j0} + \mathbf{\beta}_j^T \mathbf{x})}{\sum_{k=1}^{J} \exp(\beta_{k0} + \mathbf{\beta}_k^T \mathbf{x})} $$
+
+Since $e^0 = 1$ for the baseline category, we can write the probabilities as:
+$$ P(Y=j \mid \mathbf{x}) = \frac{\exp(\beta_{j0} + \mathbf{\beta}_j^T \mathbf{x})}{1 + \sum_{k=1}^{J-1} \exp(\beta_{k0} + \mathbf{\beta}_k^T \mathbf{x})} \quad \text{for } j = 1, \dots, J-1 $$
+$$ P(Y=J \mid \mathbf{x}) = \frac{1}{1 + \sum_{k=1}^{J-1} \exp(\beta_{k0} + \mathbf{\beta}_k^T \mathbf{x})} $$
+
+### Invariance under Change of Reference Category
+The choice of baseline category is arbitrary. If we choose a different category, say category $b$, as the baseline instead of $J$, the logit comparing category $a$ to $b$ can be obtained directly by taking the difference of their logits relative to $J$:
+$$ \begin{aligned}
+\log\left(\frac{P(Y=a \mid \mathbf{x})}{P(Y=b \mid \mathbf{x})}\right) &= \log\left(\frac{P(Y=a \mid \mathbf{x}) / P(Y=J \mid \mathbf{x})}{P(Y=b \mid \mathbf{x}) / P(Y=J \mid \mathbf{x})}\right) \\
+&= \log\left(\frac{P(Y=a \mid \mathbf{x})}{P(Y=J \mid \mathbf{x})}\right) - \log\left(\frac{P(Y=b \mid \mathbf{x})}{P(Y=J \mid \mathbf{x})}\right) \\
+&= (\beta_{a0} - \beta_{b0}) + (\mathbf{\beta}_a - \mathbf{\beta}_b)^T \mathbf{x}
+\end{aligned} $$
+Thus, the odds ratio between any two categories is invariant to the choice of the reference category.
+
+### Maximum Likelihood Estimation (MLE)
+Let $y_{ij} = 1$ if response $i$ falls in category $j$, and $y_{ij} = 0$ otherwise. Given $n$ independent observations, the multinomial likelihood function is:
+$$ L(\mathbf{B}) = \prod_{i=1}^n \prod_{j=1}^J \pi_{ij}^{y_{ij}} $$
+where $\pi_{ij} = P(Y_i = j \mid \mathbf{x}_i)$.
+The log-likelihood is:
+$$ \ell(\mathbf{B}) = \sum_{i=1}^n \sum_{j=1}^J y_{ij} \log \pi_{ij} $$
+Substituting the baseline-category probability expressions:
+$$ \ell(\mathbf{B}) = \sum_{i=1}^n \left[ \sum_{j=1}^{J-1} y_{ij} (\beta_{j0} + \mathbf{\beta}_j^T \mathbf{x}_i) - \log\left( 1 + \sum_{k=1}^{J-1} \exp(\beta_{k0} + \mathbf{\beta}_k^T \mathbf{x}_i) \right) \right] $$
+This log-likelihood is maximized using numerical methods (e.g., Newton-Raphson) to find the parameters $\mathbf{B} = [\mathbf{\beta}_1, \dots, \mathbf{\beta}_{J-1}]^T$.
+
+## Manual Step-by-Step Calculations
+
+Consider a multinomial model with $J=3$ categories ($A, B, C$) where category $A$ is the baseline. We have a single continuous predictor $X$.
+
+Suppose the estimated parameters are:
+- Category $B$ (vs $A$): $\beta_{B0} = -2.0, \beta_{B1} = 0.2$
+- Category $C$ (vs $A$): $\beta_{C0} = -4.0, \beta_{C1} = 0.3$
+
+We want to calculate the probabilities $P(Y=A)$, $P(Y=B)$, and $P(Y=C)$ for a subject with $X = 10$.
+
+### Step 1: Compute the Linear Predictors
+- For category $B$: $\eta_B = \beta_{B0} + \beta_{B1} X = -2.0 + 0.2(10) = 0.0$
+- For category $C$: $\eta_C = \beta_{C0} + \beta_{C1} X = -4.0 + 0.3(10) = -1.0$
+
+### Step 2: Compute Exponentiated Predictors
+- $e^{\eta_B} = e^{0.0} = 1.0$
+- $e^{\eta_C} = e^{-1.0} \approx 0.3679$
+- For baseline category $A$: $e^0 = 1.0$
+
+### Step 3: Compute the Denominator
+$$ \text{Denominator} = 1.0 + e^{\eta_B} + e^{\eta_C} = 1.0 + 1.0 + 0.3679 = 2.3679 $$
+
+### Step 4: Calculate Probabilities
+- $P(Y=A \mid X=10) = \frac{1.0}{2.3679} \approx 0.4223$
+- $P(Y=B \mid X=10) = \frac{1.0}{2.3679} \approx 0.4223$
+- $P(Y=C \mid X=10) = \frac{0.3679}{2.3679} \approx 0.1554$
+
+*Check:* $P(Y=A) + P(Y=B) + P(Y=C) = 0.4223 + 0.4223 + 0.1554 = 1.0000$.
+
+### Step 5: Comparative Logit (B vs C)
+To find the log odds of choosing category $C$ over $B$:
+$$ \log\left(\frac{P(Y=C)}{P(Y=B)}\right) = (-4.0 - (-2.0)) + (0.3 - 0.2)X = -2.0 + 0.1X $$
+At $X = 10$:
+$$ \log\left(\frac{P(Y=C)}{P(Y=B)}\right) = -2.0 + 0.1(10) = -1.0 \implies \frac{P(Y=C)}{P(Y=B)} = e^{-1.0} \approx 0.3679 $$
+For a one-unit increase in $X$, the odds of choosing category $C$ over category $B$ change by a factor of $e^{0.1} \approx 1.1052$ (a $10.5\%$ increase).
+
+## Examples in R and Python
+
+## Examples in R and Python
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+#| warning: false
+library(nnet)
+
+# Generate synthetic multinomial data
+set.seed(42)
+n <- 300
+x <- rnorm(n, 50, 10)
+# Probabilities for 3 classes
+score1 <- 0
+score2 <- -5 + 0.1 * x
+score3 <- -10 + 0.2 * x
+denom <- exp(score1) + exp(score2) + exp(score3)
+p1 <- exp(score1) / denom
+p2 <- exp(score2) / denom
+p3 <- exp(score3) / denom
+
+# Assign classes based on probabilities
+y <- integer(n)
+for(i in 1:n){
+  y[i] <- sample(c("A", "B", "C"), 1, prob = c(p1[i], p2[i], p3[i]))
+}
+data_df <- data.frame(y = as.factor(y), x = x)
+
+# Fit multinomial logistic regression
+# Baseline is automatically the first level (A)
+multi_model <- multinom(y ~ x, data = data_df)
+summary(multi_model)
+
+# Odds Ratios
+cat("\nOdds Ratios:\n")
+print(exp(coef(multi_model)))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+
+np.random.seed(42)
+n = 300
+x = np.random.normal(50, 10, n)
+score1 = np.zeros(n)
+score2 = -5 + 0.1 * x
+score3 = -10 + 0.2 * x
+denom = np.exp(score1) + np.exp(score2) + np.exp(score3)
+p1 = np.exp(score1) / denom
+p2 = np.exp(score2) / denom
+p3 = np.exp(score3) / denom
+
+# Assign classes
+y = []
+for i in range(n):
+    cat = np.random.choice(["A", "B", "C"], p=[p1[i], p2[i], p3[i]])
+    y.append(cat)
+    
+df = pd.DataFrame({'y': y, 'x': x})
+X = sm.add_constant(df['x'])
+
+# Fit multinomial logistic regression
+multi_model = sm.MNLogit(df['y'].astype('category').cat.codes, X).fit(disp=0)
+print(multi_model.summary())
+```
+:::
+
+## References
+
+- Alan Agresti. *Categorical Data Analysis (Second Edition)*.
+- Ronald Christensen. *Log-Linear Models and Logistic Regression (Second Edition)*.

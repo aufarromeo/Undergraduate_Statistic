@@ -1,0 +1,226 @@
+# Intro to Natural Language Processing
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Intuition and Mathematical Foundations
+
+Natural Language Processing (NLP) focuses on the interaction between computers and human language. The foundational problem in NLP is representing and preprocessing text in a way that models can process it. Language is inherently sequential and categorical.
+
+### Text Preprocessing and Normalization
+
+Raw text requires preprocessing before representation. Important steps include:
+
+1. **Unicode Normalization**: Unicode allows multiple byte sequences to represent the same character. Standard normalization forms ensure consistency:
+   - **NFC (Normalization Form Canonical Composition)**: Composes characters into precombined forms (e.g., `é` represented as a single code point `U+00E9`).
+   - **NFD (Normalization Form Canonical Decomposition)**: Decomposes characters into combining character sequences (e.g., `é` represented as `e` `U+0065` + combining acute accent `U+0301`).
+2. **Case Folding**: Mapping all characters to lowercase to group variant word forms (e.g., "They" and "they").
+3. **Sentence Segmenting and Tokenization**: Dividing running text into sentences and individual tokens (words, subwords, or punctuation).
+
+### Heaps' Law (Vocabulary Growth)
+
+The vocabulary size $|V|$ grows sublinearly with the number of tokens (instances) $N$ according to **Heaps' Law** (or Herdan's Law):
+$$ |V| = k N^\beta $$
+where $k$ and $\beta$ are corpus-specific empirical parameters, with $0 < \beta < 1$. 
+
+**Step-by-Step Sample Calculation**:
+Suppose we analyze a corpus with $N = 1,000,000$ tokens, and empirical constants are estimated as $k = 44$ and $\beta = 0.5$.
+1. Compute the exponent part: $N^\beta = (1,000,000)^{0.5} = 1,000$.
+2. Multiply by the constant $k$: $|V| = 44 \times 1,000 = 44,000$.
+3. Thus, the expected vocabulary size is $44,000$ distinct word types.
+
+### Byte-Pair Encoding (BPE)
+
+To handle out-of-vocabulary (OOV) terms, modern models use subword tokenization like **Byte-Pair Encoding (BPE)**. The training algorithm is as follows:
+1. Initialize the vocabulary $V$ with all unique characters in the training set, plus an end-of-word token `</w>`.
+2. Represent all words in the corpus as sequences of characters.
+3. Count all adjacent token pairs.
+4. Merge the most frequent pair $(t_i, t_j)^*$ in the corpus:
+   $$ (t_i, t_j)^* = \arg\max_{(x, y)} \operatorname{count}(x, y) $$
+5. Add the merged token $t_i t_j$ to $V$ and replace all co-occurrences of $t_i, t_j$ in the corpus with $t_i t_j$.
+6. Repeat steps 3–5 for $k$ merge iterations.
+
+### Minimum Edit Distance (Levenshtein Distance)
+
+The **Minimum Edit Distance** between two strings $X$ (length $n$) and $Y$ (length $m$) is the minimum number of character operations (insertion, deletion, substitution) required to transform $X$ into $Y$. Let $D(i, j)$ be the minimum edit distance between prefix $X[1 \dots i]$ and $Y[1 \dots j]$. The dynamic programming formulation is:
+$$ D(i, j) = \min \begin{cases} 
+D(i-1, j) + c_{\text{del}}(X[i]) & \text{(Deletion)} \\ 
+D(i, j-1) + c_{\text{ins}}(Y[j]) & \text{(Insertion)} \\ 
+D(i-1, j-1) + c_{\text{sub}}(X[i], Y[j]) & \text{(Substitution)} 
+\end{cases} $$
+Using standard Levenshtein costs, $c_{\text{del}} = 1$, $c_{\text{ins}} = 1$, and $c_{\text{sub}} = 2$ if $X[i] \neq Y[j]$, and $0$ if $X[i] = Y[j]$.
+
+**Manual Step-by-Step Matrix Calculation**:
+Let us compute the distance from $X = \text{"cat"}$ ($n=3$) to $Y = \text{"hats"}$ ($m=4$).
+1. **Initialization**:
+   - $D(i, 0) = i$ for $i \in \{0, 1, 2, 3\}$
+   - $D(0, j) = j$ for $j \in \{0, 1, 2, 3, 4\}$
+2. **Compute Row 1 ($X[1] = \text{'c'}$)**:
+   - $D(1, 1) = \min(D(0,1)+1, D(1,0)+1, D(0,0)+2) = \min(1+1, 1+1, 0+2) = 2$ (Substitute 'c' $\to$ 'h')
+   - $D(1, 2) = \min(D(0,2)+1, D(1,1)+1, D(0,1)+2) = \min(2+1, 2+1, 1+2) = 3$
+   - $D(1, 3) = \min(D(0,3)+1, D(1,2)+1, D(0,2)+2) = \min(3+1, 3+1, 2+2) = 4$
+   - $D(1, 4) = \min(D(0,4)+1, D(1,3)+1, D(0,3)+2) = \min(4+1, 4+1, 3+2) = 5$
+3. **Compute Row 2 ($X[2] = \text{'a'}$)**:
+   - $D(2, 1) = \min(D(1,1)+1, D(2,0)+1, D(1,0)+2) = \min(2+1, 2+1, 1+2) = 3$
+   - $D(2, 2) = \min(D(1,2)+1, D(2,1)+1, D(1,1)+0) = \min(3+1, 3+1, 2+0) = 2$ (Match! $X[2]=Y[2]=\text{'a'}$)
+   - $D(2, 3) = \min(D(1,3)+1, D(2,2)+1, D(1,2)+2) = \min(4+1, 2+1, 3+2) = 3$
+   - $D(2, 4) = \min(D(1,4)+1, D(2,3)+1, D(1,3)+2) = \min(5+1, 3+1, 4+2) = 4$
+4. **Compute Row 3 ($X[3] = \text{'t'}$)**:
+   - $D(3, 1) = \min(D(2,1)+1, D(3,0)+1, D(2,0)+2) = \min(3+1, 3+1, 2+2) = 4$
+   - $D(3, 2) = \min(D(2,2)+1, D(3,1)+1, D(2,1)+2) = \min(2+1, 4+1, 3+2) = 3$
+   - $D(3, 3) = \min(D(2,3)+1, D(3,2)+1, D(2,2)+0) = \min(3+1, 3+1, 2+0) = 2$ (Match! $X[3]=Y[3]=\text{'t'}$)
+   - $D(3, 4) = \min(D(2,4)+1, D(3,3)+1, D(2,3)+2) = \min(4+1, 2+1, 3+2) = 3$
+
+The final dynamic programming matrix $D$ is:
+$$
+\begin{array}{c|ccccc}
+  & \epsilon & \text{h} & \text{a} & \text{t} & \text{s} \\ \hline
+\epsilon & 0 & 1 & 2 & 3 & 4 \\
+\text{c} & 1 & 2 & 3 & 4 & 5 \\
+\text{a} & 2 & 3 & 2 & 3 & 4 \\
+\text{t} & 3 & 4 & 3 & 2 & \mathbf{3}
+\end{array}
+$$
+Thus, the minimum edit distance is $D(3, 4) = 3$.
+
+### Document Vectorization (Bag-of-Words and TF-IDF)
+
+A text corpus $C$ consists of documents $D_1, D_2, \dots, D_N$. Each document $D_i$ is a sequence of tokens from a vocabulary $V$. 
+
+The simplest representation of text is the **Bag-of-Words (BoW)** model, where a document is represented as a vector $\mathbf{x} \in \mathbb{N}^{|V|}$:
+$$ x_j = \sum_{w \in D} \mathbb{I}(w = v_j) $$
+where $\mathbb{I}(\cdot)$ is the indicator function.
+
+Another crucial concept is **Term Frequency-Inverse Document Frequency (TF-IDF)**:
+$$ TF(t, d) = \text{frequency of term } t \text{ in document } d $$
+$$ IDF(t, D) = \log \frac{N}{|\{d \in D : t \in d\}|} $$
+Then, $TF\text{-}IDF(t, d, D) = TF(t, d) \cdot IDF(t, D)$.
+
+## Implementation: Text Vectorization and Edit Distance
+
+We will first demonstrate how to represent a small corpus of text using BoW and TF-IDF representations, and then implement the Minimum Edit Distance dynamic programming algorithm.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Load required libraries
+library(tm)
+
+# Sample corpus
+corpus_texts <- c("Natural language processing is fascinating.",
+                  "Language models understand text.",
+                  "Processing natural language requires mathematical models.")
+
+# Create a Corpus object
+corpus <- VCorpus(VectorSource(corpus_texts))
+
+# Preprocessing: lowercasing and removing punctuation
+corpus <- tm_map(corpus, content_transformer(tolower))
+corpus <- tm_map(corpus, removePunctuation)
+
+# Document-Term Matrix (Bag of Words)
+dtm_bow <- DocumentTermMatrix(corpus)
+print("Bag of Words Matrix:")
+inspect(dtm_bow)
+
+# TF-IDF Matrix
+dtm_tfidf <- DocumentTermMatrix(corpus, control = list(weighting = weightTfIdf))
+print("TF-IDF Matrix:")
+inspect(dtm_tfidf)
+
+# Minimum Edit Distance Function
+min_edit_distance <- function(target, source) {
+  n <- nchar(target)
+  m <- nchar(source)
+  d <- matrix(0, nrow = n + 1, ncol = m + 1)
+  
+  for (i in 0:n) d[i + 1, 1] <- i
+  for (j in 0:m) d[1, j + 1] <- j
+  
+  t_chars <- strsplit(target, "")[[1]]
+  s_chars <- strsplit(source, "")[[1]]
+  
+  if (n > 0 && m > 0) {
+    for (i in 1:n) {
+      for (j in 1:m) {
+        cost <- if (t_chars[i] == s_chars[j]) 0 else 2
+        d[i + 1, j + 1] <- min(
+          d[i, j + 1] + 1,     # Deletion
+          d[i + 1, j] + 1,     # Insertion
+          d[i, j] + cost       # Substitution
+        )
+      }
+    }
+  }
+  rownames(d) <- c(" ", t_chars)
+  colnames(d) <- c(" ", s_chars)
+  return(d)
+}
+
+print("Edit Distance Matrix (cat -> hats):")
+print(min_edit_distance("cat", "hats"))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+
+# Sample corpus
+corpus_texts = [
+    "Natural language processing is fascinating.",
+    "Language models understand text.",
+    "Processing natural language requires mathematical models."
+]
+
+# Bag of Words Representation
+count_vectorizer = CountVectorizer(lowercase=True)
+bow_matrix = count_vectorizer.fit_transform(corpus_texts)
+bow_df = pd.DataFrame(bow_matrix.toarray(), columns=count_vectorizer.get_feature_names_out())
+print("Bag of Words Matrix:")
+print(bow_df)
+
+# TF-IDF Representation
+tfidf_vectorizer = TfidfVectorizer(lowercase=True)
+tfidf_matrix = tfidf_vectorizer.fit_transform(corpus_texts)
+tfidf_df = pd.DataFrame(tfidf_matrix.toarray(), columns=tfidf_vectorizer.get_feature_names_out())
+print("\nTF-IDF Matrix:")
+print(tfidf_df)
+
+# Minimum Edit Distance Function
+def min_edit_distance(target, source):
+    n, m = len(target), len(source)
+    d = np.zeros((n + 1, m + 1), dtype=int)
+    for i in range(n + 1):
+        d[i, 0] = i
+    for j in range(m + 1):
+        d[0, j] = j
+        
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            cost = 0 if target[i - 1] == source[j - 1] else 2
+            d[i, j] = min(
+                d[i - 1, j] + 1,      # Deletion
+                d[i, j - 1] + 1,      # Insertion
+                d[i - 1, j - 1] + cost # Substitution
+            )
+    return pd.DataFrame(d, index=[" "] + list(target), columns=[" "] + list(source))
+
+print("\nEdit Distance Matrix (cat -> hats):")
+print(min_edit_distance("cat", "hats"))
+```
+
+:::
+
+## References
+
+- Daniel Jurafsky, James H. Martin. *Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition with Language Models (Third Edition draft)*.

@@ -1,0 +1,206 @@
+# Multivariate Means Test
+
+## Theoretical Intuition
+
+When testing hypotheses about means of multiple variables simultaneously, we cannot simply use multiple univariate t-tests because doing so inflates the family-wise Type I error rate (multiple comparisons problem) and ignores correlation between variables. 
+1. **Hotelling's $T^2$**: A multivariate generalization of Student's t-test used for comparing one mean vector to a target vector, or comparing two independent group mean vectors.
+2. **Multivariate Analysis of Variance (MANOVA)**: A generalization of univariate ANOVA that compares mean vectors across three or more groups, accounting for covariance among the multiple dependent variables.
+
+---
+
+## Mathematical Foundation
+
+### 1. Hotelling's $T^2$ Formulation
+* **One-Sample Test**: Tests $H_0: \boldsymbol{\mu} = \boldsymbol{\mu}_0$ against $H_1: \boldsymbol{\mu} \neq \boldsymbol{\mu}_0$ for $\mathbf{X} \sim \mathcal{N}_p(\boldsymbol{\mu}, \boldsymbol{\Sigma})$.
+  The sample mean vector is $\bar{\mathbf{x}} = \frac{1}{n}\sum \mathbf{x}_i$ and the sample covariance matrix is $\mathbf{S} = \frac{1}{n-1}\sum(\mathbf{x}_i - \bar{\mathbf{x}})(\mathbf{x}_i - \bar{\mathbf{x}})^T$.
+  The test statistic is:
+  $$ T^2 = n (\bar{\mathbf{x}} - \boldsymbol{\mu}_0)^T \mathbf{S}^{-1} (\bar{\mathbf{x}} - \boldsymbol{\mu}_0) $$
+  Under $H_0$, the relationship to the F-distribution is:
+  $$ \frac{n-p}{p(n-1)} T^2 \sim F_{p, n-p} $$
+
+* **Two-Sample Test**: Tests $H_0: \boldsymbol{\mu}_1 = \boldsymbol{\mu}_2$ assuming equal covariance matrices $\boldsymbol{\Sigma}_1 = \boldsymbol{\Sigma}_2 = \boldsymbol{\Sigma}$.
+  The statistic is:
+  $$ T^2 = \left( \frac{n_1 n_2}{n_1 + n_2} \right) (\bar{\mathbf{x}}_1 - \bar{\mathbf{x}}_2)^T \mathbf{S}_{pooled}^{-1} (\bar{\mathbf{x}}_1 - \bar{\mathbf{x}}_2) $$
+  where the pooled covariance matrix is:
+  $$ \mathbf{S}_{pooled} = \frac{(n_1 - 1)\mathbf{S}_1 + (n_2 - 1)\mathbf{S}_2}{n_1 + n_2 - 2} $$
+  Under $H_0$:
+  $$ \frac{n_1 + n_2 - p - 1}{p(n_1 + n_2 - 2)} T^2 \sim F_{p, n_1 + n_2 - p - 1} $$
+
+---
+
+### 2. Multivariate Analysis of Variance (MANOVA)
+Suppose we have $g$ groups, with sample size $n_l$ for group $l \in \{1, \dots, g\}$, and $p$ dependent variables. We wish to test:
+$$ H_0: \boldsymbol{\mu}_1 = \boldsymbol{\mu}_2 = \dots = \boldsymbol{\mu}_g $$
+
+**Sum of Squares and Cross-Products (SSCP) Matrices**:
+We decompose the total SSCP matrix $\mathbf{T}$ into the Between-Group (Treatment) SSCP matrix $\mathbf{B}$ and the Within-Group (Residual/Error) SSCP matrix $\mathbf{W}$:
+$$ \mathbf{T} = \mathbf{B} + \mathbf{W} $$
+Where:
+- **Total SSCP ($\mathbf{T}$)**:
+  $$ \mathbf{T} = \sum_{l=1}^g \sum_{j=1}^{n_l} (\mathbf{x}_{lj} - \bar{\mathbf{x}})(\mathbf{x}_{lj} - \bar{\mathbf{x}})^T $$
+- **Between-Group SSCP ($\mathbf{B}$)**:
+  $$ \mathbf{B} = \sum_{l=1}^g n_l (\bar{\mathbf{x}}_l - \bar{\mathbf{x}})(\bar{\mathbf{x}}_l - \bar{\mathbf{x}})^T $$
+- **Within-Group SSCP ($\mathbf{W}$)**:
+  $$ \mathbf{W} = \sum_{l=1}^g \sum_{j=1}^{n_l} (\mathbf{x}_{lj} - \bar{\mathbf{x}}_l)(\mathbf{x}_{lj} - \bar{\mathbf{x}}_l)^T = \sum_{l=1}^g (n_l - 1)\mathbf{S}_l $$
+where $\bar{\mathbf{x}}_l$ is the mean vector of group $l$, and $\bar{\mathbf{x}}$ is the grand mean vector of all observations.
+
+**MANOVA Test Statistics**:
+Let $\lambda_1, \dots, \lambda_s$ be the eigenvalues of $\mathbf{W}^{-1}\mathbf{B}$, where $s = \min(g-1, p)$.
+1. **Wilks' Lambda ($\Lambda^*$)**: Likelihood ratio test statistic. Measures the ratio of within-group variance to total variance:
+   $$ \Lambda^* = \frac{|\mathbf{W}|}{|\mathbf{B} + \mathbf{W}|} = \prod_{i=1}^s \frac{1}{1 + \lambda_i} $$
+   We reject $H_0$ if $\Lambda^*$ is small.
+2. **Pillai's Trace ($V$)**: Most robust to violations of covariance homogeneity:
+   $$ V = \text{tr}\left( \mathbf{B}(\mathbf{B} + \mathbf{W})^{-1} \right) = \sum_{i=1}^s \frac{\lambda_i}{1 + \lambda_i} $$
+3. **Hotelling-Lawley Trace ($U$)**:
+   $$ U = \text{tr}(\mathbf{W}^{-1}\mathbf{B}) = \sum_{i=1}^s \lambda_i $$
+4. **Roy's Largest Root ($\theta$)**: Focuses only on the first eigenvector:
+   $$ \theta = \frac{\lambda_{\max}}{1 + \lambda_{\max}} $$
+
+---
+
+## R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+library(ICSNP)
+
+# 1. Hotelling's T^2 Two-Sample Test
+set.seed(42)
+n1 <- 30; n2 <- 40
+sample1 <- MASS::mvrnorm(n1, mu = c(1.0, 2.0), Sigma = matrix(c(1.0, 0.4, 0.4, 1.0), 2))
+sample2 <- MASS::mvrnorm(n2, mu = c(1.5, 2.4), Sigma = matrix(c(1.0, 0.4, 0.4, 1.0), 2))
+
+# Package-based
+pkg_t2 <- HotellingsT2(sample1, sample2)
+print("Package-based Hotelling T^2:")
+print(pkg_t2)
+
+# Manual Calculation
+mean1 <- colMeans(sample1)
+mean2 <- colMeans(sample2)
+S1 <- cov(sample1)
+S2 <- cov(sample2)
+Spool <- ((n1 - 1) * S1 + (n2 - 1) * S2) / (n1 + n2 - 2)
+
+diff <- mean1 - mean2
+T2_manual <- (n1 * n2 / (n1 + n2)) * t(diff) %*% solve(Spool) %*% diff
+p <- 2
+F_stat <- (n1 + n2 - p - 1) / (p * (n1 + n2 - 2)) * T2_manual
+p_val <- 1 - pf(F_stat, df1 = p, df2 = n1 + n2 - p - 1)
+
+print(paste("Manual Hotelling T^2:", round(T2_manual, 4)))
+print(paste("F-statistic:", round(F_stat, 4)))
+print(paste("p-value:", round(p_val, 4)))
+
+
+# 2. MANOVA Implementation (3 groups, 2 variables)
+g1 <- MASS::mvrnorm(25, mu = c(1, 2), Sigma = diag(2))
+g2 <- MASS::mvrnorm(25, mu = c(2, 3), Sigma = diag(2))
+g3 <- MASS::mvrnorm(25, mu = c(1.5, 1.5), Sigma = diag(2))
+
+y_data <- rbind(g1, g2, g3)
+group_factor <- factor(rep(c("A", "B", "C"), each = 25))
+
+manova_model <- manova(y_data ~ group_factor)
+print("MANOVA Results (Wilks):")
+print(summary(manova_model, test = "Wilks"))
+
+# Manual SSCP Calculation
+grand_mean <- colMeans(y_data)
+mean_A <- colMeans(g1)
+mean_B <- colMeans(g2)
+mean_C <- colMeans(g3)
+
+# Between SSCP (B)
+B <- 25 * (mean_A - grand_mean) %*% t(mean_A - grand_mean) +
+     25 * (mean_B - grand_mean) %*% t(mean_B - grand_mean) +
+     25 * (mean_C - grand_mean) %*% t(mean_C - grand_mean)
+
+# Within SSCP (W)
+W <- 24 * cov(g1) + 24 * cov(g2) + 24 * cov(g3)
+
+print("Manual Between SSCP Matrix (B):")
+print(B)
+print("Manual Within SSCP Matrix (W):")
+print(W)
+print("Manual Wilks Lambda:")
+print(det(W) / det(B + W))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+from scipy.stats import f
+import statsmodels.api as sm
+from statsmodels.multivariate.manova import MANOVA
+
+# 1. Hotelling's T^2 Two-Sample Test (Manual)
+np.random.seed(42)
+n1, n2 = 30, 40
+sample1 = np.random.multivariate_normal([1.0, 2.0], [[1.0, 0.4], [0.4, 1.0]], n1)
+sample2 = np.random.multivariate_normal([1.5, 2.4], [[1.0, 0.4], [0.4, 1.0]], n2)
+
+mean1, mean2 = np.mean(sample1, axis=0), np.mean(sample2, axis=0)
+S1, S2 = np.cov(sample1, rowvar=False), np.cov(sample2, rowvar=False)
+Spool = ((n1 - 1) * S1 + (n2 - 1) * S2) / (n1 + n2 - 2)
+
+diff = mean1 - mean2
+T2 = (n1 * n2 / (n1 + n2)) * diff.T @ np.linalg.inv(Spool) @ diff
+p = 2
+F_stat = (n1 + n2 - p - 1) / (p * (n1 + n2 - 2)) * T2
+p_val = 1.0 - f.cdf(F_stat, p, n1 + n2 - p - 1)
+
+print(f"Hotelling's T^2: {T2:.4f}")
+print(f"F-statistic: {F_stat:.4f}")
+print(f"p-value: {p_val:.4e}")
+
+# 2. MANOVA Implementation (3 groups, 2 variables)
+g1 = np.random.multivariate_normal([1.0, 2.0], [[1.0, 0.0], [0.0, 1.0]], 25)
+g2 = np.random.multivariate_normal([2.0, 3.0], [[1.0, 0.0], [0.0, 1.0]], 25)
+g3 = np.random.multivariate_normal([1.5, 1.5], [[1.0, 0.0], [0.0, 1.0]], 25)
+
+Y = np.vstack((g1, g2, g3))
+groups = np.repeat(['A', 'B', 'C'], 25)
+
+df = pd.DataFrame({'Y1': Y[:, 0], 'Y2': Y[:, 1], 'Group': groups})
+
+maov = MANOVA.from_formula('Y1 + Y2 ~ Group', data=df)
+print("\nMANOVA statsmodels table:")
+print(maov.mv_test())
+
+# Manual SSCP Calculation
+grand_mean = np.mean(Y, axis=0)
+mean_A = np.mean(g1, axis=0)
+mean_B = np.mean(g2, axis=0)
+mean_C = np.mean(g3, axis=0)
+
+B = (25 * np.outer(mean_A - grand_mean, mean_A - grand_mean) +
+     25 * np.outer(mean_B - grand_mean, mean_B - grand_mean) +
+     25 * np.outer(mean_C - grand_mean, mean_C - grand_mean))
+
+W = 24 * np.cov(g1, rowvar=False) + 24 * np.cov(g2, rowvar=False) + 24 * np.cov(g3, rowvar=False)
+
+print("\nManual Between SSCP Matrix (B):")
+print(B)
+print("\nManual Within SSCP Matrix (W):")
+print(W)
+print(f"\nManual Wilks Lambda: {np.linalg.det(W) / np.linalg.det(B + W):.4f}")
+```
+:::
+
+---
+
+## References
+
+- Richard A. Johnson, Dean W. Wichern. *Applied Multivariate Statistical Analysis, Sixth Edition*.
+- Alvin C. Rencher, G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.

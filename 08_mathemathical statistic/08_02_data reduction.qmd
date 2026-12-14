@@ -1,0 +1,164 @@
+# Principles of Data Reduction
+
+When working with a sample $X_1, \dots, X_n$, analyzing all $n$ data points simultaneously can be complex. **Data reduction** seeks to summarize the data into a lower-dimensional statistic $T(X)$ without losing any information about the unknown parameter $\theta$.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+```
+
+## Sufficiency
+
+A statistic $T(X)$ is a **sufficient statistic** for $\theta$ if the conditional distribution of the sample $X$ given $T(X)$ does not depend on $\theta$. Intuitively, once you know $T(X)$, the original data $X_1, \dots, X_n$ contains no further information about $\theta$.
+
+### The Fisher-Neyman Factorization Theorem
+
+Proving sufficiency via the conditional distribution is extremely difficult. Instead, we use the Factorization Theorem. A statistic $T(X)$ is sufficient for $\theta$ if and only if the joint probability density function (or likelihood) can be factored into two parts:
+$$f(x_1, \dots, x_n | \theta) = g(T(x) | \theta) \cdot h(x_1, \dots, x_n)$$
+Where $g$ depends on the data *only* through $T(x)$, and $h$ does not depend on $\theta$ at all.
+
+**Example**: Let $X_1, \dots, X_n \sim Poisson(\lambda)$.
+The joint pmf is:
+$$f(x_1, \dots, x_n | \lambda) = \prod_{i=1}^n \frac{e^{-\lambda} \lambda^{x_i}}{x_i!} = e^{-n\lambda} \lambda^{\sum x_i} \cdot \left( \prod_{i=1}^n x_i! \right)^{-1}$$
+Here, $g(T(x) | \lambda) = e^{-n\lambda} \lambda^{\sum x_i}$ where $T(x) = \sum X_i$. The remaining term $h(x) = (\prod x_i!)^{-1}$ does not depend on $\lambda$. 
+Therefore, the sum of the observations $\sum X_i$ is a sufficient statistic for the Poisson parameter $\lambda$. We do not need the individual $X_i$ values.
+
+## Minimal Sufficiency
+
+A sufficient statistic $T(X)$ is **minimally sufficient** if it achieves the greatest possible data reduction. Formally, a sufficient statistic $T(X)$ is minimally sufficient if, for any other sufficient statistic $T'(X)$, $T(X)$ is a function of $T'(X)$.
+
+### Theorem (Lehmann-Scheffé Theorem for Minimal Sufficiency)
+Let $f(x|\theta)$ be the joint PDF of the sample. Suppose we can find a statistic $T(X)$ such that for any two sample points $x$ and $y$, the ratio of the likelihoods:
+$$\frac{f(x|\theta)}{f(y|\theta)}$$
+is constant with respect to $\theta$ if and only if $T(x) = T(y)$. Then $T(X)$ is a minimally sufficient statistic for $\theta$.
+
+#### Example: Uniform(0, $\theta$)
+Let $X_1, \dots, X_n \sim \text{Uniform}(0, \theta)$. The joint PDF is:
+$$f(x|\theta) = \theta^{-n} I(0 < x_{(1)} \le x_{(n)} < \theta)$$
+Consider the ratio for two samples $x$ and $y$:
+$$\frac{f(x|\theta)}{f(y|\theta)} = \frac{\theta^{-n} I(0 < x_{(1)} \le x_{(n)} < \theta)}{\theta^{-n} I(0 < y_{(1)} \le y_{(n)} < \theta)} = \frac{I(0 < x_{(1)}) I(x_{(n)} < \theta)}{I(0 < y_{(1)}) I(y_{(n)} < \theta)}$$
+
+For this ratio to be a constant independent of $\theta$ (for all valid $\theta$ in the parameter space), the indicator functions must synchronize. Specifically, the boundary conditions in the numerator and denominator must match, which requires $x_{(n)} = y_{(n)}$. Thus, the maximum order statistic $T(X) = X_{(n)}$ is the minimally sufficient statistic for $\theta$.
+
+---
+
+## Completeness
+
+Completeness guarantees that there is a unique function of a sufficient statistic that is an unbiased estimator for any parameter.
+
+### Definition: Complete Statistic
+A statistic $T(X)$ is **complete** for a family of distributions $\{f_T(t|\theta) : \theta \in \Theta\}$ if, for any measurable function $g$, we have:
+$$\mathbb{E}_\theta[g(T)] = 0 \quad \text{for all } \theta \in \Theta \implies P_\theta(g(T) = 0) = 1 \quad \text{for all } \theta \in \Theta$$
+
+### Completeness of Exponential Families
+If a family of distributions belongs to a $k$-parameter exponential family of the form:
+$$f(x|\theta) = h(x) c(\theta) \exp\left( \sum_{i=1}^k w_i(\theta) t_i(x) \right)$$
+and the parameter space contains a $k$-dimensional open rectangle (the "open set condition"), then the statistic:
+$$T(X) = \left( \sum_{j=1}^n t_1(X_j), \dots, \sum_{j=1}^n t_k(X_j) \right)$$
+is a **complete and sufficient statistic** for $\theta$.
+
+---
+
+## Basu's Theorem
+
+Basu's Theorem provides a powerful shortcut to prove that two statistics are independent.
+
+### Definition: Ancillary Statistic
+A statistic $V(X)$ is **ancillary** for $\theta$ if its probability distribution does not depend on $\theta$.
+
+### Theorem (Basu, 1955)
+If $T(X)$ is a complete sufficient statistic for $\theta$, and $V(X)$ is an ancillary statistic, then $T(X)$ and $V(X)$ are independent.
+
+#### Proof of Basu's Theorem:
+Since $V(X)$ is ancillary, for any Borel set $A$, the probability $P_\theta(V \in A) = p_A$ is a constant independent of $\theta$.
+
+Since $T(X)$ is sufficient, the conditional probability of the event $\{V \in A\}$ given $T = t$ does not depend on $\theta$. Let:
+$$g(t) = P(V \in A \mid T = t) = \mathbb{E}[I(V \in A) \mid T = t]$$
+By the law of total expectation:
+$$\mathbb{E}_\theta[g(T)] = \mathbb{E}_\theta\left[ \mathbb{E}[I(V \in A) \mid T] \right] = \mathbb{E}_\theta[I(V \in A)] = P_\theta(V \in A) = p_A$$
+
+Subtracting $p_A$ from both sides gives:
+$$\mathbb{E}_\theta[g(T) - p_A] = 0 \quad \text{for all } \theta \in \Theta$$
+
+Note that $g(T) - p_A$ is a function of the statistic $T(X)$. Since $T(X)$ is complete, the expectation being zero for all $\theta$ implies that the function itself must be zero almost surely:
+$$P_\theta(g(T) - p_A = 0) = 1 \implies P(V \in A \mid T = t) = P(V \in A) \quad \text{almost surely}$$
+
+Since the conditional probability equals the marginal probability for any Borel set $A$, the random variables $T(X)$ and $V(X)$ are independent. $\blacksquare$
+
+---
+
+### Classic Application of Basu's Theorem
+
+We use Basu's Theorem to prove that the sample mean $\bar{X}$ and the sample variance $S^2$ of a normal random sample are independent.
+
+Let $X_1, \dots, X_n \sim N(\mu, \sigma^2)$, with $\sigma^2$ assumed known. 
+1. **Complete Sufficiency**: The Normal family is a 1-parameter exponential family with parameter $\mu$. The statistic $T(X) = \bar{X}$ is a complete sufficient statistic for $\mu$.
+2. **Ancillarity**: The sample variance is:
+   $$S^2 = \frac{1}{n-1} \sum_{i=1}^n (X_i - \bar{X})^2 = \frac{1}{n-1} \sum_{i=1}^n \left( (X_i - \mu) - (\bar{X} - \mu) \right)^2$$
+   Let $Z_i = \frac{X_i - \mu}{\sigma} \sim N(0, 1)$. Then:
+   $$S^2 = \frac{\sigma^2}{n-1} \sum_{i=1}^n (Z_i - \bar{Z})^2$$
+   The joint distribution of the standard normal vector $\mathbf{Z} = (Z_1, \dots, Z_n)'$ does not depend on $\mu$. Thus, the distribution of $S^2$ (which is a function only of $\mathbf{Z}$) does not depend on $\mu$. Therefore, $S^2$ is an ancillary statistic with respect to the parameter $\mu$.
+3. **Conclusion**: By Basu's Theorem, the complete sufficient statistic $\bar{X}$ and the ancillary statistic $S^2$ are independent. (Since this independence is a property of the joint distribution of $\bar{X}$ and $S^2$, it holds even if $\sigma^2$ is unknown).
+
+---
+
+## Interchangeable R and Python Implementations
+
+We simulate standard normal draws and compute the correlation between $\bar{X}$ and $S^2$ to empirically support their independence.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(42)
+n_sim <- 5000
+n_sample <- 10
+
+# Generate normal matrix
+samples <- matrix(rnorm(n_sim * n_sample, mean = 5, sd = 2), ncol = n_sample)
+
+# Compute means and variances
+sample_means <- apply(samples, 1, mean)
+sample_vars <- apply(samples, 1, var)
+
+# Compute correlation
+correlation <- cor(sample_means, sample_vars)
+cat("Correlation between sample mean and variance:", correlation, "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(42)
+n_sim = 5000
+n_sample = 10
+
+# Generate normal matrix
+samples = np.random.normal(loc=5, scale=2, size=(n_sim, n_sample))
+
+# Compute means and variances
+sample_means = np.mean(samples, axis=1)
+sample_vars = np.var(samples, axis=1, ddof=1)
+
+# Compute correlation
+correlation = np.corrcoef(sample_means, sample_vars)[0, 1]
+print(f"Correlation between sample mean and variance: {correlation:.4f}")
+```
+:::
+
+## References
+
+- Casella, G., & Berger, R. L. (2002). *Statistical Inference* (2nd ed.). Duxbury.
+- Hogg, R. V., McKean, J. W., & Craig, A. T. (2019). *Introduction to Mathematical Statistics* (8th ed.). Pearson.
+- Basu, D. (1955). On statistics independent of a complete sufficient statistic. *Sankhyā: The Indian Journal of Statistics*, 15(4), 377-380.
+

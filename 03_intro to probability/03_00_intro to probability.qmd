@@ -1,0 +1,72 @@
+# Introduction to Probability
+
+Probability is the mathematical foundation of statistics. While statistics involves analyzing data to make inferences about a population, probability allows us to calculate the likelihood of different outcomes occurring given a known population or process.
+
+In this chapter, we will cover the foundational concepts of probability and explore common probability distributions, which are essential for statistical modeling and hypothesis testing.
+
+## Measure-Theoretic Foundations
+
+Modern probability theory is formalized using measure theory, which was established by Andrey Kolmogorov in 1933. This framework provides the mathematical rigor needed to analyze complex events and continuous processes without running into classical paradoxes.
+
+### The Probability Space
+
+The foundation of measure-theoretic probability is the **probability space**, denoted by the triplet $(\Omega, \mathcal{F}, P)$:
+
+1. **Sample Space ($\Omega$):** The set of all possible outcomes of a random experiment.
+2. **$\sigma$-Field ($\mathcal{F}$):** A collection of subsets of $\Omega$ (called events) that is mathematically closed. A collection of subsets $\mathcal{F}$ of $\Omega$ is a $\sigma$-field if it satisfies the following axioms:
+   - **Non-emptiness:** $\emptyset \in \mathcal{F}$ (and consequently $\Omega \in \mathcal{F}$).
+   - **Closure under complementation:** If $A \in \mathcal{F}$, then $A^c = \Omega \setminus A \in \mathcal{F}$.
+   - **Closure under countable unions:** If $A_1, A_2, A_3, \dots \in \mathcal{F}$, then $\bigcup_{i=1}^{\infty} A_i \in \mathcal{F}$.
+3. **Probability Measure ($P$):** A mapping $P: \mathcal{F} \to [0, 1]$ that assigns a probability to each event in the $\sigma$-field. It must satisfy Kolmogorov's axioms:
+   - **Non-negativity:** $P(A) \ge 0$ for all $A \in \mathcal{F}$.
+   - **Unit Measure:** $P(\Omega) = 1$.
+   - **Countable Additivity ($\sigma$-additivity):** For any sequence of pairwise disjoint events $A_1, A_2, \dots \in \mathcal{F}$ (where $A_i \cap A_j = \emptyset$ for $i \ne j$):
+     $$P\left( \bigcup_{i=1}^{\infty} A_i \right) = \sum_{i=1}^{\infty} P(A_i)$$
+
+### Measurable Functions and Random Variables
+
+Rather than working directly with abstract sample points $\omega \in \Omega$, we map them to real numbers. A **random variable** $X$ is a **measurable function** mapping the probability space $(\Omega, \mathcal{F}, P)$ to the measurable space $(\mathbb{R}, \mathcal{B}(\mathbb{R}))$, where $\mathcal{B}(\mathbb{R})$ is the Borel $\sigma$-field on the real line:
+
+$$X: \Omega \to \mathbb{R}$$
+
+For $X$ to be a valid random variable, the pre-image of any Borel set $B \in \mathcal{B}(\mathbb{R})$ must be an event in the $\sigma$-field $\mathcal{F}$:
+
+$$X^{-1}(B) = \{\omega \in \Omega : X(\omega) \in B\} \in \mathcal{F}$$
+
+This measurability condition guarantees that we can assign a probability to statements like $P(X \in B) = P(X^{-1}(B))$.
+
+## Cumulative Distribution Function (CDF)
+
+Every random variable $X$ induces a probability distribution on $(\mathbb{R}, \mathcal{B}(\mathbb{R}))$. This distribution is completely characterized by the **Cumulative Distribution Function (CDF)**, defined as:
+
+$$F_X(x) = P(X \le x) = P(\{\omega \in \Omega : X(\omega) \le x\})$$
+
+A valid CDF $F(x)$ satisfies the following properties:
+1. **Monotonicity:** If $x_1 < x_2$, then $F(x_1) \le F(x_2)$.
+2. **Limits:** $\lim_{x \to -\infty} F(x) = 0$ and $\lim_{x \to \infty} F(x) = 1$.
+3. **Right-continuity:** For all $x \in \mathbb{R}$, $\lim_{t \to x^+} F(t) = F(x)$.
+
+## PMF and PDF as Radon-Nikodym Derivatives
+
+Under the measure-theoretic view, the Probability Mass Function (PMF) and Probability Density Function (PDF) are representations of the probability distribution of $X$ relative to a reference measure:
+
+1. **Discrete Random Variables:** The range of $X$ is countable. The probability distribution is dominated by the **counting measure** $\nu$. The **Probability Mass Function (PMF)** $p(x) = P(X = x)$ is the Radon-Nikodym derivative of the probability measure $P_X$ with respect to the counting measure:
+   $$p(x) = \frac{d P_X}{d\nu}(x)$$
+2. **Continuous Random Variables:** The range of $X$ is uncountable, and the CDF $F(x)$ is absolutely continuous. The **Probability Density Function (PDF)** $f(x)$ is the Radon-Nikodym derivative of $P_X$ with respect to the **Lebesgue measure** $\lambda$:
+   $$f(x) = \frac{d P_X}{d\lambda}(x)$$
+   This implies that for any Borel set $B$, $P(X \in B) = \int_B f(x) d\lambda(x) = \int_B f(x) dx$.
+
+## Chapter Outline
+
+The topics covered in this part are:
+
+1. [Discrete Probability Distributions](03_01_discrete probability.qmd) (Binomial, Poisson, etc.)
+2. [Continuous Probability Distributions](03_02_continuous probability.qmd) (Normal, Exponential, Uniform, etc.)
+3. [Moments and Expectation](03_03_moments and expectation.qmd) (Expectation, Variance, Inequalities)
+4. [Parameter Estimation](03_04_parameter estimation.qmd) (MoM, MLE)
+5. [Relationships Between Distributions](03_05_distribution relationships.qmd) (CLT, LLN, MGF)
+
+## References
+
+- Olav Kallenberg. *Foundations of Modern Probability*.
+

@@ -1,0 +1,130 @@
+# Introduction to Spatio-Temporal Modeling
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## 1. Introduction
+
+Spatial data analysis extends traditional statistical methods by incorporating geographical locations. When time is introduced, the data becomes spatio-temporal, characterized by coordinates $(s, t)$ where $s \in \mathcal{S}$ represents space and $t \in \mathcal{T}$ represents time.
+
+Spatio-temporal data poses unique challenges because observations are typically dependent across both dimensions. According to Tobler's First Law of Geography, "Everything is related to everything else, but near things are more related than distant things." In the spatio-temporal context, this translates to both spatial proximity and temporal proximity driving the correlation structure.
+
+## 2. Mathematical Foundation
+
+Let $Y(s, t)$ represent a random variable observed at spatial location $s$ and time $t$. A general spatio-temporal model can be written as:
+
+$$ Y(s, t) = \mu(s, t) + Z(s, t) + \epsilon(s, t) $$
+
+Where:
+- $\mu(s, t)$ is the deterministic mean structure (trend or fixed effects).
+- $Z(s, t)$ is a spatio-temporal random process that models the dependency.
+- $\epsilon(s, t)$ is an independent error term (nugget effect), typically $\epsilon \sim N(0, \sigma^2_e)$.
+
+### Separable vs. Non-Separable Covariance
+
+The core of spatio-temporal modeling lies in specifying the covariance structure of $Z(s, t)$, $C(s, s', t, t') = \text{Cov}(Z(s, t), Z(s', t'))$. 
+
+If the process is stationary, the covariance only depends on the spatial distance $h = \|s - s'\|$ and the time lag $u = |t - t'|$:
+
+$$ C(h, u) = \text{Cov}(Z(s, t), Z(s+h, t+u)) $$
+
+A covariance function is **separable** if it can be factored into a purely spatial covariance $C_S(h)$ and a purely temporal covariance $C_T(u)$:
+
+$$ C(h, u) = C_S(h) \times C_T(u) $$
+
+This formulation simplifies computation significantly but assumes that the spatial correlation structure does not change over time, which is often unrealistic. A **non-separable** covariance function allows for complex space-time interactions.
+
+### Step-by-Step Calculation: Separable Covariance Matrix
+
+Consider 2 locations ($s_1, s_2$) and 2 time points ($t_1, t_2$).
+Let spatial covariance be $\Sigma_S = \begin{bmatrix} 1 & \rho_S \\ \rho_S & 1 \end{bmatrix}$ and temporal covariance be $\Sigma_T = \begin{bmatrix} 1 & \rho_T \\ \rho_T & 1 \end{bmatrix}$.
+
+The joint covariance matrix $\Sigma$ for the 4 observations $(s_1,t_1), (s_2,t_1), (s_1,t_2), (s_2,t_2)$ using the Kronecker product ($\Sigma_T \otimes \Sigma_S$) is:
+
+$$ 
+\Sigma = \begin{bmatrix} 1 & \rho_T \\ \rho_T & 1 \end{bmatrix} \otimes \begin{bmatrix} 1 & \rho_S \\ \rho_S & 1 \end{bmatrix} = \begin{bmatrix} 1 & \rho_S & \rho_T & \rho_S \rho_T \\ \rho_S & 1 & \rho_S \rho_T & \rho_T \\ \rho_T & \rho_S \rho_T & 1 & \rho_S \\ \rho_S \rho_T & \rho_T & \rho_S & 1 \end{bmatrix}
+$$
+
+## 3. Simulating Spatio-Temporal Data
+
+Let's simulate a simple spatio-temporal process with a separable covariance structure. We will generate coordinates, compute the covariance matrix, and sample from a Multivariate Normal Distribution.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r, message=FALSE, warning=FALSE}
+library(MASS)
+
+# 1. Define space and time points
+set.seed(42)
+s <- 1:3 # Spatial locations
+t <- 1:4 # Time points
+
+# 2. Define spatial and temporal correlation matrices (AR1 structure)
+rho_s <- 0.7
+rho_t <- 0.8
+
+Sigma_s <- rho_s^abs(outer(s, s, "-"))
+Sigma_t <- rho_t^abs(outer(t, t, "-"))
+
+# 3. Create full separable covariance matrix using Kronecker product
+Sigma_st <- kronecker(Sigma_t, Sigma_s)
+
+# 4. Simulate the process (mean 0)
+n_obs <- length(s) * length(t)
+Y <- mvrnorm(1, mu = rep(0, n_obs), Sigma = Sigma_st)
+
+# Format into a data frame
+df <- expand.grid(Space = s, Time = t)
+df$Value <- Y
+head(df)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+
+np.random.seed(42)
+
+# 1. Define space and time points
+s = np.arange(1, 4) # Spatial locations
+t = np.arange(1, 5) # Time points
+
+# 2. Define spatial and temporal correlation matrices (AR1 structure)
+rho_s = 0.7
+rho_t = 0.8
+
+Sigma_s = rho_s ** np.abs(np.subtract.outer(s, s))
+Sigma_t = rho_t ** np.abs(np.subtract.outer(t, t))
+
+# 3. Create full separable covariance matrix using Kronecker product
+Sigma_st = np.kron(Sigma_t, Sigma_s)
+
+# 4. Simulate the process (mean 0)
+n_obs = len(s) * len(t)
+Y = np.random.multivariate_normal(mean=np.zeros(n_obs), cov=Sigma_st)
+
+# Format into a DataFrame
+# np.meshgrid creates combinations, we flatten them
+S_grid, T_grid = np.meshgrid(s, t)
+df = pd.DataFrame({
+    'Space': S_grid.flatten(),
+    'Time': T_grid.flatten(),
+    'Value': Y
+})
+print(df.head())
+```
+:::
+
+## References
+
+- Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns: Methodology and Applications with R*.
+- Robert Haining. *Spatial Data Analysis: Theory and Practice*.
+- A. Stewart Fotheringham, Chris Brunsdon, Martin Charlton. *Geographically Weighted Regression*.

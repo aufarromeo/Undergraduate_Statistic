@@ -1,0 +1,189 @@
+# Matching and Propensity Scores
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+When unconfoundedness holds, we can estimate causal effects by adjusting for the covariates $X$. However, when $X$ is high-dimensional, matching directly on $X$ is difficult due to the curse of dimensionality. Rosenbaum and Rubin (1983) proposed the propensity score to reduce covariate adjustment to a one-dimensional problem.
+
+---
+
+## Mathematical Foundation
+
+### 1. Propensity Score Balancing Property
+The propensity score is defined as the conditional probability of treatment assignment given covariates:
+$$ e(X) = \mathbb{P}(D=1 | X) $$
+
+**Theorem (Balancing Property)**: Covariates $X$ are conditionally independent of treatment $D$ given the propensity score:
+$$ X \perp \!\! \perp D | e(X) $$
+
+**Proof**:
+We show that $\mathbb{P}(D=1 | X, e(X)) = \mathbb{P}(D=1 | e(X))$.
+Since $e(X)$ is a deterministic function of $X$:
+$$ \mathbb{P}(D=1 | X, e(X)) = \mathbb{P}(D=1 | X) = e(X) $$
+By the law of iterated expectations, the conditional probability of $D=1$ given $e(X)$ is:
+$$ \mathbb{P}(D=1 | e(X)) = \mathbb{E}[D | e(X)] = \mathbb{E}[\mathbb{E}[D|X] | e(X)] = \mathbb{E}[e(X) | e(X)] = e(X) $$
+Since $\mathbb{P}(D=1 | X, e(X)) = \mathbb{P}(D=1 | e(X)) = e(X)$, it follows that conditioning on the propensity score balances the covariates.
+
+---
+
+### 2. Inverse Probability Weighting (IPW) Derivation
+The IPW estimator weights observations to construct a pseudo-population where treatment is independent of covariates.
+
+**Proof for ATE:**
+We want to show that $\mathbb{E}\left[ \frac{D_i Y_i}{e(X_i)} \right] = \mathbb{E}[Y_i(1)]$ and $\mathbb{E}\left[ \frac{(1 - D_i) Y_i}{1 - e(X_i)} \right] = \mathbb{E}[Y_i(0)]$.
+By the law of iterated expectations:
+$$ \mathbb{E}\left[ \frac{D_i Y_i}{e(X_i)} \right] = \mathbb{E}\left[ \mathbb{E}\left[ \frac{D_i Y_i}{e(X_i)} \middle| X_i \right] \right] $$
+Substituting the observed outcome $Y_i = D_i Y_i(1) + (1-D_i) Y_i(0)$:
+$$ = \mathbb{E}\left[ \frac{\mathbb{E}[D_i Y_i(1) | X_i]}{e(X_i)} \right] $$
+By unconfoundedness ($Y(1) \perp \!\! \perp D | X$):
+$$ = \mathbb{E}\left[ \frac{\mathbb{E}[D_i | X_i] \mathbb{E}[Y_i(1) | X_i]}{e(X_i)} \right] $$
+Since $\mathbb{E}[D_i | X_i] = e(X_i)$:
+$$ = \mathbb{E}\left[ \frac{e(X_i) \mathbb{E}[Y_i(1) | X_i]}{e(X_i)} \right] = \mathbb{E}[\mathbb{E}[Y_i(1) | X_i]] = \mathbb{E}[Y_i(1)] $$
+Using a symmetric derivation:
+$$ \mathbb{E}\left[ \frac{(1 - D_i) Y_i}{1 - e(X_i)} \right] = \mathbb{E}[Y_i(0)] $$
+Thus, the ATE can be estimated via IPW as:
+$$ \widehat{\text{ATE}}_{\text{IPW}} = \frac{1}{n} \sum_{i=1}^n \left( \frac{D_i Y_i}{\hat{e}(X_i)} - \frac{(1 - D_i) Y_i}{1 - \hat{e}(X_i)} \right) $$
+
+**Proof for ATT:**
+The IPW weights for estimating the ATT are:
+$$ \widehat{\text{ATT}}_{\text{IPW}} = \frac{1}{n_1} \sum_{i=1}^n \left( D_i Y_i - \frac{(1 - D_i) \hat{e}(X_i) Y_i}{1 - \hat{e}(X_i)} \right) $$
+where $n_1 = \sum D_i$ is the number of treated units.
+To prove consistency, we show that the expectation of the second term is $\mathbb{E}[Y(0) | D=1]$ when scaled:
+$$ \mathbb{E}\left[ \frac{(1-D) e(X) Y}{1-e(X)} \right] = \mathbb{E}\left[ \mathbb{E}\left[ \frac{(1-D) e(X) Y(0)}{1-e(X)} \middle| X \right] \right] $$
+$$ = \mathbb{E}\left[ \frac{e(X) Y(0)}{1-e(X)} \mathbb{E}[1-D | X] \right] = \mathbb{E}\left[ \frac{e(X) Y(0)}{1-e(X)} (1-e(X)) \right] = \mathbb{E}[e(X) Y(0)] $$
+By Bayes' rule:
+$$ \mathbb{E}[e(X) Y(0)] = \mathbb{E}[D] \cdot \mathbb{E}[Y(0) | D=1] $$
+Thus:
+$$ \mathbb{E}\left[ D Y - \frac{(1-D) e(X) Y}{1-e(X)} \right] = \mathbb{E}[D] \left( \mathbb{E}[Y(1) | D=1] - \mathbb{E}[Y(0) | D=1] \right) = \mathbb{P}(D=1) \cdot \text{ATT} $$
+Dividing by $\mathbb{E}[D]$ gives the ATT.
+
+---
+
+### 3. Propensity Score Matching (PSM)
+PSM constructs matched pairs of treated and control units based on their propensity score.
+- **Nearest Neighbor**: For each treated unit $i$, choose control unit $j$ with the minimum $|e(X_i) - e(X_j)|$.
+- **Caliper Matching**: Restricts the nearest neighbor search within a maximum distance $\delta$ (caliper) to avoid poor matches.
+- **Common Support**: The analysis must be restricted to the area of overlap in propensity scores between treated and control groups:
+  $$ \text{Support}_{\text{Treated}} \cap \text{Support}_{\text{Control}} $$
+
+---
+
+## Implementations
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(dplyr)
+library(MatchIt)
+
+# 1. Simulate confounded data
+set.seed(42)
+n <- 1000
+X <- rnorm(n)
+e_x <- 1 / (1 + exp(-X))
+D <- rbinom(n, 1, e_x)
+Y0 <- 2 * X + rnorm(n)
+Y1 <- Y0 + 5 # True ATE is 5
+Y <- D * Y1 + (1 - D) * Y0
+
+df <- data.frame(Y, D, X)
+
+# 2. Propensity Score Estimation
+ps_model <- glm(D ~ X, data = df, family = binomial)
+df$ps <- predict(ps_model, type = "response")
+
+# 3. Propensity Score Matching (PSM) via MatchIt
+match_mod <- matchit(D ~ X, data = df, method = "nearest")
+df_matched <- match.data(match_mod)
+
+# Estimate ATT after matching
+att_psm <- lm(Y ~ D, data = df_matched, weights = weights)
+print("PSM (MatchIt) ATT Estimate:")
+print(summary(att_psm)$coefficients["D", ])
+
+# 4. Inverse Probability Weighting (IPW)
+df <- df |> mutate(
+  w_ate = D / ps + (1 - D) / (1 - ps),
+  w_att = D + (1 - D) * ps / (1 - ps)
+)
+
+ate_ipw <- with(df, sum(D * Y * w_ate) / sum(D * w_ate) - sum((1 - D) * Y * w_ate) / sum((1 - D) * w_ate))
+att_ipw <- with(df, sum(D * Y * w_att) / sum(D * w_att) - sum((1 - D) * Y * w_att) / sum((1 - D) * w_att))
+
+print(paste("IPW Estimated ATE (Normalized):", round(ate_ipw, 3)))
+print(paste("IPW Estimated ATT (Normalized):", round(att_att <- att_ipw, 3)))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from scipy.special import expit
+
+np.random.seed(42)
+n = 1000
+X = np.random.normal(size=n)
+e_x = expit(X)
+D = np.random.binomial(1, e_x)
+Y0 = 2 * X + np.random.normal(size=n)
+Y1 = Y0 + 5 # True ATE is 5
+Y = D * Y1 + (1 - D) * Y0
+
+df = pd.DataFrame({'Y': Y, 'D': D, 'X': X})
+
+# 1. Estimate propensity scores
+X_sm = sm.add_constant(df['X'])
+ps_model = sm.Logit(df['D'], X_sm).fit(disp=False)
+df['ps'] = ps_model.predict(X_sm)
+
+# 2. Manual Nearest-Neighbor Matching
+treated = df[df['D'] == 1].copy()
+control = df[df['D'] == 0].copy()
+
+matched_control_indices = []
+for ps in treated['ps']:
+    # Find nearest control unit index
+    idx = (control['ps'] - ps).abs().idxmin()
+    matched_control_indices.append(idx)
+
+matched_control = control.loc[matched_control_indices]
+# Combine matched treated and control
+matched_df = pd.concat([treated, matched_control])
+
+# Estimate ATT on matched data
+X_matched = sm.add_constant(matched_df['D'])
+matched_mod = sm.OLS(matched_df['Y'], X_matched).fit()
+print("Manual PSM ATT Estimate:")
+print(matched_mod.summary())
+
+# 3. Inverse Probability Weighting (IPW)
+df['w_ate'] = df['D'] / df['ps'] + (1 - df['D']) / (1 - df['ps'])
+df['w_att'] = df['D'] + (1 - df['D']) * df['ps'] / (1 - df['ps'])
+
+# Normalized (Hajek) IPW estimators
+ate_ipw = (np.sum(df['D'] * df['Y'] * df['w_ate']) / np.sum(df['D'] * df['w_ate']) -
+           np.sum((1 - df['D']) * df['Y'] * df['w_ate']) / np.sum((1 - df['D']) * df['w_ate']))
+
+att_ipw = (np.sum(df['D'] * df['Y'] * df['w_att']) / np.sum(df['D'] * df['w_att']) -
+           np.sum((1 - df['D']) * df['Y'] * df['w_att']) / np.sum((1 - df['D']) * df['w_att']))
+
+print(f"IPW Estimated ATE: {ate_ipw:.3f}")
+print(f"IPW Estimated ATT: {att_ipw:.3f}")
+```
+:::
+
+---
+
+## References
+
+- Rosenbaum, Paul R., and Donald B. Rubin. *The central role of the propensity score in observational studies for causal effects*. Biometrika 70, no. 1 (1983): 41-55.
+- Scott Cunningham. *Causal Inference: The Mixtape*.
+- Victor Chernozhukov, Christian Hansen, Nathan Kallus, Martin Spindler, Vasilis Syrgkanis. *Applied Causal Inference Powered by ML and AI*.
+- Stefan Wager. *Causal Inference: A Statistical Learning Approach*.

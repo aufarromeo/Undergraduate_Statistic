@@ -1,0 +1,127 @@
+
+# Process Capability
+
+Process capability refers to the uniformity of the process. Variability in a process is a measure of its uniformity. Process capability analysis determines whether a process is capable of producing output that meets given specifications.
+
+We define specification limits provided by management or engineering:
+- USL: Upper Specification Limit
+- LSL: Lower Specification Limit
+
+## Theoretical Intuition and Mathematics
+
+Process capability analysis measures the ability of a process to produce items that conform to design specifications. We assume the quality characteristic $X$ is normally distributed: $X \sim N(\mu, \sigma^2)$.
+
+Let $USL$ and $LSL$ represent the Upper and Lower Specification Limits, respectively. The target value is $T$, and the midpoint of the specification limits is:
+$$Midpoint = \frac{USL + LSL}{2}$$
+
+### Capability Indices
+
+#### 1. $C_p$ (Process Capability Ratio)
+The $C_p$ index measures the *potential* capability of a process, assuming the process mean is perfectly centered at the midpoint of the specifications. It compares the allowable specification width to the natural process variation (which spans $6\sigma$):
+$$C_p = \frac{USL - LSL}{6\sigma}$$
+
+#### 2. $C_{pk}$ (Actual Process Capability)
+Since real-world processes are rarely perfectly centered, the $C_{pk}$ index adjusts for off-centering by considering the distance from the process mean $\mu$ to the nearest specification limit:
+$$C_{pk} = \min \left( \frac{USL - \mu}{3\sigma}, \frac{\mu - LSL}{3\sigma} \right)$$
+
+We can express $C_{pk}$ as a function of $C_p$ and an off-centering parameter $k$:
+$$C_{pk} = C_p (1 - k)$$
+where $k$ represents the ratio of the process mean deviation from the midpoint to half the specification width:
+$$k = \frac{\left| \mu - \frac{USL + LSL}{2} \right|}{\frac{USL - LSL}{2}}$$
+If the process mean is centered, $k = 0$ and $C_{pk} = C_p$. If the process mean drifts to either specification limit, $k = 1$ and $C_{pk} = 0$.
+
+#### 3. $C_{pm}$ (Taguchi Capability Index)
+The Taguchi index $C_{pm}$ penalizes deviations from the target $T$, regardless of whether the target matches the midpoint of the specification limits. It uses the root mean square deviation $\tau$ from the target:
+$$C_{pm} = \frac{USL - LSL}{6\tau} \quad \text{where} \quad \tau = \sqrt{E[(X - T)^2]} = \sqrt{\sigma^2 + (\mu - T)^2}$$
+We can rewrite $C_{pm}$ in terms of $C_p$ (assuming $T$ is the midpoint):
+$$C_{pm} = \frac{C_p}{\sqrt{1 + \left(\frac{\mu - T}{\sigma}\right)^2}}$$
+
+---
+
+### Step-by-Step Manual Calculation
+
+Suppose a manufacturing process has specifications of $50 \pm 12$ (so $LSL = 38$, $USL = 62$, and the target $T = 50$). Historical samples estimate the process parameters as:
+*   Process Mean ($\mu$) = $47.0$
+*   Process Standard Deviation ($\sigma$) = $2.0$
+
+Let's compute $C_p$, $C_{pk}$ (both directly and via $k$), and $C_{pm}$ step-by-step:
+
+#### Step 1: Calculate $C_p$
+$$C_p = \frac{62 - 38}{6 \times 2.0} = \frac{24}{12.0} = 2.0$$
+*Interpretation:* If centered, the process capability is excellent ($C_p \ge 1.33$ is standard capability, and $C_p \ge 2.0$ represents Six Sigma level capability).
+
+#### Step 2: Calculate $C_{pk}$
+*   **Direct Method:**
+    $$\text{Upper Limit Capability} = \frac{USL - \mu}{3\sigma} = \frac{62 - 47}{3 \times 2.0} = \frac{15}{6.0} = 2.50$$
+    $$\text{Lower Limit Capability} = \frac{\mu - LSL}{3\sigma} = \frac{47 - 38}{3 \times 2.0} = \frac{9}{6.0} = 1.50$$
+    $$C_{pk} = \min(2.50, 1.50) = 1.50$$
+*   **Via Off-Centering Coefficient $k$:**
+    $$k = \frac{|47.0 - 50.0|}{\frac{62 - 38}{2}} = \frac{3.0}{12.0} = 0.25$$
+    $$C_{pk} = C_p (1 - k) = 2.0 \times (1 - 0.25) = 1.50$$
+
+#### Step 3: Calculate $C_{pm}$
+*   **Direct Method:**
+    $$\tau = \sqrt{2.0^2 + (47.0 - 50.0)^2} = \sqrt{4.0 + 9.0} = \sqrt{13.0} \approx 3.6056$$
+    $$C_{pm} = \frac{62 - 38}{6 \times 3.6056} = \frac{24}{21.6333} \approx 1.109$$
+*   **Via $C_p$ Formula:**
+    $$C_{pm} = \frac{C_p}{\sqrt{1 + \left(\frac{47.0 - 50.0}{2.0}\right)^2}} = \frac{2.0}{\sqrt{1 + 2.25}} = \frac{2.0}{\sqrt{3.25}} = \frac{2.0}{1.8028} \approx 1.109$$
+
+---
+
+## Implementation
+
+Suppose we have a process with a specification of $50 \pm 5$ (i.e., $LSL = 45$, $USL = 55$). We sample 100 items from the process.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+```{r}
+library(qcc)
+
+set.seed(789)
+# Data from a slightly off-center process
+process_data <- rnorm(100, mean = 51, sd = 1.2)
+
+USL <- 55
+LSL <- 45
+
+# Using the qcc package process.capability function
+# First, create a qcc object for individual observations
+q <- qcc(process_data, type = "xbar.one", plot = FALSE)
+process.capability(q, spec.limits = c(LSL, USL))
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(789)
+process_data = np.random.normal(loc=51, scale=1.2, size=100)
+
+USL = 55
+LSL = 45
+
+mu_hat = np.mean(process_data)
+sigma_hat = np.std(process_data, ddof=1)
+
+Cp = (USL - LSL) / (6 * sigma_hat)
+Cpk_upper = (USL - mu_hat) / (3 * sigma_hat)
+Cpk_lower = (mu_hat - LSL) / (3 * sigma_hat)
+Cpk = min(Cpk_upper, Cpk_lower)
+
+print(f"Process Mean: {mu_hat:.3f}")
+print(f"Process Std Dev: {sigma_hat:.3f}")
+print(f"Cp : {Cp:.3f}")
+print(f"Cpk: {Cpk:.3f}")
+```
+:::
+
+## References
+
+- Douglas C. Montgomery. *Introduction to Statistical Quality Control (Eighth Edition)*.

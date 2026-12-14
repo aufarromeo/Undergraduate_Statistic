@@ -1,0 +1,224 @@
+
+# Spatial Point Patterns
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematics
+
+A spatial point pattern is a dataset consisting of a set of coordinate
+locations $\mathbf{x}_1, \dots, \mathbf{x}_n$ within a bounded spatial
+domain $W \subset \mathbb{R}^2$. The primary analytical goal is to
+evaluate the spatial distribution of these events—specifically, whether
+they are randomly dispersed, clustered (indicating aggregation or
+attraction), or regular/dispersed (indicating spatial inhibition).
+
+### Complete Spatial Randomness (CSR) and the Homogeneous Poisson Process
+
+The baseline model for point patterns is Complete Spatial Randomness
+(CSR), represented mathematically by a Homogeneous Poisson Point
+Process. A spatial point process $\mathbf{X}$ on $W$ is a homogeneous
+Poisson process with intensity constant $\lambda > 0$ if:
+
+1. For any
+subregion $A \subset W$, the number of events $N(A)$ follows a Poisson
+distribution with mean $\lambda |A|$, where $|A|$ represents the area of
+$A$: $$
+   P(N(A) = k) = \frac{e^{-\lambda |A|} (\lambda |A|)^k}{k!}, \quad k = 0, 1, 2, \dots
+   $$ 2. For any disjoint subregions $A_1, \dots, A_m \subset W$, the
+random variables $N(A_1), \dots, N(A_m)$ are mutually independent.
+
+### Inhomogeneous Poisson Point Process
+
+In real-world applications, intensity varies across space due to
+environmental covariates. The intensity is modeled as a function of
+space, $\lambda(u)$ at location $u \in W$. Under an inhomogeneous
+Poisson process: $$
+P(N(A) = k) = \frac{e^{-\Lambda(A)} \left(\Lambda(A)\right)^k}{k!}
+$$ where the integrated intensity is: $$
+\Lambda(A) = \int_A \lambda(u) \, du
+$$
+
+------------------------------------------------------------------------
+
+### First-Order and Second-Order Properties
+
+#### 1. Quadrat Count Test (First-Order Analysis)
+
+The quadrat test evaluates first-order intensity homogeneity. We
+partition $W$ into $M$ non-overlapping quadrats $B_1, \dots, B_M$ of
+equal area $|B|$. - **Null Hypothesis (**$H_0$): The process is
+homogeneous (CSR), meaning $\lambda(u) = \lambda_0$. - **Test
+Statistic:** Pearson's $\chi^2$ goodness-of-fit statistic: $$
+  \chi^2 = \sum_{j=1}^M \frac{\left(N(B_j) - E_j\right)^2}{E_j}
+  $$ where $E_j = \frac{n}{M}$ is the expected number of points per
+quadrat under $H_0$, and $n = \sum N(B_j)$ is the total observed points.
+Under $H_0$, $\chi^2$ asymptotically follows a chi-squared distribution
+with $M - 1$ degrees of freedom ($\chi^2 \sim \chi^2_{M-1}$).
+
+#### 2. Kernel Density Estimation (KDE)
+
+To estimate the spatially varying intensity $\lambda(u)$
+non-parametrically, we use Kernel Density Estimation: $$
+\hat{\lambda}(u) = \frac{1}{e(u)} \sum_{i=1}^n k_b(u - \mathbf{x}_i)
+$$ where: -
+$k_b(w) = \frac{1}{2\pi b^2} \exp\left(-\frac{\|w\|^2}{2b^2}\right)$ is
+a bivariate Gaussian kernel with bandwidth $b$. -
+$e(u) = \int_W k_b(w - u) \, dw$ is the edge-correction factor (e.g.,
+Diggle's edge correction) which compensates for the loss of kernel
+density mass near the boundaries of the window $W$.
+
+#### 3. Ripley's $K$-Function and Besag's $L$-Function (Second-Order Analysis)
+
+Ripley's $K$-function measures second-order properties by examining the
+number of events within a distance $r$ of a typical event: $$
+K(r) = \frac{1}{\lambda} \mathbb{E}\left[\text{number of extra events within distance } r \text{ of a randomly chosen event}\right]
+$$ An edge-corrected estimator for $K(r)$ is: $$
+\hat{K}(r) = \frac{|W|}{n(n-1)} \sum_{i=1}^n \sum_{j \neq i} \mathbb{I}(d_{ij} \leq r) \cdot w(\mathbf{x}_i, \mathbf{x}_j)
+$$ where $d_{ij} = \|\mathbf{x}_i - \mathbf{x}_j\|$ is the Euclidean
+distance, and $w(\mathbf{x}_i, \mathbf{x}_j)$ is Ripley's isotropic edge
+correction (the proportion of the circumference of a circle centered at
+$\mathbf{x}_i$ with radius $d_{ij}$ that falls within the boundary
+window $W$).
+
+Under CSR: $$
+K(r) = \pi r^2
+$$ To stabilize variance and linearize the relationship, Besag
+introduced the $L$-function: $$
+L(r) = \sqrt{\frac{K(r)}{\pi}}
+$$ - Under CSR, $L(r) = r$. - If $L(r) > r$, the pattern exhibits
+**clustering** at scale $r$. - If $L(r) < r$, the pattern exhibits
+**dispersion/regularity** (inhibition) at scale $r$.
+
+------------------------------------------------------------------------
+
+### Step-by-Step Manual Calculation of the Quadrat Test
+
+Let's perform a manual quadrat analysis on a square grid window. Suppose
+we divide a $10 \times 10$ unit area ($W$) into $M = 4$ equal quadrant
+blocks (quadrats $B_1, B_2, B_3, B_4$, each of size $5 \times 5$, hence
+$|B_j| = 25$).
+
+We observe a total of $n = 20$ points, with counts:
+
+- $N(B_1) = 8$ -
+$N(B_2) = 2$ - $N(B_3) = 7$ - $N(B_4) = 3$
+
+1.  **Calculate the expected count under homogeneous CSR (**$E_j$): $$
+    E_j = \frac{n}{M} = \frac{20}{4} = 5.0
+    $$
+
+2.  **Compute Pearson's** $\chi^2$ statistic: $$
+    \chi^2 = \sum_{j=1}^4 \frac{\left(N(B_j) - E_j\right)^2}{E_j} = \frac{(8-5)^2}{5} + \frac{(2-5)^2}{5} + \frac{(7-5)^2}{5} + \frac{(3-5)^2}{5}
+    $$ $$
+    \chi^2 = \frac{9}{5} + \frac{9}{5} + \frac{4}{5} + \frac{4}{5} = \frac{26}{5} = 5.20
+    $$
+
+3.  **Inference:** Degrees of freedom $df = M - 1 = 3$. At significance
+    level $\alpha = 0.05$, the critical value from the chi-squared
+    distribution table is $\chi^2_{0.05, 3} = 7.815$. Since our
+    calculated statistic $\chi^2 = 5.20 < 7.815$, we fail to reject the
+    null hypothesis of Complete Spatial Randomness. There is
+    insufficient statistical evidence to suggest that the point process
+    is inhomogeneous at this scale.
+
+------------------------------------------------------------------------
+
+## Implementation
+
+Below is the implementation of homogeneous point pattern simulation,
+quadrat testing, kernel density estimation, and Ripley's $K$-function in
+R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(spatstat)
+
+# Set seed for reproducibility
+set.seed(42)
+
+# 1. Simulate CSR (Homogeneous Poisson Process)
+# Generate points on a unit square with intensity lambda = 80
+csr_points <- rpoispp(lambda = 80)
+
+# 2. Quadrat test
+quad_test <- quadrat.test(csr_points, nx = 3, ny = 3)
+print(quad_test)
+
+# 3. Kernel Density Estimation (KDE) with Diggle's edge correction
+density_map <- density(csr_points, sigma = 0.1, edge = TRUE)
+plot(density_map, main = "Kernel Density Estimation")
+
+# 4. Ripley's K-function and Besag's L-function
+K_est <- Kest(csr_points, correction = "isotropic")
+plot(K_est, main = "Ripley's K-function (Isotropic)")
+
+L_est <- Lest(csr_points, correction = "isotropic")
+plot(L_est, main = "Besag's L-function")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pointpats
+from pointpats import PointPattern, PoissonPointProcess
+from pointpats import distance_statistics
+from scipy import stats
+import matplotlib.pyplot as plt
+
+# Set seed for reproducibility
+np.random.seed(42)
+
+# 1. Simulate CSR (Homogeneous Poisson Process)
+# 80 points on a unit square
+window = pointpats.Window([(0,0), (1,0), (1,1), (0,1)])
+csr = PoissonPointProcess(window=window, n=80, samples=1)
+pts = csr.realizations[0]
+pp = PointPattern(pts)
+
+# 2. Quadrat count test (3x3 grid)
+# Define grid divisions
+grid_x = np.linspace(0, 1, 4)
+grid_y = np.linspace(0, 1, 4)
+counts, _, _ = np.histogram2d(pts[:, 0], pts[:, 1], bins=[grid_x, grid_y])
+counts_flat = counts.flatten()
+
+n_points = len(pts)
+n_quadrats = len(counts_flat)
+expected = n_points / n_quadrats
+
+chi2_stat = np.sum((counts_flat - expected)**2 / expected)
+p_val = 1 - stats.chi2.cdf(chi2_stat, df=n_quadrats - 1)
+
+print(f"Quadrat Test Chi2 Statistic: {chi2_stat:.4f}")
+print(f"P-value: {p_val:.4e}")
+
+# 3. Plot point pattern
+pp.plot()
+plt.title("CSR Point Pattern")
+plt.show()
+
+# 4. Ripley's K-function
+k_res = distance_statistics.k_test(pts, support=20)
+plt.figure()
+plt.plot(k_res.support, k_res.statistic, label="Observed K(r)")
+plt.plot(k_res.support, np.pi * k_res.support**2, 'r--', label="Theoretical CSR")
+plt.legend()
+plt.title("Ripley's K function")
+plt.show()
+```
+:::
+
+## References
+
+-   Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns:
+    Methodology and Applications with R*.
+-   Robert Haining. *Spatial Data Analysis: Theory and Practice*.

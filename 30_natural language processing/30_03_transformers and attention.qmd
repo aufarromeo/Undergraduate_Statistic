@@ -1,0 +1,147 @@
+# Transformers and Attention
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Intuition and Mathematical Foundations
+
+Recurrent Neural Networks process data sequentially, which makes parallelization difficult and long-range dependencies hard to maintain despite LSTMs. The **Transformer** architecture (Vaswani et al., 2017) abandons recurrence entirely in favor of the **Attention Mechanism**, allowing the model to look at all parts of the sequence simultaneously, achieving constant path lengths between any two token positions.
+
+### Self-Attention and Dot-Product Projections
+
+In a self-attention layer, queries, keys, and values are derived from the same input sequence matrix $\mathbf{X} \in \mathbb{R}^{T \times d_{\text{model}}}$, where $T$ is the sequence length and $d_{\text{model}}$ is the hidden dimension.
+
+Specifically, we project the input matrix $\mathbf{X}$ using learned weight matrices $\mathbf{W}^Q, \mathbf{W}^K \in \mathbb{R}^{d_{\text{model}} \times d_k}$ and $\mathbf{W}^V \in \mathbb{R}^{d_{\text{model}} \times d_v}$:
+$$ \mathbf{Q} = \mathbf{X} \mathbf{W}^Q \in \mathbb{R}^{T \times d_k}, \quad \mathbf{K} = \mathbf{X} \mathbf{W}^K \in \mathbb{R}^{T \times d_k}, \quad \mathbf{V} = \mathbf{X} \mathbf{W}^V \in \mathbb{R}^{T \times d_v} $$
+where $d_k$ and $d_v$ are the dimensions of the queries/keys and values respectively.
+
+### Scaled Dot-Product Attention
+
+Given the queries $\mathbf{Q}$, keys $\mathbf{K}$, and values $\mathbf{V}$, the attention context matrix is computed as:
+$$ \text{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \text{softmax}\left(\frac{\mathbf{Q} \mathbf{K}^\top}{\sqrt{d_k}}\right) \mathbf{V} $$
+Here, the term $\frac{1}{\sqrt{d_k}}$ is a scaling factor. Without it, for large values of $d_k$, the dot products grow large in magnitude, pushing the softmax function into regions with extremely small gradients (vanishing gradient problem during backpropagation).
+
+**Manual Step-by-Step Attention Calculation**:
+Let us compute the attention matrix for a sequence with $T=2$ queries, $M=2$ keys/values, and $d_k = d_v = 2$.
+- Let:
+  $$ \mathbf{Q} = \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}, \quad \mathbf{K} = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}, \quad \mathbf{V} = \begin{bmatrix} 2 & -1 \\ 1 & 3 \end{bmatrix} $$
+
+1. **Calculate the Dot-Product Scores**:
+   $$ \mathbf{S} = \mathbf{Q} \mathbf{K}^\top = \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix} \begin{bmatrix} 1 & 0 \\ 1 & 1 \end{bmatrix} = \begin{bmatrix} 1 & 0 \\ 1 & 1 \end{bmatrix} $$
+2. **Apply the Scaling Factor ($\sqrt{d_k} = \sqrt{2} \approx 1.4142$)**:
+   $$ \frac{\mathbf{S}}{\sqrt{d_k}} = \begin{bmatrix} \frac{1}{1.4142} & \frac{0}{1.4142} \\ \frac{1}{1.4142} & \frac{1}{1.4142} \end{bmatrix} \approx \begin{bmatrix} 0.7071 & 0 \\ 0.7071 & 0.7071 \end{bmatrix} $$
+3. **Compute the Softmax along each row**:
+   - **Row 1**: $[0.7071, 0]$
+     - Numerators: $e^{0.7071} \approx 2.0281$, $e^0 = 1.0$
+     - Denominator: $2.0281 + 1.0 = 3.0281$
+     - Softmax output: $\left[ \frac{2.0281}{3.0281}, \frac{1.0}{3.0281} \right] \approx [0.6698, 0.3302]$
+   - **Row 2**: $[0.7071, 0.7071]$
+     - Since elements are equal, softmax outputs equal probabilities: $[0.5, 0.5]$
+   - Thus, the attention weights matrix $\mathbf{A}$ is:
+     $$ \mathbf{A} = \begin{bmatrix} 0.6698 & 0.3302 \\ 0.5 & 0.5 \end{bmatrix} $$
+4. **Compute the Final Context Output $\mathbf{O} = \mathbf{A} \mathbf{V}$**:
+   $$ \mathbf{O} = \begin{bmatrix} 0.6698 & 0.3302 \\ 0.5 & 0.5 \end{bmatrix} \begin{bmatrix} 2 & -1 \\ 1 & 3 \end{bmatrix} = \begin{bmatrix} (0.6698)(2) + (0.3302)(1) & (0.6698)(-1) + (0.3302)(3) \\ (0.5)(2) + (0.5)(1) & (0.5)(-1) + (0.5)(3) \end{bmatrix} $$
+   $$ \mathbf{O} \approx \begin{bmatrix} 1.3396 + 0.3302 & -0.6698 + 0.9906 \\ 1.0 + 0.5 & -0.5 + 1.5 \end{bmatrix} = \begin{bmatrix} 1.6698 & 0.3208 \\ 1.5 & 1.0 \end{bmatrix} $$
+
+### Multi-Head Attention
+
+Instead of performing a single attention function, **Multi-Head Attention** allows the model to jointly attend to information from different representation subspaces at different positions. 
+
+We project the queries, keys, and values $h$ times with different, learned linear projections:
+$$ \text{MultiHead}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \text{Concat}(\text{head}_1, \text{head}_2, \dots, \text{head}_h) \mathbf{W}^O $$
+where:
+$$ \text{head}_i = \text{Attention}(\mathbf{Q} \mathbf{W}_i^Q, \mathbf{K} \mathbf{W}_i^K, \mathbf{V} \mathbf{W}_i^V) $$
+The projection matrices are:
+- $\mathbf{W}_i^Q \in \mathbb{R}^{d_{\text{model}} \times d_k}$
+- $\mathbf{W}_i^K \in \mathbb{R}^{d_{\text{model}} \times d_k}$
+- $\mathbf{W}_i^V \in \mathbb{R}^{d_{\text{model}} \times d_v}$
+- $\mathbf{W}^O \in \mathbb{R}^{h d_v \times d_{\text{model}}}$
+Usually, we set $d_k = d_v = d_{\text{model}} / h$ so that the total computational cost is similar to single-head attention with full dimensionality.
+
+### Positional Encoding
+
+Since the Transformer contains no recurrence or convolution, it is permutation-invariant and has no inherent way of sensing token order. To address this, we add a positional encoding vector $\mathbf{PE}$ to the input embeddings $\mathbf{X}$. The sinusoidal positional encoding for a given token position $pos \in [1, T]$ and channel index $i \in [0, d_{\text{model}}/2 - 1]$ is defined as:
+$$ PE(pos, 2i) = \sin\left(\frac{pos}{10000^{\frac{2i}{d_{\text{model}}}}}\right) $$
+$$ PE(pos, 2i+1) = \cos\left(\frac{pos}{10000^{\frac{2i}{d_{\text{model}}}}}\right) $$
+These sinusoidal functions allow the model to easily learn to attend by relative positions, since for any fixed offset $k$, $PE(pos+k)$ can be represented as a linear function of $PE(pos)$.
+
+## Implementation: Attention Mechanism Calculation
+
+We will manually compute the Scaled Dot-Product Attention for a small set of Queries, Keys, and Values to demonstrate the mathematical operations.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# R Implementation of Scaled Dot-Product Attention
+set.seed(42)
+
+# Dimensions
+N <- 2  # Number of queries
+M <- 3  # Number of keys/values
+d_k <- 4 # Dimension of keys/queries
+d_v <- 4 # Dimension of values
+
+# Randomly initialize Q, K, V
+Q <- matrix(rnorm(N * d_k), nrow = N, ncol = d_k)
+K <- matrix(rnorm(M * d_k), nrow = M, ncol = d_k)
+V <- matrix(rnorm(M * d_v), nrow = M, ncol = d_v)
+
+# Softmax function for rows
+softmax <- function(x) {
+  exp_x <- exp(x - apply(x, 1, max))
+  exp_x / rowSums(exp_x)
+}
+
+# Scaled Dot-Product Attention
+scores <- (Q %*% t(K)) / sqrt(d_k)
+attention_weights <- softmax(scores)
+output <- attention_weights %*% V
+
+print("Attention Weights:")
+print(round(attention_weights, 4))
+print("Output Context Vectors:")
+print(round(output, 4))
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.special import softmax
+
+np.random.seed(42)
+
+# Dimensions
+N = 2  # Number of queries
+M = 3  # Number of keys/values
+d_k = 4 # Dimension of keys/queries
+d_v = 4 # Dimension of values
+
+# Randomly initialize Q, K, V
+Q = np.random.randn(N, d_k)
+K = np.random.randn(M, d_k)
+V = np.random.randn(M, d_v)
+
+# Scaled Dot-Product Attention
+scores = np.dot(Q, K.T) / np.sqrt(d_k)
+attention_weights = softmax(scores, axis=-1)
+output = np.dot(attention_weights, V)
+
+print("Attention Weights:")
+print(np.round(attention_weights, 4))
+print("\nOutput Context Vectors:")
+print(np.round(output, 4))
+```
+
+:::
+
+## References
+
+- Daniel Jurafsky, James H. Martin. *Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition with Language Models (Third Edition draft)*.

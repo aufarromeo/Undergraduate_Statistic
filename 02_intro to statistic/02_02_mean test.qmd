@@ -1,3 +1,7 @@
+# Mean Test (Hypothesis Testing for Means)
+
+Mean tests assess hypotheses about population means based on sample data. This chapter presents the mathematical derivations, manual calculations, and implementations of one-sample, independent two-sample, and paired t-tests.
+
 ```{r}
 #| echo: false
 #| warning: false
@@ -7,69 +11,167 @@ library(tidyverse)
 reticulate::use_condaenv('andat')
 ```
 
-::: {.panel-tabset group = "language"}
+## Mathematical Derivations
 
-#### R
+### 1. One-Sample T-Test
+
+Let $X_1, X_2, \ldots, X_n \sim N(\mu, \sigma^2)$ be an iid sample where both the mean $\mu$ and variance $\sigma^2$ are unknown. We wish to test:
+$$H_0: \mu = \mu_0 \quad \text{vs} \quad H_1: \mu \neq \mu_0$$
+
+If $\sigma$ were known, by the properties of the normal distribution, the sample mean $\bar{X} \sim N(\mu, \sigma^2/n)$, leading to the standard normal statistic:
+$$Z = \frac{\bar{X} - \mu_0}{\sigma / \sqrt{n}} \sim N(0, 1)$$
+
+Since $\sigma$ is unknown, we substitute it with the sample standard deviation $s$. Recall that:
+1.  $\frac{(n-1)s^2}{\sigma^2} \sim \chi^2_{n-1}$
+2.  $\bar{X}$ and $s^2$ are independent under normal sampling (Basu's Theorem or Cochran's Theorem).
+
+By definition, a Student's t-distributed random variable with $k$ degrees of freedom is the ratio of a standard normal variable to the square root of an independent Chi-Square variable divided by its degrees of freedom:
+$$T = \frac{Z}{\sqrt{\chi^2_k / k}}$$
+
+Substituting our variables:
+$$T = \frac{\frac{\bar{X} - \mu_0}{\sigma / \sqrt{n}}}{\sqrt{\frac{(n-1)s^2}{\sigma^2} \Big/ (n-1)}} = \frac{\bar{X} - \mu_0}{s / \sqrt{n}}$$
+Thus, under $H_0$, $T \sim t_{n-1}$.
+
+---
+
+### 2. Independent Two-Sample T-Test
+
+Let $X_1, \ldots, X_{n_1} \sim N(\mu_1, \sigma_1^2)$ and $Y_1, \ldots, Y_{n_2} \sim N(\mu_2, \sigma_2^2)$ be two independent samples. We test:
+$$H_0: \mu_1 - \mu_2 = \delta_0 \quad \text{vs} \quad H_1: \mu_1 - \mu_2 \neq \delta_0$$
+
+#### Case A: Equal Variances ($\sigma_1^2 = \sigma_2^2 = \sigma^2$)
+We define the pooled sample variance $s_p^2$ as the weighted average of the individual sample variances:
+$$s_p^2 = \frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1 + n_2 - 2}$$
+Because $\frac{(n_1-1)s_1^2}{\sigma^2} \sim \chi^2_{n_1-1}$ and $\frac{(n_2-1)s_2^2}{\sigma^2} \sim \chi^2_{n_2-1}$ are independent, their sum is $\chi^2_{n_1+n_2-2}$. 
+The standard error of the difference of means is $\text{SE}(\bar{X} - \bar{Y}) = \sigma \sqrt{\frac{1}{n_1} + \frac{1}{n_2}}$. Substituting the pooled estimator $s_p$:
+$$T = \frac{(\bar{X} - \bar{Y}) - \delta_0}{s_p \sqrt{\frac{1}{n_1} + \frac{1}{n_2}}} \sim t_{n_1 + n_2 - 2} \quad \text{under } H_0$$
+
+#### Case B: Unequal Variances ($\sigma_1^2 \neq \sigma_2^2$) (Welch's T-Test)
+When variances cannot be assumed equal, the pooled variance is invalid. The test statistic is:
+$$T = \frac{(\bar{X} - \bar{Y}) - \delta_0}{\sqrt{\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}}}$$
+Under $H_0$, this statistic does not follow an exact t-distribution. It is approximated by a t-distribution with degrees of freedom $\nu$ determined by the Welch-Satterthwaite equation:
+$$\nu \approx \frac{\left(\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}\right)^2}{\frac{(s_1^2/n_1)^2}{n_1 - 1} + \frac{(s_2^2/n_2)^2}{n_2 - 1}}$$
+
+---
+
+### 3. Paired T-Test
+
+For dependent samples (e.g., before-and-after measurements on the same subjects), let $(X_i, Y_i)$ be paired observations for $i = 1, \ldots, n$. We define the differences:
+$$D_i = X_i - Y_i$$
+Assuming $D_i \sim N(\mu_d, \sigma_d^2)$, the paired test is equivalent to a one-sample t-test on the differences:
+$$H_0: \mu_d = d_0 \quad \text{vs} \quad H_1: \mu_d \neq d_0$$
+The test statistic is:
+$$T = \frac{\bar{D} - d_0}{s_d / \sqrt{n}} \sim t_{n-1} \quad \text{under } H_0$$
+where $\bar{D} = \frac{1}{n}\sum D_i$ and $s_d$ is the sample standard deviation of the differences.
+
+---
+
+## Step-by-Step Manual Calculations
+
+### 1. One-Sample T-Test Example
+Let's test if the population mean of the sample $x = \{1, 3, 5, 7\}$ ($n=4$) is equal to $2.0$. ($H_0: \mu = 2.0$ vs $H_1: \mu \neq 2.0$).
+*   **Sample Mean**: $\bar{x} = \frac{1+3+5+7}{4} = 4.0$.
+*   **Sample Variance**:
+    *   Deviations from mean: $(1-4)=-3, (3-4)=-1, (5-4)=1, (7-4)=3$.
+    *   Sum of squared deviations: $(-3)^2 + (-1)^2 + 1^2 + 3^2 = 9 + 1 + 1 + 9 = 20$.
+    *   Variance: $s^2 = \frac{20}{4-1} = 6.6667$.
+    *   Standard Deviation: $s = \sqrt{6.6667} \approx 2.5820$.
+*   **Standard Error**: $\text{SE} = \frac{s}{\sqrt{n}} = \frac{2.5820}{\sqrt{4}} = 1.2910$.
+*   **Test Statistic**:
+    $$t = \frac{\bar{x} - \mu_0}{\text{SE}} = \frac{4.0 - 2.0}{1.2910} = 1.5492$$
+*   **Degrees of Freedom**: $\text{df} = 4 - 1 = 3$.
+
+### 2. Independent Two-Sample T-Test (Equal Variance) Example
+Compare Group 1 ($x_1 = \{1, 2, 3\}$, $n_1=3$) and Group 2 ($x_2 = \{4, 5, 6\}$, $n_2=3$) under the equal variance assumption ($H_0: \mu_1 = \mu_2$).
+*   **Group Statistics**:
+    *   $\bar{x}_1 = 2.0$, $s_1^2 = 1.0$ (since deviations are $-1, 0, 1 \implies \text{sum of squares} = 2 \implies s^2 = 2/2 = 1.0$).
+    *   $\bar{x}_2 = 5.0$, $s_2^2 = 1.0$.
+*   **Pooled Variance**:
+    $$s_p^2 = \frac{(3-1)(1.0) + (3-1)(1.0)}{3+3-2} = \frac{2 + 2}{4} = 1.0$$
+*   **Standard Error of Difference**:
+    $$\text{SE} = \sqrt{s_p^2\left(\frac{1}{n_1} + \frac{1}{n_2}\right)} = \sqrt{1.0 \left(\frac{1}{3} + \frac{1}{3}\right)} = \sqrt{\frac{2}{3}} \approx 0.8165$$
+*   **Test Statistic**:
+    $$t = \frac{\bar{x}_1 - \bar{x}_2}{\text{SE}} = \frac{2.0 - 5.0}{0.8165} = -3.6742$$
+*   **Degrees of Freedom**: $\text{df} = 3 + 3 - 2 = 4$.
+
+### 3. Paired T-Test Example
+A study measures a metric on $n=3$ subjects before and after treatment:
+*   Before: $X = \{10, 12, 15\}$
+*   After: $Y = \{12, 16, 17\}$
+*   **Differences ($D = Y - X$)**: $\{2, 4, 2\}$.
+*   **Mean of Differences**: $\bar{d} = \frac{2+4+2}{3} = 2.6667$.
+*   **Variance of Differences ($s_d^2$)**:
+    *   Deviations: $-0.6667, 1.3333, -0.6667$
+    *   Squared deviations: $0.4444, 1.7778, 0.4444$
+    *   Sum: $\sum (d_i - \bar{d})^2 = 2.6667$
+    *   Variance: $s_d^2 = \frac{2.6667}{3-1} = 1.3333 \implies s_d \approx 1.1547$.
+*   **Standard Error**: $\text{SE} = \frac{s_d}{\sqrt{n}} = \frac{1.1547}{\sqrt{3}} = 0.6667$.
+*   **Test Statistic**:
+    $$t = \frac{\bar{d} - 0}{\text{SE}} = \frac{2.6667}{0.6667} = 4.0000$$
+*   **Degrees of Freedom**: $\text{df} = 3 - 1 = 2$.
+
+---
+
+## Code Implementation
+
+::: {.panel-tabset group="language"}
+## R
+
 ```{r}
-df1 = c(1,1,1,1,3,3,3,3)
-df2 = c(4,4,4,4,6,6,6,6)
+# Data Setup
+x1 <- c(1, 2, 3)
+x2 <- c(4, 5, 6)
+before <- c(10, 12, 15)
+after  <- c(12, 16, 17)
+
+# 1. One-Sample T-Test (Testing if mean of x1 is 1.0)
+t_one <- t.test(x1, mu = 1.0)
+cat("One-Sample T-Test t-value:", t_one$statistic, "p-value:", t_one$p.value, "\n")
+
+# 2. Independent Two-Sample T-Test (Equal Variance)
+t_ind_eq <- t.test(x1, x2, var.equal = TRUE)
+cat("Independent T-Test (Equal Var) t-value:", t_ind_eq$statistic, "p-value:", t_ind_eq$p.value, "\n")
+
+# 3. Independent Two-Sample T-Test (Welch's / Unequal Variance)
+t_ind_welch <- t.test(x1, x2, var.equal = FALSE)
+cat("Welch's T-Test (Unequal Var) t-value:", t_ind_welch$statistic, "p-value:", t_ind_welch$p.value, "\n")
+
+# 4. Paired T-Test
+t_paired <- t.test(after, before, paired = TRUE)
+cat("Paired T-Test t-value:", t_paired$statistic, "p-value:", t_paired$p.value, "\n")
 ```
 
+## Python
 
-#### Python
 ```{python}
-df1 = [1,1,1,1,3,3,3,3]
-df2 = [4,4,4,4,6,6,6,6]
-```
-:::
-
-one sample t test
-
-::: {.panel-tabset group = "language"}
-#### R
-```{r}
-test = t.test(df1,
-                mu = 5,
-                alternative = c("two.sided"))
-print(test)
-# alternative = c("two.sided", "less", "greater")
-# You can specified for the test side
-```
-
-
-#### Python
-```{python}
+import numpy as np
 from scipy import stats
-print(stats.ttest_1samp(df1,popmean= 5))
-```
 
+# Data Setup
+x1 = np.array([1, 2, 3])
+x2 = np.array([4, 5, 6])
+before = np.array([10, 12, 15])
+after  = np.array([12, 16, 17])
+
+# 1. One-Sample T-Test (Testing if mean of x1 is 1.0)
+t_one = stats.ttest_1samp(x1, popmean=1.0)
+print(f"One-Sample T-Test t-value: {t_one.statistic:.4f}, p-value: {t_one.pvalue:.4e}")
+
+# 2. Independent Two-Sample T-Test (Equal Variance)
+t_ind_eq = stats.ttest_ind(x1, x2, equal_var=True)
+print(f"Independent T-Test (Equal Var) t-value: {t_ind_eq.statistic:.4f}, p-value: {t_ind_eq.pvalue:.4e}")
+
+# 3. Independent Two-Sample T-Test (Welch's / Unequal Variance)
+t_ind_welch = stats.ttest_ind(x1, x2, equal_var=False)
+print(f"Welch's T-Test (Unequal Var) t-value: {t_ind_welch.statistic:.4f}, p-value: {t_ind_welch.pvalue:.4e}")
+
+# 4. Paired T-Test
+t_paired = stats.ttest_rel(after, before)
+print(f"Paired T-Test t-value: {t_paired.statistic:.4f}, p-value: {t_paired.pvalue:.4f}")
+```
 :::
 
+## References
 
-two sample t test
-
-::: {.panel-tabset group = "language"}
-#### R
-```{r}
-test = t.test(df1,df2,
-                mu = 0, # difference in mean
-                paired = FALSE, # True if you want paired or dependent
-                var.equal = FALSE) # true if the sample has same variance
-# alternative = c("two.sided", "less", "greater")
-# You can specified for the test side
-print(test)
-```
-
-
-#### Python
-```{python}
-stats.ttest_ind(df1,df2,equal_var= False,alternative= "two-sided")
-# stats.ttest_rel for paired or dependen
-# less and greater in alternative for one sided test
-```
-
-```{r}
-?t.test()
-```
-
-:::
+- Wasserman, L. *All of Statistics: A Concise Course in Statistical Inference*. Springer. (Chapter 10: Hypothesis Testing and R-values / Wald Test / t-test).
+- Casella, G., & Berger, R. L. *Statistical Inference (Second Edition)*. Cengage Learning.

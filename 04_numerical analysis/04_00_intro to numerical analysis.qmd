@@ -1,0 +1,80 @@
+# Introduction to Numerical Analysis
+
+Analytical solutions give exact answers (like using the quadratic formula), but many real-world mathematical problems are too complex or impossible to solve analytically. Numerical methods provide approximate solutions using iterative calculations that computers can execute rapidly.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import matplotlib.pyplot as plt
+```
+
+## Numerical Errors
+
+Since numerical methods use approximations, they inherently involve errors. The total numerical error is primarily composed of:
+1. **Truncation Error**: Arises from using an approximation in place of an exact mathematical procedure (e.g., stopping a Taylor series at a finite number of terms).
+2. **Round-off Error**: Arises because computers represent real numbers using a finite number of significant digits.
+
+## Taylor Series Expansion
+
+The foundation of many numerical methods (such as differentiation and integration) is the Taylor series. It allows us to approximate any smooth function $f(x)$ near a point $a$ using a polynomial:
+
+$$f(x) = f(a) + f'(a)(x-a) + \frac{f''(a)}{2!}(x-a)^2 + \frac{f'''(a)}{3!}(x-a)^3 + \dots$$
+
+If $a = 0$, the series is called a Maclaurin series. Let's approximate $e^x$ around $x=0$ using Python and R.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Maclaurin series for e^x up to n terms
+taylor_exp <- function(x, n_terms) {
+  result <- 0
+  for (i in 0:(n_terms - 1)) {
+    result <- result + (x^i) / factorial(i)
+  }
+  return(result)
+}
+
+x_val <- 1 # Evaluating e^1
+
+print(paste("True e^1:", exp(1)))
+print(paste("Taylor (3 terms):", taylor_exp(x_val, 3)))
+print(paste("Taylor (5 terms):", taylor_exp(x_val, 5)))
+print(paste("Taylor (10 terms):", taylor_exp(x_val, 10)))
+```
+
+## Python
+```{python}
+import math
+
+def taylor_exp(x, n_terms):
+    result = 0
+    for i in range(n_terms):
+        result += (x**i) / math.factorial(i)
+    return result
+
+x_val = 1.0
+
+print(f"True e^1: {math.exp(1)}")
+print(f"Taylor (3 terms): {taylor_exp(x_val, 3)}")
+print(f"Taylor (5 terms): {taylor_exp(x_val, 5)}")
+print(f"Taylor (10 terms): {taylor_exp(x_val, 10)}")
+```
+:::
+
+As the number of terms increases, the truncation error decreases, and our approximation converges to the true analytical value.
+
+## References
+
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.
+

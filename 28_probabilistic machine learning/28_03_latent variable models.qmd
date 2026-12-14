@@ -1,0 +1,192 @@
+# Latent Variable Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Latent Variable Models (LVMs) relate observable variables to unobserved (latent) variables. These models are crucial for discovering hidden structures in data, such as clusters, topics, or lower-dimensional representations.
+
+## Theoretical Intuition and Mathematics
+
+Suppose we have observed variables $\mathbf{x} \in \mathbb{R}^D$ and unobserved latent variables $\mathbf{z} \in \mathbb{R}^L$. A generative latent variable model specifies the joint distribution:
+$$ p(\mathbf{x}, \mathbf{z} \mid \boldsymbol{\theta}) = p(\mathbf{x} \mid \mathbf{z}, \boldsymbol{\theta}) p(\mathbf{z} \mid \boldsymbol{\theta}) $$
+
+The marginal likelihood of the observed data is obtained by integrating out (or summing over) the latent variables:
+$$ p(\mathbf{x} \mid \boldsymbol{\theta}) = \int p(\mathbf{x} \mid \mathbf{z}, \boldsymbol{\theta}) p(\mathbf{z} \mid \boldsymbol{\theta}) d\mathbf{z} $$
+
+Learning the parameters $\boldsymbol{\theta}$ using Maximum Likelihood Estimation (MLE) involves maximizing $\log p(\mathbf{x} \mid \boldsymbol{\theta})$. This is often computationally intractable because the integral (or sum) is inside the logarithm.
+
+### Expectation-Maximization (EM) Algorithm Derivation
+The EM algorithm is a general iterative framework to find maximum likelihood estimates for models with latent variables.
+We want to maximize:
+$$ \log p(\mathbf{x} \mid \boldsymbol{\theta}) = \log \int p(\mathbf{x}, \mathbf{z} \mid \boldsymbol{\theta}) d\mathbf{z} $$
+
+We introduce an arbitrary probability distribution $q(\mathbf{z})$ over the latent variables:
+$$ \log p(\mathbf{x} \mid \boldsymbol{\theta}) = \log \int q(\mathbf{z}) \frac{p(\mathbf{x}, \mathbf{z} \mid \boldsymbol{\theta})}{q(\mathbf{z})} d\mathbf{z} = \log \mathbb{E}_{q(\mathbf{z})} \left[ \frac{p(\mathbf{x}, \mathbf{z} \mid \boldsymbol{\theta})}{q(\mathbf{z})} \right] $$
+
+By Jensen's inequality (due to the concavity of the logarithm):
+$$ \log p(\mathbf{x} \mid \boldsymbol{\theta}) \ge \mathbb{E}_{q(\mathbf{z})} \left[ \log \frac{p(\mathbf{x}, \mathbf{z} \mid \boldsymbol{\theta})}{q(\mathbf{z})} \right] = \int q(\mathbf{z}) \log p(\mathbf{x}, \mathbf{z} \mid \boldsymbol{\theta}) d\mathbf{z} - \int q(\mathbf{z}) \log q(\mathbf{z}) d\mathbf{z} \equiv \mathcal{L}(q, \boldsymbol{\theta}) $$
+
+Here, $\mathcal{L}(q, \boldsymbol{\theta})$ is the evidence lower bound (ELBO) for LVMs. Expanding the joint distribution shows:
+$$ \log p(\mathbf{x} \mid \boldsymbol{\theta}) - \mathcal{L}(q, \boldsymbol{\theta}) = \log p(\mathbf{x} \mid \boldsymbol{\theta}) - \int q(\mathbf{z}) \log \frac{p(\mathbf{z} \mid \mathbf{x}, \boldsymbol{\theta}) p(\mathbf{x} \mid \boldsymbol{\theta})}{q(\mathbf{z})} d\mathbf{z} $$
+$$ = \log p(\mathbf{x} \mid \boldsymbol{\theta}) - \int q(\mathbf{z}) \log p(\mathbf{z} \mid \mathbf{x}, \boldsymbol{\theta}) d\mathbf{z} - \log p(\mathbf{x} \mid \boldsymbol{\theta}) \int q(\mathbf{z}) d\mathbf{z} + \int q(\mathbf{z}) \log q(\mathbf{z}) d\mathbf{z} $$
+$$ = \int q(\mathbf{z}) \log \frac{q(\mathbf{z})}{p(\mathbf{z} \mid \mathbf{x}, \boldsymbol{\theta})} d\mathbf{z} = \text{KL}(q(\mathbf{z}) \parallel p(\mathbf{z} \mid \mathbf{x}, \boldsymbol{\theta})) $$
+
+Thus, we have:
+$$ \log p(\mathbf{x} \mid \boldsymbol{\theta}) = \mathcal{L}(q, \boldsymbol{\theta}) + \text{KL}(q(\mathbf{z}) \parallel p(\mathbf{z} \mid \mathbf{x}, \boldsymbol{\theta})) $$
+
+The EM algorithm alternates between two coordinate optimization steps:
+- **E-Step (Expectation):** Maximize $\mathcal{L}(q, \boldsymbol{\theta}^{(t)})$ with respect to $q$ holding $\boldsymbol{\theta}^{(t)}$ constant. Since $\log p(\mathbf{x} \mid \boldsymbol{\theta}^{(t)})$ does not depend on $q$, we maximize the ELBO by setting the KL divergence to zero:
+  $$ q^{(t+1)}(\mathbf{z}) = p(\mathbf{z} \mid \mathbf{x}, \boldsymbol{\theta}^{(t)}) $$
+- **M-Step (Maximization):** Maximize the ELBO with respect to the parameters $\boldsymbol{\theta}$ using the computed latent distribution:
+  $$ \boldsymbol{\theta}^{(t+1)} = \arg\max_{\boldsymbol{\theta}} \mathcal{L}(q^{(t+1)}, \boldsymbol{\theta}) = \arg\max_{\boldsymbol{\theta}} \mathbb{E}_{p(\mathbf{z} \mid \mathbf{x}, \boldsymbol{\theta}^{(t)})} [\log p(\mathbf{x}, \mathbf{z} \mid \boldsymbol{\theta})] \equiv \arg\max_{\boldsymbol{\theta}} Q(\boldsymbol{\theta}, \boldsymbol{\theta}^{(t)}) $$
+
+### Gaussian Mixture Models (GMM)
+A Gaussian Mixture Model represents the observed distribution as a combination of $K$ distinct Gaussian subpopulations:
+$$ p(\mathbf{x} \mid \boldsymbol{\theta}) = \sum_{k=1}^K \pi_k \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k) $$
+where $\pi_k$ are mixing proportions satisfying $\sum_{k=1}^K \pi_k = 1$. The discrete latent variable $z_i \in \{1,\dots,K\}$ represents the cluster assignment of data point $\mathbf{x}_i$.
+- **Posterior Responsibilities (E-step):**
+  $$ \gamma_{ik} = p(z_i = k \mid \mathbf{x}_i, \boldsymbol{\theta}) = \frac{\pi_k \mathcal{N}(\mathbf{x}_i \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k)}{\sum_{j=1}^K \pi_j \mathcal{N}(\mathbf{x}_i \mid \boldsymbol{\mu}_j, \boldsymbol{\Sigma}_j)} $$
+- **Parameter Updates (M-step):**
+  $$ N_k = \sum_{i=1}^N \gamma_{ik}, \quad \boldsymbol{\mu}_k^{\text{new}} = \frac{1}{N_k} \sum_{i=1}^N \gamma_{ik} \mathbf{x}_i, \quad \boldsymbol{\Sigma}_k^{\text{new}} = \frac{1}{N_k} \sum_{i=1}^N \gamma_{ik} (\mathbf{x}_i - \boldsymbol{\mu}_k^{\text{new}}) (\mathbf{x}_i - \boldsymbol{\mu}_k^{\text{new}})^T, \quad \pi_k^{\text{new}} = \frac{N_k}{N} $$
+
+### PCA and Factor Analysis: Probabilistic Interpretations
+Continuous LVMs assume the latent variables are continuous vectors.
+- **Factor Analysis (FA):** Generates observations $\mathbf{x} \in \mathbb{R}^D$ from latent variables $\mathbf{z} \sim \mathcal{N}(\mathbf{0}, I_L)$ ($L < D$):
+  $$ \mathbf{x} = W \mathbf{z} + \boldsymbol{\mu} + \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \Psi) $$
+  where $W \in \mathbb{R}^{D \times L}$ is the loading matrix, $\boldsymbol{\mu} \in \mathbb{R}^D$ is the mean vector, and $\Psi = \text{diag}(\sigma_1^2, \dots, \sigma_D^2)$ is the diagonal matrix of independent noise variances. The marginal observed covariance is $\boldsymbol{\Sigma} = W W^T + \Psi$.
+- **Probabilistic Principal Component Analysis (PPCA):** A special case of Factor Analysis where the noise is isotropic:
+  $$ \Psi = \sigma^2 I_D $$
+  When $\sigma^2 \to 0$, the posterior mean projection of $\mathbf{z}$ given $\mathbf{x}$ matches the standard orthogonal PCA projection. The probabilistic formulation allows PPCA to handle missing values and support standard likelihood-based model comparison.
+
+## Manual Step-by-Step Calculation
+
+Consider 3 data points in 1D: $x_1 = 0$, $x_2 = 2$, and $x_3 = 5$.
+We fit a 2-component GMM with parameters:
+- Component 1: $\pi_1 = 0.5, \mu_1 = 0, \sigma_1^2 = 1$
+- Component 2: $\pi_2 = 0.5, \mu_2 = 4, \sigma_2^2 = 1$
+
+**Step 1: E-Step (Responsibilities $\gamma_{ik}$)**
+Recall the Gaussian density: $\mathcal{N}(x \mid \mu, \sigma^2) = \frac{1}{\sqrt{2\pi}\sigma} \exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)$. Let $C = \frac{1}{\sqrt{2\pi}} \approx 0.3989$.
+- **Point $x_1 = 0$:**
+  - $p(x_1 \mid \text{Comp 1}) = C \exp(0) = C \approx 0.3989$
+  - $p(x_1 \mid \text{Comp 2}) = C \exp(-8) \approx 0.3989 \times 0.0003 = 0.0001$
+  - $\gamma_{11} = \frac{0.5(0.3989)}{0.5(0.3989) + 0.5(0.0001)} \approx 0.9997, \quad \gamma_{12} = 1 - 0.9997 = 0.0003$
+- **Point $x_2 = 2$:**
+  - $p(x_2 \mid \text{Comp 1}) = C \exp(-2) \approx 0.0540$
+  - $p(x_2 \mid \text{Comp 2}) = C \exp(-2) \approx 0.0540$
+  - $\gamma_{21} = \frac{0.5(0.0540)}{0.5(0.0540) + 0.5(0.0540)} = 0.5000, \quad \gamma_{22} = 0.5000$
+- **Point $x_3 = 5$:**
+  - $p(x_3 \mid \text{Comp 1}) = C \exp(-12.5) \approx 0.0000$
+  - $p(x_3 \mid \text{Comp 2}) = C \exp(-0.5) \approx 0.2420$
+  - $\gamma_{31} = \frac{0.5(0.0)}{0.5(0.0) + 0.5(0.2420)} = 0.0000, \quad \gamma_{32} = 1.0000$
+
+**Step 2: M-Step (Parameter Updates)**
+- **Subpopulation sums:**
+  - $N_1 = 0.9997 + 0.5000 + 0.0000 = 1.4997$
+  - $N_2 = 0.0003 + 0.5000 + 1.0000 = 1.5003$
+- **Updated Means:**
+  - $\mu_1^{\text{new}} = \frac{0.9997(0) + 0.5000(2) + 0.0(5)}{1.4997} \approx 0.6668$
+  - $\mu_2^{\text{new}} = \frac{0.0003(0) + 0.5000(2) + 1.0000(5)}{1.5003} \approx 3.9992$
+- **Updated Mixing Proportions:**
+  - $\pi_1^{\text{new}} = \frac{1.4997}{3} = 0.4999, \quad \pi_2^{\text{new}} = \frac{1.5003}{3} = 0.5001$
+
+## Side-by-Side Implementation
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# 1D GMM EM Algorithm in R
+set.seed(42)
+x <- c(rnorm(50, mean = 0, sd = 1), rnorm(50, mean = 5, sd = 1))
+
+# Initial parameters
+mu1 <- -1.0
+mu2 <- 4.0
+sig1 <- 1.0
+sig2 <- 1.0
+pi1 <- 0.5
+pi2 <- 0.5
+
+# Iterate EM
+for (step in 1:20) {
+  # E-Step: Compute responsibilities
+  pdf1 <- pi1 * dnorm(x, mean = mu1, sd = sig1)
+  pdf2 <- pi2 * dnorm(x, mean = mu2, sd = sig2)
+  total_pdf <- pdf1 + pdf2
+  
+  gamma1 <- pdf1 / total_pdf
+  gamma2 <- pdf2 / total_pdf
+  
+  # M-Step: Update parameters
+  N1 <- sum(gamma1)
+  N2 <- sum(gamma2)
+  
+  mu1 <- sum(gamma1 * x) / N1
+  mu2 <- sum(gamma2 * x) / N2
+  
+  sig1 <- sqrt(sum(gamma1 * (x - mu1)^2) / N1)
+  sig2 <- sqrt(sum(gamma2 * (x - mu2)^2) / N2)
+  
+  pi1 <- N1 / length(x)
+  pi2 <- N2 / length(x)
+}
+
+cat("Component 1: mu =", mu1, ", sigma =", sig1, ", pi =", pi1, "\n")
+cat("Component 2: mu =", mu2, ", sigma =", sig2, ", pi =", pi2, "\n")
+```
+
+## Python
+```{python}
+# 1D GMM EM Algorithm in Python
+import numpy as np
+from scipy.stats import norm
+
+np.random.seed(42)
+x = np.concatenate([np.random.normal(0, 1, 50), np.random.normal(5, 1, 50)])
+
+# Initial parameters
+mu1, mu2 = -1.0, 4.0
+sig1, sig2 = 1.0, 1.0
+pi1, pi2 = 0.5, 0.5
+
+# Iterate EM
+for step in range(20):
+    # E-Step: Compute responsibilities
+    pdf1 = pi1 * norm.pdf(x, loc=mu1, scale=sig1)
+    pdf2 = pi2 * norm.pdf(x, loc=mu2, scale=sig2)
+    total_pdf = pdf1 + pdf2
+    
+    gamma1 = pdf1 / total_pdf
+    gamma2 = pdf2 / total_pdf
+    
+    # M-Step: Update parameters
+    N1 = np.sum(gamma1)
+    N2 = np.sum(gamma2)
+    
+    mu1 = np.sum(gamma1 * x) / N1
+    mu2 = np.sum(gamma2 * x) / N2
+    
+    sig1 = np.sqrt(np.sum(gamma1 * (x - mu1)**2) / N1)
+    sig2 = np.sqrt(np.sum(gamma2 * (x - mu2)**2) / N2)
+    
+    pi1 = N1 / len(x)
+    pi2 = N2 / len(x)
+
+print(f"Component 1: mu = {mu1:.4f}, sigma = {sig1:.4f}, pi = {pi1:.4f}")
+print(f"Component 2: mu = {mu2:.4f}, sigma = {sig2:.4f}, pi = {pi2:.4f}")
+```
+
+:::
+
+## References
+
+- Kevin P. Murphy. *Probabilistic Machine Learning: An Introduction*. MIT Press, 2022.
+- Kevin P. Murphy. *Machine Learning: A Probabilistic Perspective*. MIT Press, 2012.
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*. Cambridge University Press, 2020.
+

@@ -1,11 +1,31 @@
-# Nonparametric Analysis
- 
-In this part of book we will learn how to implement nonparametric test in r and python. Next is the following subject we will learn in this part.
+# Intro to Nonparametric Analysis
 
-1. One Sample Test
-2. Two Independent Sample Test
-3. Two Dependent Sample Test
-4. K Independent Sample Test
-5. K Dependent Sample Test
-6. Goodness of Fit Test
-7. Rank Correlation
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Introduction
+Nonparametric analysis refers to statistical methods that do not assume the data is drawn from a specific parametric family of probability distributions (like the Normal distribution). In classical (parametric) statistics, we often assume that our data $X_1, X_2, \dots, X_n \sim N(\mu, \sigma^2)$, and our goal is to estimate the parameters $\mu$ and $\sigma^2$. In nonparametric statistics, the family of distributions is infinite-dimensional. For example, we might only assume that the distribution $F$ is continuous, symmetric, or has a specific median.
+
+The key advantages of nonparametric methods include:
+1. **Robustness:** They are less sensitive to outliers.
+2. **Flexibility:** They do not require rigid distributional assumptions, making them useful for small sample sizes or highly skewed data.
+3. **Applicability to Ordinal Data:** Many nonparametric tests are based on the ranks of the data rather than the exact values, making them suitable for ordinal or ranked data.
+
+Let $X_1, \dots, X_n \sim F$. A functional $T(F)$ is a mapping from the space of distributions to the real numbers. Examples of functionals include the mean $\mu = \int x dF(x)$ and the median $m = F^{-1}(1/2)$. Nonparametric tests often involve testing hypotheses about these functionals without specifying the exact form of $F$.
+
+## Ranks and Order Statistics
+Many nonparametric methods rely on order statistics and ranks. Let $X_1, X_2, \dots, X_n$ be a random sample.
+The order statistics are the sorted values:
+$$X_{(1)} \le X_{(2)} \le \dots \le X_{(n)}$$
+The rank of $X_i$, denoted $R_i$, is the position of $X_i$ in the sorted sample. If there are no ties, $R_i \in \{1, 2, \dots, n\}$.
+
+## References
+
+- Larry Wasserman. *All of Nonparametric Statistics*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.
+- Robert V. Hogg, Joseph W. McKean, Allen T. Craig. *Introduction to Mathematical Statistics, Eighth Edition*.

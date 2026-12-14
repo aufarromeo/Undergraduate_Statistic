@@ -1,6 +1,6 @@
-# Descriptive Statistics
+# Descriptive Statistics and Empirical Distribution Functions
 
-Here we are going to show how to do descrptive statistics in r and python
+Descriptive statistics and the empirical distribution function (EDF) are the primary tools of exploratory data analysis. They allow us to summarize, describe, and understand the core features of a dataset without assuming a specific parametric model.
 
 ```{r}
 #| echo: false
@@ -11,260 +11,188 @@ library(tidyverse)
 reticulate::use_condaenv('andat')
 ```
 
-::: {.panel-tabset group="language"}
-#### R
+## Mathematical Foundations
 
-Data for R
+Let $X_1, X_2, \ldots, X_n$ be an independent and identically distributed (iid) sample from an unknown cumulative distribution function (CDF) $F(x) = P(X \le x)$.
 
-```{r}
-x <- c(1,2,3,3,3,4,5)
-print(x)
-```
+### 1. Measures of Central Tendency
 
-#### Python
+*   **Sample Mean ($\bar{x}$)**: The arithmetic average, serving as the first raw moment:
+    $$\bar{x} = \frac{1}{n} \sum_{i=1}^n x_i$$
+*   **Sample Median ($\tilde{x}$)**: The middle value of the ordered sample $x_{(1)} \le x_{(2)} \le \dots \le x_{(n)}$:
+    $$\tilde{x} = \begin{cases} x_{(\frac{n+1}{2})} & \text{if } n \text{ is odd} \\ \frac{x_{(n/2)} + x_{(n/2 + 1)}}{2} & \text{if } n \text{ is even} \end{cases}$$
 
-Data for Python
+### 2. Measures of Dispersion
 
-```{python}
-import statistics 
-x = [1,2,3,3,3,4,5]
-print(x)
-```
-:::
+*   **Sample Variance ($s^2$)**: The unbiased estimator of the population variance $\sigma^2$:
+    $$s^2 = \frac{1}{n-1} \sum_{i=1}^n (x_i - \bar{x})^2$$
+*   **Range ($R$)**: The difference between the extreme values:
+    $$R = x_{(n)} - x_{(1)}$$
+*   **Quantiles ($Q_p$)**: For $p \in (0, 1)$, the $p$-th quantile is the value $Q_p$ such that $F(Q_p) = p$. In a sample, we interpolate between ordered statistics:
+    $$Q_p = (1 - \gamma) x_{(k)} + \gamma x_{(k+1)}$$
+    where $k = \lfloor (n-1)p + 1 \rfloor$ and $\gamma = (n-1)p + 1 - k$.
 
-## Mean
+### 3. Higher-Order Moments
 
-The mean , often represented by the symbol $\bar{x}$, is a measure of central tendency that provides the average value of a set of numbers. It is calculated by summing up all the individual values in the dataset and dividing the total by the number of values. The formula for the mean is given by:
+*   **Sample Skewness ($g_1$)**: A measure of the asymmetry of the sample distribution:
+    $$g_1 = \frac{\frac{1}{n}\sum_{i=1}^n (x_i - \bar{x})^3}{\left[\frac{1}{n}\sum_{i=1}^n (x_i - \bar{x})^2\right]^{1.5}}$$
+*   **Sample Kurtosis ($g_2$)**: A measure of the tailedness (excess kurtosis relative to the normal distribution's kurtosis of 3):
+    $$g_2 = \frac{\frac{1}{n}\sum_{i=1}^n (x_i - \bar{x})^4}{\left[\frac{1}{n}\sum_{i=1}^n (x_i - \bar{x})^2\right]^2} - 3$$
 
-$$\bar{x} = \frac{1}{n}\sum_{i=1}^{n}x_{i}$$
+---
 
-where $\bar{x}$ is the mean, $n$ is the total number of observations, and $x_{i}$ represents each individual observation in the dataset.
+## The Empirical Distribution Function (EDF)
 
-::: {.panel-tabset group="language"}
-#### R
+The empirical distribution function $\hat{F}_n(x)$ is the nonparametric estimator of the CDF $F(x)$. It is defined as:
+$$\hat{F}_n(x) = \frac{1}{n} \sum_{i=1}^n I(X_i \le x)$$
+where $I(\cdot)$ is the indicator function:
+$$I(X_i \le x) = \begin{cases} 1 & \text{if } X_i \le x \\ 0 & \text{if } X_i > x \end{cases}$$
 
-```{r}
-mean(x) %>%  print()
-```
+### Mathematical Properties of the EDF
 
-#### Python
+For any fixed $x \in \mathbb{R}$:
+1.  **Indicator Expectation**: Since $I(X_i \le x)$ is a Bernoulli random variable with success probability $p = F(x)$, we have:
+    $$E[I(X_i \le x)] = F(x)$$
+    $$Var(I(X_i \le x)) = F(x)(1 - F(x))$$
+2.  **Unbiasedness**:
+    $$E[\hat{F}_n(x)] = E\left[\frac{1}{n}\sum_{i=1}^n I(X_i \le x)\right] = \frac{1}{n}\sum_{i=1}^n E[I(X_i \le x)] = F(x)$$
+3.  **Variance**:
+    $$Var(\hat{F}_n(x)) = Var\left[\frac{1}{n}\sum_{i=1}^n I(X_i \le x)\right] = \frac{1}{n^2}\sum_{i=1}^n Var(I(X_i \le x)) = \frac{F(x)(1 - F(x))}{n}$$
+4.  **Asymptotic Normality**: By the Central Limit Theorem:
+    $$\sqrt{n}(\hat{F}_n(x) - F(x)) \xrightarrow{d} N(0, F(x)(1 - F(x)))$$
 
-```{python}
+### Uniform Convergence and Confidence Bands
 
-print(statistics.mean(x))
+*   **Glivenko-Cantelli Theorem**: The empirical distribution converges uniformly to the true distribution:
+    $$\sup_{x \in \mathbb{R}} |\hat{F}_n(x) - F(x)| \xrightarrow{a.s.} 0 \quad \text{as } n \to \infty$$
+*   **Dvoretzky-Kiefer-Wolfowitz (DKW) Inequality**: Provides a non-asymptotic bound for the uniform convergence:
+    $$P\left(\sup_{x \in \mathbb{R}} |\hat{F}_n(x) - F(x)| > \epsilon\right) \le 2e^{-2n\epsilon^2}$$
+    This inequality allows us to construct a $(1-\alpha)$ confidence band for the CDF:
+    $$L(x) = \max\left\{\hat{F}_n(x) - \epsilon_n, 0\right\}, \quad U(x) = \min\left\{\hat{F}_n(x) + \epsilon_n, 1\right\}$$
+    where $\epsilon_n = \sqrt{\frac{\ln(2/\alpha)}{2n}}$.
 
-```
-:::
+---
 
-## Variance
+## Step-by-Step Manual Calculation
 
-The variance is a measure of spread of the data. It is defined as the average of the squared differences from the mean. It is calculated by summing up all the squared differences from the mean, and dividing the total by the number of observations for the population variance and the number of observations minus one for the sample variance. The formula for the population and sample variance is given by:
+Let's calculate all these statistics manually for a small sample: $x = \{1, 2, 4, 7, 8\}$ ($n=5$).
 
-**Population Variance** $$\sigma^2 = \frac{1}{n}\sum_{i=1}^{n}(x_{i} - \bar{x})^2$$
+1.  **Ordered Sample**: $x_{(1)}=1, x_{(2)}=2, x_{(3)}=4, x_{(4)}=7, x_{(5)}=8$.
+2.  **Mean**:
+    $$\bar{x} = \frac{1 + 2 + 4 + 7 + 8}{5} = \frac{22}{5} = 4.4$$
+3.  **Median**: Since $n=5$ is odd, $\tilde{x} = x_{(3)} = 4$.
+4.  **Variance**:
+    *   Deviations ($x_i - \bar{x}$): $-3.4, -2.4, -0.4, 2.6, 3.6$
+    *   Squared Deviations: $11.56, 5.76, 0.16, 6.76, 12.96$
+    *   Sum of Squared Deviations: $\sum (x_i - \bar{x})^2 = 37.2$
+    *   Sample Variance: $s^2 = \frac{37.2}{5 - 1} = \frac{37.2}{4} = 9.3$
+5.  **Skewness**:
+    *   Cubed Deviations ($x_i - \bar{x})^3$: $-39.304, -13.824, -0.064, 17.576, 46.656$
+    *   Sum: $\sum (x_i - \bar{x})^3 = 11.04$
+    *   Mean Cubed Deviation: $m_3 = \frac{11.04}{5} = 2.208$
+    *   Mean Squared Deviation: $m_2 = \frac{37.2}{5} = 7.44$
+    *   Skewness: $g_1 = \frac{m_3}{m_2^{1.5}} = \frac{2.208}{7.44^{1.5}} \approx \frac{2.208}{20.294} \approx 0.1088$
+6.  **Kurtosis**:
+    *   Fourth Deviations ($x_i - \bar{x})^4$: $133.6336, 33.1776, 0.0256, 45.6976, 167.9616$
+    *   Sum: $\sum (x_i - \bar{x})^4 = 380.496$
+    *   Mean Fourth Deviation: $m_4 = \frac{380.496}{5} = 76.0992$
+    *   Kurtosis: $g_2 = \frac{m_4}{m_2^2} - 3 = \frac{76.0992}{7.44^2} - 3 = \frac{76.0992}{55.3536} - 3 \approx 1.3748 - 3 = -1.6252$
+7.  **Empirical Distribution Function**:
+    $$\hat{F}_5(x) = \begin{cases} 0.0 & \text{if } x < 1 \\ 0.2 & \text{if } 1 \le x < 2 \\ 0.4 & \text{if } 2 \le x < 4 \\ 0.6 & \text{if } 4 \le x < 7 \\ 0.8 & \text{if } 7 \le x < 8 \\ 1.0 & \text{if } x \ge 8 \end{cases}$$
 
-**Sample Variance** $$s^2 = \frac{1}{n-1}\sum_{i=1}^{n}(x_{i} - \bar{x})^2$$
+---
 
-where $\sigma^2$ is the population variance, $s^2$ is the sample variance, $n$ is the total number of observations, $\bar{x}$ is the mean, and $x_{i}$ represents each individual observation in the dataset.
-
-::: {.panel-tabset group="language"}
-#### R
-
-```{r}
-var(x) %>% print()
-```
-
-#### Python
-
-```{python}
-print(statistics.variance(x))
-```
-:::
-
-## Median
-
-The median is a measure of central tendency in a set of numbers. It represents the **middle value** when the data is arranged in ascending or descending order. If there's an even number of data points, the median is the average of the two middle values.
-
-$$\text{Median} = \begin{cases}\frac{x_{n/2} + x_{n/2+1}}{2} & \text{if n is even} \\ x_{(n+1)/2} & \text{if n is odd} \end{cases}$$
-
-where $x_{i}$ represents the $i$th value in the dataset and $n$ is the number of observations. Here is the fuction for R and Python to calculate the median. Here is the code for calculating median in R and Python
-
-::: {.panel-tabset group="language"}
-#### R
-
-Code for calculating median in R
-
-```{r}
-median(x)
-```
-
-#### Python
-
-Codeword for calculating median in Python
-
-```{python}
-statistics.median(x)
-```
-:::
-
-## Max and Min
-
-**Max** the maximum or highest value of in set of number or items. **Min** the minimum or lowest value of in set of number or items.
-
-here is the equation for both $$\text{Max} = \max\{x_{1}, x_{2}, \ldots, x_{n}\}$$ $$\text{Min} = \min\{x_{1}, x_{2}, \ldots, x_{n}\}$$
+## Implementation
 
 ::: {.panel-tabset group="language"}
-#### R
+## R
 
-Code for calculating maximum in R
-
-```{r}
-max(x)
-```
-
-#### Python
-
-Code for calculating maximum in python
-
-```{python}
-max(x)
-```
-:::
-
-::: {.panel-tabset group="language"}
-#### R
-
-Code for calculating minimum in R
+In R, basic descriptive statistics are available in the base package. The EDF is generated using `ecdf()`.
 
 ```{r}
-min(x)
+# Sample vector
+x <- c(1, 2, 4, 7, 8)
+
+# Statistics
+x_mean <- mean(x)
+x_var  <- var(x)
+x_med  <- median(x)
+x_range <- diff(range(x))
+x_q25  <- quantile(x, 0.25)
+x_q75  <- quantile(x, 0.75)
+
+# For skewness and kurtosis, we can implement the formula directly
+m2 <- mean((x - x_mean)^2)
+m3 <- mean((x - x_mean)^3)
+m4 <- mean((x - x_mean)^4)
+x_skew <- m3 / (m2^1.5)
+x_kurt <- (m4 / m2^2) - 3
+
+cat("Mean:", x_mean, "\nVariance:", x_var, "\nMedian:", x_med,
+    "\nRange:", x_range, "\nIQR:", x_q75 - x_q25,
+    "\nSkewness:", x_skew, "\nKurtosis:", x_kurt, "\n\n")
+
+# Calculate empirical CDF at x = 3
+ecdf_func <- ecdf(x)
+print(paste("F_hat(3) =", ecdf_func(3)))
+
+# Plotting the EDF
+plot(ecdf_func, main = "Empirical Distribution Function (R)", 
+     xlab = "x", ylab = "F_hat(x)", col = "blue", lwd = 2)
 ```
 
-#### Python
+## Python
 
-Code for calculating minimum in python
+In Python, we use standard library modules, NumPy, SciPy, and statsmodels.
 
 ```{python}
-min(x)
-```
-:::
-
-## Range
-
-The range is the difference between the maximum and minimum values in a set of numbers. It is a measure of the spread of the data, and is calculated as follows:
-
-$$\text{Range} = \max\{x_{1}, x_{2}, \ldots, x_{n}\} - \min\{x_{1}, x_{2}\ldots, x_{n}\}$$
-
-::: {.panel-tabset group="language"}
-#### R
-
-Code for calculating range in R
-
-```{r}
-range(x)
-```
-
-#### Python
-
-Code for calculating range in python
-
-```{python}
-max(x)-min(x)
-```
-:::
-
-## Quantile
-
-The quantile of a dataset is the value below which a given percentage of observations in the data fall. The formula for the (p)-th quantile is given by:
-
-$$
-Q_p = \left\{
-\begin{array}{ll}
-x_{(n+1)p} & \text{if } (n+1)p \text{ is an integer} \\
-x_{\lfloor (n+1)p \rfloor} + \left((n+1)p - \lfloor (n+1)p \rfloor\right) \left(x_{\lceil (n+1)p \rceil} - x_{\lfloor (n+1)p \rfloor}\right) & \text{otherwise}
-\end{array}
-\right.
-$$
-
-where (x\_{(k)}) denotes the (k)-th ordered value in the dataset, $n$ is the number of observations, and $p$ is the desired percentile as a decimal (e.g., 0.25 for the 25th percentile).
-
-::: {.panel-tabset group="language"}
-#### R
-
-Code for Quantile in R
-
-```{r}
-#### 3rd Quantile
-quantile(x,0.75)
-
-#### 1st Quantile
-quantile(x,0.75)
-```
-
-#### Python
-
-Code for Quantile in Python
-
-```{python}
-
 import numpy as np
-#### 3rd Quantile
-np.quantile(x,0.75)
+from scipy import stats
+import matplotlib.pyplot as plt
+from statsmodels.distributions.empirical_distribution import ECDF
 
-#### 1st Quantile
-np.quantile(x,0.25)
+# Sample list
+x = [1, 2, 4, 7, 8]
 
+# Convert to NumPy array
+x_arr = np.array(x)
+
+# Statistics
+x_mean = np.mean(x_arr)
+x_var = np.var(x_arr, ddof=1) # ddof=1 is for sample variance (n-1)
+x_med = np.median(x_arr)
+x_range = np.ptp(x_arr)
+x_q25 = np.percentile(x_arr, 25)
+x_q75 = np.percentile(x_arr, 75)
+
+# Skewness and Kurtosis using SciPy (bias=False replicates sample formulas)
+x_skew = stats.skew(x_arr, bias=False)
+x_kurt = stats.kurtosis(x_arr, bias=False)
+
+print(f"Mean: {x_mean}")
+print(f"Variance: {x_var}")
+print(f"Median: {x_med}")
+print(f"Range: {x_range}")
+print(f"IQR: {x_q75 - x_q25}")
+print(f"Skewness: {x_skew:.4f}")
+print(f"Kurtosis: {x_kurt:.4f}")
+
+# Calculate empirical CDF at x = 3
+ecdf_py = ECDF(x)
+print(f"F_hat(3) = {ecdf_py(3)}")
+
+# Plotting the EDF
+plt.figure(figsize=(6, 4))
+plt.step(ecdf_py.x, ecdf_py.y, where='post', color='red', label='ECDF', linewidth=2)
+plt.title("Empirical Distribution Function (Python)")
+plt.xlabel("x")
+plt.ylabel("F_hat(x)")
+plt.grid(True)
+plt.show()
 ```
 :::
 
-## Skewness
+## References
 
-Skewness is a measure of the asymmetry of a distribution. If the value is positive, the distribution is skewed to the right, and if it is negative, the distribution is skewed to the left. The formula for skewness is given by:
-
-$$\text{Skewness} = \frac{\sum_{i=1}^n (x_i - \bar{x})^3}{(n-1) \sigma^3}$$
-
-where $\bar{x}$ is the mean, $n$ is the total number of observations, $\sigma$ is the standard deviation, and $x_i$ represents each individual observation in the dataset.
-
-::: {.panel-tabset group="language"}
-#### R
-
-```{r}
-library(DescTools)
-Skew(x)
-library(e1071)
-skewness(x)
-
-```
-
-#### Python
-
-```{python}
-from scipy.stats import skew
-skew(x)
-```
-:::
-
-## Kurtosis
-
-The kurtosis of a distribution is a measure of whether the data is heavy-tailed or light-tailed relative to a normal distribution. A normal distribution has a kurtosis of 0. The formula for kurtosis is given by:
-
-$$\text{Kurtosis} = \frac{\sum_{i=1}^n (x_i - \bar{x})^4}{(n-1) \sigma^4} - 3$$
-
-where $\bar{x}$ is the mean, $n$ is the total number of observations, $\sigma$ is the standard deviation, and $x_i$ represents each individual observation in the dataset.
-
-::: {.panel-tabset group="language"}
-#### R
-
-Kurtosis is the fourth central moment divided by the square of the variance
-
-```{r}
-Kurt(x)
-kurtosis(x)
-```
-
-#### Python
-
-```{python}
-from scipy.stats import kurtosis
-kurtosis(x)
-```
-:::
+- Wasserman, L. *All of Statistics: A Concise Course in Statistical Inference*. Springer. (Chapter 7: Estimating the cdf and Statistical Functionals).
+- Cox, D. R., & Lewis, P. A. W. *The Statistical Analysis of Series of Events*. Methuen.

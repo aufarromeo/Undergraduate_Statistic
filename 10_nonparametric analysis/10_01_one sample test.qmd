@@ -1,112 +1,161 @@
 
-# One Sample Nonparametric Test
-
-Here we are going to show how to do one sample nonparametric test in r and python
 ```{r}
 #| echo: false
 #| warning: false
-#| eval: false
 #| output: false
 library(reticulate)
 reticulate::use_condaenv('andat')
-
 ```
 
-## Runs Test
-::: {.panel-tabset}
+# One Sample Nonparametric Tests
 
-#### R
+In the one-sample nonparametric setting, we wish to test hypotheses about the median $M$ of a population. Unlike the parametric one-sample t-test, these tests do not assume that the data are drawn from a normal distribution. We focus on two classic procedures: the **Sign Test** and the **Wilcoxon Signed-Rank Test**.
+
+---
+
+## Mathematical Foundations and Derivations
+
+Let $X_1, X_2, \dots, X_n$ be a random sample from a continuous cumulative distribution function $F$. We test the hypotheses:
+$$ H_0: M = M_0 \quad \text{vs} \quad H_1: M \neq M_0 $$
+
+### 1. The Sign Test
+The Sign Test assumes only that the observations are independent and that $F$ is continuous. Under $H_0$, the probability that an observation exceeds the median $M_0$ is:
+$$ P(X_i > M_0) = 0.5 $$
+Let $Y_i = I(X_i > M_0)$ where $I(\cdot)$ is the indicator function. The variables $Y_1, \dots, Y_n$ are independent and identically distributed Bernoulli random variables with success probability $p = 0.5$.
+The test statistic is:
+$$ S = \sum_{i=1}^n Y_i = \sum_{i=1}^n I(X_i > M_0) $$
+Since $S$ is a sum of independent Bernoulli(0.5) trials, it follows a binomial distribution:
+$$ S \sim \text{Binomial}(n, 0.5) $$
+Under $H_0$, the probability of obtaining exactly $k$ successes is:
+$$ P(S = k \mid H_0) = \binom{n}{k} (0.5)^n $$
+The expected value and variance are:
+$$ \mathbb{E}[S] = \frac{n}{2}, \quad \text{Var}(S) = \frac{n}{4} $$
+By the Lindeberg-Lévy Central Limit Theorem, as $n \to \infty$, the standardized statistic converges in distribution to a standard normal:
+$$ Z = \frac{S - n/2}{\sqrt{n/4}} = \frac{2S - n}{\sqrt{n}} \xrightarrow{d} N(0, 1) $$
+
+### 2. The Wilcoxon Signed-Rank Test
+The Wilcoxon Signed-Rank Test requires the additional assumption that the distribution $F$ is symmetric about its median $M$. This symmetry implies that the differences $D_i = X_i - M_0$ are symmetric about 0.
+Assume there are no ties and no $D_i = 0$. Let $R_i$ be the rank of the absolute difference $|D_i|$ sorted from smallest to largest.
+The test statistic is the sum of the ranks associated with the positive differences:
+$$ W^+ = \sum_{i=1}^n I(D_i > 0) R_i $$
+
+#### Derivation of Expectation $\mathbb{E}[W^+]$ and Variance $\text{Var}(W^+)$
+Under $H_0$, the ranks of $|D_i|$ are a permutation of $\{1, 2, \dots, n\}$. Let $U_i = I(D_i > 0)$ be the indicator of whether the absolute difference with rank $i$ is positive. By the symmetry assumption, under $H_0$, the signs $U_i$ are independent Bernoulli variables with $P(U_i = 1) = 0.5$, independent of the ranks themselves.
+We can write:
+$$ W^+ = \sum_{i=1}^n i \cdot U_i $$
+Using the linearity of expectation:
+$$ \mathbb{E}[W^+ \mid H_0] = \sum_{i=1}^n i \cdot \mathbb{E}[U_i] = \sum_{i=1}^n i \cdot \left(\frac{1}{2}\right) = \frac{1}{2} \sum_{i=1}^n i = \frac{1}{2} \frac{n(n+1)}{2} = \frac{n(n+1)}{4} $$
+
+To compute the variance, we use the fact that the $U_i$ are independent:
+$$ \text{Var}(W^+ \mid H_0] = \text{Var}\left( \sum_{i=1}^n i \cdot U_i \right) = \sum_{i=1}^n i^2 \text{Var}(U_i) $$
+Since $U_i \sim \text{Bernoulli}(0.5)$, we have $\text{Var}(U_i) = 0.5(1 - 0.5) = 1/4$:
+$$ \text{Var}(W^+ \mid H_0) = \sum_{i=1}^n i^2 \left( \frac{1}{4} \right) = \frac{1}{4} \sum_{i=1}^n i^2 = \frac{1}{4} \left[ \frac{n(n+1)(2n+1)}{6} \right] = \frac{n(n+1)(2n+1)}{24} $$
+For large $n$, the statistic is standardized and approximated by the normal distribution:
+$$ Z = \frac{W^+ - \mathbb{E}[W^+]}{\sqrt{\text{Var}(W^+)}} \xrightarrow{d} N(0, 1) $$
+
+---
+
+## Step-by-Step Manual Calculations
+
+Consider a sample of size $n = 5$ observations: $X = \{2.1, 0.8, 3.4, -0.5, 1.7\}$. We wish to test $H_0: M = 1.0$ against $H_1: M \neq 1.0$.
+
+### 1. Sign Test
+We compute the differences $D_i = X_i - 1.0$:
+- $D_1 = 2.1 - 1.0 = +1.1$ (Positive)
+- $D_2 = 0.8 - 1.0 = -0.2$ (Negative)
+- $D_3 = 3.4 - 1.0 = +2.4$ (Positive)
+- $D_4 = -0.5 - 1.0 = -1.5$ (Negative)
+- $D_5 = 1.7 - 1.0 = +0.7$ (Positive)
+
+The number of positive differences is $S = 3$.
+Under $H_0$, $S \sim \text{Binomial}(5, 0.5)$. The two-sided p-value is:
+$$ P(S \le 2 \text{ or } S \ge 3 \mid H_0) = 2 \times \min\left( P(S \ge 3), P(S \le 3) \right) = 2 \times 0.5 = 1.0 $$
+Therefore, we fail to reject $H_0$.
+
+### 2. Wilcoxon Signed-Rank Test
+We calculate absolute differences $|D_i|$ and sort them:
+- $|D_2| = 0.2 \implies$ rank 1 (Sign: Negative)
+- $|D_5| = 0.7 \implies$ rank 2 (Sign: Positive)
+- $|D_1| = 1.1 \implies$ rank 3 (Sign: Positive)
+- $|D_4| = 1.5 \implies$ rank 4 (Sign: Negative)
+- $|D_3| = 2.4 \implies$ rank 5 (Sign: Positive)
+
+The positive ranks are $\{2, 3, 5\}$. The Wilcoxon statistic is:
+$$ W^+ = 2 + 3 + 5 = 10 $$
+Under $H_0$:
+$$ \mathbb{E}[W^+] = \frac{5(6)}{4} = 7.5 $$
+$$ \text{Var}(W^+) = \frac{5(6)(11)}{24} = \frac{330}{24} = 13.75 \implies \text{SD} = \sqrt{13.75} \approx 3.708 $$
+Since the distribution of $W^+$ for $n=5$ can be tabulated exactly, the probability of obtaining $W^+ \ge 10$ or $W^+ \le 5$ (which are symmetric deviations of 2.5 from 7.5) is computed. The actual exact two-sided p-value is:
+$$ P(W^+ \ge 10 \text{ or } W^+ \le 5 \mid H_0) = 2 \times \frac{7}{32} = 0.4375 $$
+We fail to reject $H_0$.
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side implementations perform both tests on simulated exponential data.
+
+::: {.panel-tabset group="language"}
+
+## R
+
 ```{r}
-library(DescTools)
-x <- c(1.83,  0.50,  1.62,  2.48, 1.68, 1.88, 1.55, 3.06, 1.30)
-SignTest(x,mu=4)
+#| warning: false
+#| message: false
+library(dplyr)
 
+# Generate skewed data
+set.seed(42)
+x <- rexp(30, rate = 0.5) # True median is ln(2)/0.5 ≈ 1.386
+m0 <- 1.0
+
+# 1. Sign Test
+sum_greater <- sum(x > m0)
+n_valid <- sum(x != m0)
+sign_test_p <- 2 * min(pbinom(sum_greater, n_valid, 0.5), 1 - pbinom(sum_greater - 1, n_valid, 0.5))
+
+cat("Sign Test:\n")
+cat("Statistic (S):", sum_greater, "\n")
+cat("p-value:", sign_test_p, "\n\n")
+
+# 2. Wilcoxon Signed-Rank Test
+wilcox_res <- wilcox.test(x, mu = m0, exact = FALSE)
+print(wilcox_res)
 ```
 
+## Python
 
-#### Python
 ```{python}
-import statsmodels.api as sm
-
-# Sample data
-data = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-
-# Perform the runs test
-z_stat, p_value = sm.stats.runstest_1samp(data, cutoff='median')
-
-print('Z-statistic:', z_stat)
-print('p-value:', p_value)
-
-```
-
-:::
-
-
-
-## Sign Test
-
-::: {.panel-tabset}
-#### R
-```{r}
-SignTest(x,mu=4)
-```
-
-#### Python
-```{python}
-import statsmodels
 import numpy as np
+from scipy import stats
 
-data = [4, 5, 6, 5, 3, 4, 2, 7, 6, 5, 4, 3, 8, 8, 9, 4, 6, 7, 2, 5, 6]
-mu0 = 4
-z_stat, p_value = statsmodels.stats.descriptivestats.sign_test(data, mu0)
+np.random.seed(42)
+x = np.random.exponential(scale=1/0.5, size=30)
+m0 = 1.0
 
-print('Z-statistic:', z_stat)
-print('p-value:', p_value)
+# 1. Sign Test
+diff = x - m0
+sum_greater = np.sum(diff > 0)
+n_valid = np.sum(diff != 0)
+sign_test_p = stats.binomtest(k=sum_greater, n=n_valid, p=0.5, alternative='two-sided').pvalue
 
+print("Sign Test:")
+print(f"Statistic (S): {sum_greater}")
+print(f"p-value: {sign_test_p:.4f}\n")
+
+# 2. Wilcoxon Signed-Rank Test
+wilcox_res = stats.wilcoxon(x - m0, correction=True)
+print("Wilcoxon Signed-Rank Test:")
+print(f"Statistic (W): {wilcox_res.statistic}")
+print(f"p-value: {wilcox_res.pvalue:.4f}")
 ```
 
 :::
 
+---
 
+## References
 
-## Wilcoxon Test
-
-::: {.panel-tabset}
-#### R
-```{r}
-wilcox.test(x,mu=3)
-```
-
-#### Python
-```{python}
-import numpy as np
-from scipy.stats import wilcoxon as wil
-
-sample = [4, 5, 6, 5, 3, 4, 2, 7, 6, 5, 4, 3, 8, 8, 9, 4, 6, 7, 2, 5, 6]
-sample = np.array(sample)
-med0 = 5
-
-W, p = wil(sample - med0, correction = False, mode = 'approx')
-
-print("W:",W)
-print("p-value:",p)
-```
-:::
-
-## Binomial Test
-
-::: {.panel-tabset}
-
-#### R
-```{r}
-binom.test(682, 682 + 243, p = 0.2,alternative = 'greater')
-```
-#### Python
-```{python}
-from scipy.stats import binomtest
-result = binomtest(682, n=682 + 243, p=0.2, alternative='greater')
-print("probability of success:",result.statistic)
-print("p-value:",result.pvalue)
-```
-
-:::
+- Larry Wasserman. *All of Nonparametric Statistics*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.
+- Robert V. Hogg, Joseph W. McKean, Allen T. Craig. *Introduction to Mathematical Statistics, Eighth Edition*.

@@ -1,0 +1,190 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Regularization
+
+When dealing with high-dimensional data ($p > n$), we cannot rely on
+standard OLS due to matrix singularity and overfitting. Regularization
+solves this by adding a penalty term to the loss function. This
+introduces a slight bias but significantly reduces the variance of the
+estimator, following the bias-variance tradeoff principle.
+
+## Mathematical Foundation
+
+Regularized regression adds a penalty term to the sum of squared
+residuals to handle collinearity and high dimensionality.
+
+### 1. Classical Regularization Penalties
+
+#### A. Ridge Regression ($L_2$ Penalty)
+
+Ridge regression adds a quadratic penalty on the magnitude of
+coefficients:
+$$ \hat{\beta}^{\text{ridge}} = \arg\min_{\beta} \left\{ \|y - X\beta\|_2^2 + \lambda \|\beta\|_2^2 \right\} $$
+where $\|\beta\|_2^2 = \sum_{j=1}^p \beta_j^2$. Differentiating the
+objective function with respect to $\beta$ and setting it to 0 yields:
+$$ -X^T(y - X\beta) + \lambda \beta = 0 \implies (X^TX + \lambda I)\beta = X^Ty $$
+Since $\lambda > 0$, the matrix $(X^TX + \lambda I)$ is strictly
+positive definite and thus invertible, providing the closed-form
+estimator:
+$$ \hat{\beta}^{\text{ridge}} = (X^T X + \lambda I)^{-1} X^T y $$
+
+#### B. Lasso Regression ($L_1$ Penalty)
+
+Lasso (Least Absolute Shrinkage and Selection Operator) applies a linear
+absolute value penalty:
+$$ \hat{\beta}^{\text{lasso}} = \arg\min_{\beta} \left\{ \frac{1}{2n} \|y - X\beta\|_2^2 + \lambda \|\beta\|_1 \right\} $$
+where $\|\beta\|_1 = \sum_{j=1}^p |\beta_j|$. The $L_1$ penalty has
+singular points at $\beta_j = 0$, which forces some coefficients to be
+exactly zero, performing simultaneous regularization and variable
+selection.
+
+#### C. Elastic Net ($L_1 + L_2$ Penalty)
+
+Elastic Net combines both penalties to handle situations where variables
+are highly correlated (where Lasso tends to select only one, while
+Elastic Net exhibits a grouping effect):
+$$ \hat{\beta}^{\text{enet}} = \arg\min_{\beta} \left\{ \frac{1}{2n} \|y - X\beta\|_2^2 + \lambda \left[ \alpha \|\beta\|_1 + \frac{1-\alpha}{2} \|\beta\|_2^2 \right] \right\} $$
+where $\alpha \in [0, 1]$ is the mixing parameter. When $\alpha=1$, it
+simplifies to Lasso; when $\alpha=0$, it is Ridge.
+
+------------------------------------------------------------------------
+
+### 2. Derivation of Coordinate Descent Updates
+
+Because the $L_1$ penalty is non-differentiable at zero, we cannot solve
+Lasso analytically. Instead, we use **Coordinate Descent**, optimizing
+one coefficient $\beta_j$ at a time while keeping all other coefficients
+$\beta_{-j}$ fixed.
+
+Assume the columns of $X$ are standardized such that
+$\frac{1}{n} \sum_{i=1}^n x_{ij}^2 = 1$. Let the **partial residual**
+for observation $i$ excluding variable $j$ be:
+$$ r_{i,-j} = y_i - \sum_{k \neq j} x_{ik} \beta_k $$
+
+The objective function as a function of the single parameter $\beta_j$
+is:
+$$ Q(\beta_j) = \frac{1}{2n} \sum_{i=1}^n (r_{i,-j} - x_{ij} \beta_j)^2 + \lambda |\beta_j| + \text{constant} $$
+Expanding the quadratic term:
+$$ Q(\beta_j) = \frac{1}{2} \beta_j^2 - \left( \frac{1}{n} \sum_{i=1}^n r_{i,-j} x_{ij} \right) \beta_j + \lambda |\beta_j| + \text{constant} $$
+
+Let $z_j = \frac{1}{n} X_j^T (y - X_{-j} \beta_{-j})$ be the OLS
+estimator on the partial residual. The objective is:
+$$ Q(\beta_j) = \frac{1}{2} \beta_j^2 - z_j \beta_j + \lambda |\beta_j| $$
+
+Using subgradient calculus, the subderivative with respect to $\beta_j$
+is:
+$$ \partial_{\beta_j} Q(\beta_j) = \beta_j - z_j + \lambda \text{sign}(\beta_j) = 0 $$
+where $\text{sign}(\beta_j)$ is the subgradient of the absolute value
+function:
+$$ \text{sign}(\beta_j) \in \begin{cases} \{1\} & \beta_j > 0 \\ \{-1\} & \beta_j < 0 \\ [-1, 1] & \beta_j = 0 \end{cases} $$
+
+#### Soft-Thresholding Operator
+
+Solving for $\beta_j$ yields the **Soft-Thresholding Operator**
+$\mathcal{S}(z_j, \lambda)$:
+$$ \hat{\beta}_j = \mathcal{S}(z_j, \lambda) = \text{sign}(z_j) \max(|z_j| - \lambda, 0) $$
+
+#### Coordinate Update for Elastic Net
+
+For Elastic Net, the objective containing $\beta_j$ is:
+$$ Q(\beta_j) = \frac{1}{2} \beta_j^2 - z_j \beta_j + \lambda \alpha |\beta_j| + \frac{\lambda(1-\alpha)}{2} \beta_j^2 $$
+Taking the subgradient:
+$$ (1 + \lambda(1-\alpha)) \beta_j - z_j + \lambda \alpha \text{sign}(\beta_j) = 0 $$
+Solving for $\beta_j$ gives the scaled soft-thresholding update:
+$$ \hat{\beta}_j = \frac{\mathcal{S}(z_j, \, \lambda \alpha)}{1 + \lambda(1-\alpha)} $$
+
+## Ridge, Lasso, and Elastic Net Implementation
+
+We compare Ridge, Lasso, and Elastic Net regression on a simulated
+high-dimensional dataset using cross-validation.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(glmnet)
+
+set.seed(123)
+n <- 50
+p <- 100
+X <- matrix(rnorm(n * p), n, p)
+beta_true <- c(rep(5, 5), rep(0, p - 5))
+y <- X %*% beta_true + rnorm(n)
+
+# Ridge Regression (alpha = 0)
+cv_ridge <- cv.glmnet(X, y, alpha = 0)
+best_lambda_ridge <- cv_ridge$lambda.min
+ridge_model <- glmnet(X, y, alpha = 0, lambda = best_lambda_ridge)
+
+# Lasso Regression (alpha = 1)
+cv_lasso <- cv.glmnet(X, y, alpha = 1)
+best_lambda_lasso <- cv_lasso$lambda.min
+lasso_model <- glmnet(X, y, alpha = 1, lambda = best_lambda_lasso)
+
+# Elastic Net Regression (alpha = 0.5)
+cv_enet <- cv.glmnet(X, y, alpha = 0.5)
+best_lambda_enet <- cv_enet$lambda.min
+enet_model <- glmnet(X, y, alpha = 0.5, lambda = best_lambda_enet)
+
+# Print first 10 coefficients using native R pipes |>
+cat("Ridge first 10 coefficients:\n")
+coef(ridge_model) |> as.matrix() |> (\(m) m[-1, , drop=FALSE])() |> head(10) |> print()
+
+cat("\nLasso first 10 coefficients:\n")
+coef(lasso_model) |> as.matrix() |> (\(m) m[-1, , drop=FALSE])() |> head(10) |> print()
+
+cat("\nElastic Net first 10 coefficients:\n")
+coef(enet_model) |> as.matrix() |> (\(m) m[-1, , drop=FALSE])() |> head(10) |> print()
+```
+
+## Python
+
+```{python}
+import numpy as np
+from sklearn.linear_model import RidgeCV, LassoCV, ElasticNetCV
+
+np.random.seed(123)
+n, p = 50, 100
+X = np.random.randn(n, p)
+beta_true = np.zeros(p)
+beta_true[:5] = 5.0
+y = X.dot(beta_true) + np.random.randn(n)
+
+# Ridge Regression
+ridge_cv = RidgeCV(alphas=np.logspace(-3, 3, 100))
+ridge_cv.fit(X, y)
+
+# Lasso Regression
+lasso_cv = LassoCV(alphas=np.logspace(-3, 3, 100), max_iter=10000)
+lasso_cv.fit(X, y)
+
+# Elastic Net Regression
+enet_cv = ElasticNetCV(l1_ratio=0.5, alphas=np.logspace(-3, 3, 100), max_iter=10000)
+enet_cv.fit(X, y)
+
+print("Ridge first 10 coefficients:")
+print(np.round(ridge_cv.coef_[:10], 3))
+
+print("\nLasso first 10 coefficients:")
+print(np.round(lasso_cv.coef_[:10], 3))
+
+print("\nElastic Net first 10 coefficients:")
+print(np.round(enet_cv.coef_[:10], 3))
+```
+:::
+
+## References
+
+-   Christophe Giraud. *Introduction to High-Dimensional Statistics*.
+-   Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of
+    Statistical Learning: Data Mining, Inference, and Prediction, Second
+    Edition*.
+-   Gareth James, Daniela Witten, Trevor Hastie, Robert Tibshirani,
+    Jonathan Taylor. *An Introduction to Statistical Learning*.

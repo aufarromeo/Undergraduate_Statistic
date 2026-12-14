@@ -1,0 +1,172 @@
+# Convolutional Neural Networks
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+Convolutional Neural Networks (CNNs) represent a class of deep neural networks specifically designed to process data with a grid-like topology, such as images. While fully connected neural networks flatten the input image, disregarding spatial structures, CNNs preserve the spatial relationship of pixels by learning local features through weight sharing and local connectivity.
+
+### The Convolution Operation
+
+In deep learning, the "convolution" operation on a 2D image $\mathbf{I} \in \mathbb{R}^{H \times W \times C}$ with a filter (kernel) $\mathbf{K} \in \mathbb{R}^{K_h \times K_w \times C}$ at spatial position $(i, j)$ and output channel $d$ is mathematically defined as a cross-correlation:
+$$ S(i,j,d) = \sum_{c=1}^{C} \sum_{m=-a}^{a} \times \sum_{n=-b}^{b} I(i+m, j+n, c) K(m+a+1, n+b+1, c, d) + b_d $$
+where $a = \lfloor K_h / 2 \rfloor$, $b = \lfloor K_w / 2 \rfloor$, $C$ is the number of input channels, and $b_d$ is a learnable scalar bias for the $d$-th filter. The weights of the kernel $\mathbf{K}$ are learned via gradient descent.
+
+### Output Dimensions (Stride and Padding)
+
+When sliding the kernel across the input, the output size is determined by the input dimensions $H \times W$, kernel size $K_h \times K_w$, zero-padding $P_h \times P_w$, and stride $S_h \times S_w$:
+$$ H_{\text{out}} = \left\lfloor \frac{H - K_h + 2P_h}{S_h} \right\rfloor + 1 $$
+$$ W_{\text{out}} = \left\lfloor \frac{W - K_w + 2P_w}{S_w} \right\rfloor + 1 $$
+where $\lfloor \cdot \rfloor$ denotes the floor function.
+
+**Step-by-Step Sample Calculation**:
+Suppose we have an input feature map of size $H=7, W=7$. We apply a convolutional layer with $K_h=3, K_w=3$, padding $P_h=1, P_w=1$, and stride $S_h=2, S_w=2$.
+1. Compute the output height:
+   $$ H_{\text{out}} = \left\lfloor \frac{7 - 3 + 2(1)}{2} \right\rfloor + 1 = \left\lfloor \frac{6}{2} \right\rfloor + 1 = 3 + 1 = 4 $$
+2. Compute the output width:
+   $$ W_{\text{out}} = \left\lfloor \frac{7 - 3 + 2(1)}{2} \right\rfloor + 1 = \left\lfloor \frac{6}{2} \right\rfloor + 1 = 3 + 1 = 4 $$
+The resulting output dimension is $4 \times 4$.
+
+### Receptive Field Math and Derivation
+
+The **Receptive Field (RF)** of a unit in layer $l$, denoted $r_l$, represents the spatial region in the input image (layer 0) that influences the activation of that unit. We can recursively derive $r_l$ from the previous layer's receptive field $r_{l-1}$ and properties of layer $l$:
+- Let $r_0 = 1$ (input pixels).
+- Let $s_l$ be the stride of layer $l$.
+- Let $k_l$ be the kernel (or pooling window) size of layer $l$.
+- Let $j_l$ be the cumulative stride (or "jump") at layer $l$, which measures the distance in input space between adjacent pixels in the feature map:
+  $$ j_l = j_{l-1} \cdot s_l, \quad \text{with } j_0 = 1 $$
+The receptive field size is calculated recursively:
+$$ r_l = r_{l-1} + (k_l - 1) \cdot j_{l-1} $$
+
+**Step-by-Step Receptive Field Trace**:
+Let us compute the receptive field for a unit in a 3-layer CNN:
+1. **Layer 1 (Conv)**: Kernel $k_1=3$, stride $s_1=1$.
+   - Cumulative stride: $j_1 = j_0 \cdot s_1 = 1 \cdot 1 = 1$.
+   - Receptive field: $r_1 = r_0 + (k_1 - 1) \cdot j_0 = 1 + (3 - 1) \cdot 1 = 3$.
+2. **Layer 2 (Max Pool)**: Window $k_2=2$, stride $s_2=2$.
+   - Receptive field: $r_2 = r_1 + (k_2 - 1) \cdot j_1 = 3 + (2 - 1) \cdot 1 = 4$.
+   - Cumulative stride: $j_2 = j_1 \cdot s_2 = 1 \cdot 2 = 2$.
+3. **Layer 3 (Conv)**: Kernel $k_3=3$, stride $s_3=1$.
+   - Receptive field: $r_3 = r_2 + (k_3 - 1) \cdot j_2 = 4 + (3 - 1) \cdot 2 = 4 + 4 = 8$.
+Thus, a single unit in Layer 3 has an effective receptive field of $8 \times 8$ in the original input image.
+
+### Non-linearity and Pooling
+
+After convolution, a non-linear activation function, usually the Rectified Linear Unit (ReLU), is applied element-wise:
+$$ f(x) = \max(0, x) $$
+
+Pooling layers summarize local regions. The two most common are:
+- **Max Pooling**: Captures the maximum value over a spatial window:
+  $$ P(i,j) = \max_{(m,n) \in \text{window}} S(i \cdot s + m, j \cdot s + n) $$
+- **Average Pooling**: Captures the mean value over a spatial window:
+  $$ P(i,j) = \frac{1}{|\text{window}|} \sum_{(m,n) \in \text{window}} S(i \cdot s + m, j \cdot s + n) $$
+where $s$ is the stride.
+
+## Manual Calculation: 1D Convolution and Max Pooling
+
+Let's trace a 1D example. Input: $\mathbf{X} = [1, 5, 2, 8, 3, 6, 4]$ Filter: $\mathbf{K} = [1, 0, -1]$
+
+Step 1: Convolution (stride = 1, valid padding) $$
+\begin{aligned}
+S_1 &= (1)(1) + (5)(0) + (2)(-1) = 1 - 2 = -1 \\
+S_2 &= (5)(1) + (2)(0) + (8)(-1) = 5 - 8 = -3 \\
+S_3 &= (2)(1) + (8)(0) + (3)(-1) = 2 - 3 = -1 \\
+S_4 &= (8)(1) + (3)(0) + (6)(-1) = 8 - 6 = 2 \\
+S_5 &= (3)(1) + (6)(0) + (4)(-1) = 3 - 4 = -1
+\end{aligned}
+$$ Convolution Output: $\mathbf{S} = [-1, -3, -1, 2, -1]$
+
+Step 2: ReLU Activation $$
+\text{ReLU}(\mathbf{S}) = [0, 0, 0, 2, 0]
+$$
+
+Step 3: Max Pooling (window = 2, stride = 2) $$
+P_1 = \max(0, 0) = 0 \\
+P_2 = \max(0, 2) = 2
+$$ (The last element `0` is dropped or padded depending on the implementation). Pooling Output: $\mathbf{P} = [0, 2]$
+
+## Implementation
+
+We demonstrate how to construct a simple Convolutional layer operation and pooling in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Define 1D input and filter
+x <- c(1, 5, 2, 8, 3, 6, 4)
+k <- c(1, 0, -1)
+
+# 1D Convolution function
+conv1d <- function(x, k) {
+  out_len <- length(x) - length(k) + 1
+  res <- numeric(out_len)
+  for (i in 1:out_len) {
+    res[i] <- sum(x[i:(i+length(k)-1)] * k)
+  }
+  return(res)
+}
+
+# Apply convolution
+conv_out <- conv1d(x, k)
+cat("Conv Output:", conv_out, "\n")
+
+# Apply ReLU
+relu_out <- pmax(0, conv_out)
+cat("ReLU Output:", relu_out, "\n")
+
+# Max Pooling (window = 2, stride = 2)
+max_pool1d <- function(x, size=2, stride=2) {
+  out_len <- floor((length(x) - size) / stride) + 1
+  res <- numeric(out_len)
+  for (i in 1:out_len) {
+    start_idx <- (i-1)*stride + 1
+    res[i] <- max(x[start_idx:(start_idx+size-1)])
+  }
+  return(res)
+}
+
+pool_out <- max_pool1d(relu_out)
+cat("Pool Output:", pool_out, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Define 1D input and filter
+x = np.array([1, 5, 2, 8, 3, 6, 4])
+k = np.array([1, 0, -1])
+
+# 1D Convolution
+conv_out = np.correlate(x, k, mode='valid')
+print(f"Conv Output: {conv_out}")
+
+# Apply ReLU
+relu_out = np.maximum(0, conv_out)
+print(f"ReLU Output: {relu_out}")
+
+# Max Pooling (window = 2, stride = 2)
+def max_pool1d(x, size=2, stride=2):
+    out_len = ((len(x) - size) // stride) + 1
+    res = np.zeros(out_len)
+    for i in range(out_len):
+        start_idx = i * stride
+        res[i] = np.max(x[start_idx:start_idx+size])
+    return res
+
+pool_out = max_pool1d(relu_out)
+print(f"Pool Output: {pool_out}")
+```
+:::
+
+## References
+
+-   Simon J.D. Prince. *Computer vision: models, learning and inference*.

@@ -1,0 +1,214 @@
+# Moments and Expectation
+
+In probability theory, moments are quantitative measures related to the shape of a set of points. The first moment is the expected value (mean), the second central moment is the variance, the third standardized moment is the skewness, and the fourth standardized moment is the kurtosis.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(tidyverse)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import scipy.stats as stats
+```
+
+## Expected Value (First Moment)
+
+In measure theory, the **expected value** of a random variable $X$ defined on a probability space $(\Omega, \mathcal{F}, P)$ is defined as the Lebesgue integral of $X$ with respect to the probability measure $P$:
+
+$$E[X] = \int_{\Omega} X(\omega) dP(\omega)$$
+
+By the Law of the Unconscious Statistician (LOTUS), if $X$ has a CDF $F_X(x)$, the expectation can be computed directly on the real line using the Lebesgue-Stieltjes integral:
+
+$$E[X] = \int_{-\infty}^{\infty} x dF_X(x)$$
+
+- **Discrete Case:** If $X$ is discrete with PMF $p(x) = \frac{dP_X}{d\nu}(x)$, this integral reduces to a sum:
+  $$E[X] = \sum_{x \in \mathcal{X}} x \cdot p(x)$$
+- **Continuous Case:** If $X$ is continuous with PDF $f(x) = \frac{dP_X}{d\lambda}(x)$, the integral simplifies to:
+  $$E[X] = \int_{-\infty}^{\infty} x \cdot f(x) dx$$
+
+### Step-by-Step Derivation: Exponential Distribution Mean
+
+Let $X \sim \text{Exp}(\lambda)$ with PDF $f(x) = \lambda e^{-\lambda x}$ for $x \ge 0$. We derive the mean $E[X]$ analytically:
+
+$$E[X] = \int_{0}^{\infty} x \cdot \lambda e^{-\lambda x} dx$$
+
+Using integration by parts, let:
+- $u = x \implies du = dx$
+- $dv = \lambda e^{-\lambda x} dx \implies v = -e^{-\lambda x}$
+
+Applying the integration by parts formula $\int u dv = uv - \int v du$:
+
+$$E[X] = \left[ -x e^{-\lambda x} \right]_0^\infty - \int_0^\infty \left( -e^{-\lambda x} \right) dx$$
+
+Evaluating the boundary term:
+$$\lim_{x \to \infty} \left( -x e^{-\lambda x} \right) - \left( -0 \cdot e^0 \right) = 0 - 0 = 0$$
+
+Thus, the expression simplifies to:
+$$E[X] = \int_0^\infty e^{-\lambda x} dx = \left[ -\frac{1}{\lambda} e^{-\lambda x} \right]_0^\infty = \left( 0 \right) - \left( -\frac{1}{\lambda} \right) = \frac{1}{\lambda}$$
+
+---
+
+## Variance (Second Central Moment)
+
+The variance measures the spread of a random variable's distribution around its mean. In measure theory, it is defined as the second central moment:
+
+$$V[X] = E\left[ (X - E[X])^2 \right]$$
+
+Using the linearity of expectation, we derive the standard computational formula:
+$$V[X] = E\left[ X^2 - 2X E[X] + (E[X])^2 \right] = E[X^2] - 2E[X]E[X] + (E[X])^2 = E[X^2] - (E[X])^2$$
+
+where $E[X^2]$ is the second raw moment.
+
+### Step-by-Step Derivation: Exponential Distribution Variance
+
+To compute the variance of $X \sim \text{Exp}(\lambda)$, we first derive the second raw moment $E[X^2]$:
+
+$$E[X^2] = \int_{0}^{\infty} x^2 \cdot \lambda e^{-\lambda x} dx$$
+
+Using integration by parts:
+- $u = x^2 \implies du = 2x dx$
+- $dv = \lambda e^{-\lambda x} dx \implies v = -e^{-\lambda x}$
+
+$$E[X^2] = \left[ -x^2 e^{-\lambda x} \right]_0^\infty - \int_0^\infty \left( -e^{-\lambda x} \right) 2x dx$$
+
+The boundary term evaluates to 0 since exponential decay dominates polynomials: $\lim_{x \to \infty} -x^2 e^{-\lambda x} = 0$.
+
+This simplifies to:
+$$E[X^2] = \frac{2}{\lambda} \int_0^\infty x \cdot \lambda e^{-\lambda x} dx$$
+
+Notice that the integral is exactly the first raw moment $E[X] = \frac{1}{\lambda}$. Therefore:
+$$E[X^2] = \frac{2}{\lambda} \left( \frac{1}{\lambda} \right) = \frac{2}{\lambda^2}$$
+
+Now, we calculate the variance:
+$$V[X] = E[X^2] - (E[X])^2 = \frac{2}{\lambda^2} - \left( \frac{1}{\lambda} \right)^2 = \frac{1}{\lambda^2}$$
+
+---
+
+## Probability Inequalities
+
+Inequalities allow us to bound probabilities when the exact distribution of a random variable is unknown or too complex to compute, requiring only knowledge of its moments.
+
+### Markov's Inequality
+
+Let $Y$ be a non-negative random variable ($Y \ge 0$ a.e.) and $a > 0$. Then:
+
+$$P(Y \ge a) \le \frac{E[Y]}{a}$$
+
+#### Rigorous Proof:
+Let $I_{\{Y \ge a\}}$ be the indicator random variable of the event $\{Y \ge a\}$:
+$$I_{\{Y \ge a\}}(\omega) = \begin{cases} 1 & \text{if } Y(\omega) \ge a \\ 0 & \text{if } Y(\omega) < a \end{cases}$$
+
+Since $Y$ is non-negative, we can write:
+$$a \cdot I_{\{Y \ge a\}} \le Y$$
+
+To see this:
+- If $Y(\omega) < a$, then $a \cdot I_{\{Y \ge a\}}(\omega) = 0 \le Y(\omega)$.
+- If $Y(\omega) \ge a$, then $a \cdot I_{\{Y \ge a\}}(\omega) = a \le Y(\omega)$.
+
+Taking expectations on both sides of the inequality (using the monotonicity property of Lebesgue integration):
+$$E\left[ a \cdot I_{\{Y \ge a\}} \right] \le E[Y]$$
+
+By the linearity of expectation:
+$$a E\left[ I_{\{Y \ge a\}} \right] \le E[Y] \implies a P(Y \ge a) \le E[Y]$$
+
+Dividing by $a$ (since $a > 0$):
+$$P(Y \ge a) \le \frac{E[Y]}{a} \quad \blacksquare$$
+
+### Chebyshev's Inequality
+
+Let $X$ be any random variable with finite mean $\mu = E[X]$ and variance $\sigma^2 = V[X]$. For any $k > 0$:
+
+$$P(|X - \mu| \ge k) \le \frac{\sigma^2}{k^2}$$
+
+#### Rigorous Proof:
+Define the non-negative random variable $Y = (X - \mu)^2$. Apply Markov's inequality to $Y$ with threshold $a = k^2 > 0$:
+
+$$P(Y \ge k^2) \le \frac{E[Y]}{k^2}$$
+
+Substituting $Y = (X - \mu)^2$ and $E[Y] = E[(X - \mu)^2] = \sigma^2$:
+
+$$P((X - \mu)^2 \ge k^2) \le \frac{\sigma^2}{k^2}$$
+
+Since the event $\{(X - \mu)^2 \ge k^2\}$ is equivalent to the event $\{|X - \mu| \ge k\}$:
+
+$$P(|X - \mu| \ge k) \le \frac{\sigma^2}{k^2} \quad \blacksquare$$
+
+---
+
+
+## Moment Generating Functions (MGF)
+
+The moment generating function (MGF) of a random variable $X$ is $M_X(t) = E[e^{tX}]$. 
+The crucial property of an MGF is that taking its $k$-th derivative with respect to $t$ and evaluating it at $t=0$ gives the $k$-th raw moment:
+
+$$E[X^k] = \left. \frac{d^k M_X(t)}{dt^k} \right|_{t=0}$$
+
+## Calculating Moments Empirically
+
+When working with data, we calculate sample moments to estimate the population moments.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Generate some sample data (from an exponential distribution)
+set.seed(123)
+data <- rexp(1000, rate = 0.5)
+
+# First moment (Mean)
+moment_1 <- mean(data)
+
+# Second central moment (Variance)
+moment_2_central <- var(data)
+
+# Second raw moment E[X^2]
+moment_2_raw <- mean(data^2)
+
+print(paste("1st Moment (Mean):", moment_1))
+print(paste("2nd Central Moment (Variance):", moment_2_central))
+print(paste("2nd Raw Moment E[X^2]:", moment_2_raw))
+
+# Verify the formula: V[X] = E[X^2] - (E[X])^2
+print(paste("E[X^2] - (E[X])^2 =", moment_2_raw - (moment_1^2)))
+```
+
+## Python
+```{python}
+import numpy as np
+import scipy.stats as stats
+
+# Generate some sample data
+np.random.seed(123)
+data_py = np.random.exponential(scale=2.0, size=1000)
+
+# First moment (Mean)
+moment_1_py = np.mean(data_py)
+
+# Second central moment (Variance) - ddof=1 for sample variance
+moment_2_central_py = np.var(data_py, ddof=1)
+
+# Second raw moment E[X^2]
+moment_2_raw_py = np.mean(data_py**2)
+
+print(f"1st Moment (Mean): {moment_1_py}")
+print(f"2nd Central Moment (Variance): {moment_2_central_py}")
+print(f"2nd Raw Moment E[X^2]: {moment_2_raw_py}")
+
+# Verify the formula: V[X] = E[X^2] - (E[X])^2
+# Note: E[X^2] - (E[X])^2 yields population variance (ddof=0)
+pop_var = np.var(data_py, ddof=0)
+print(f"E[X^2] - (E[X])^2 = {moment_2_raw_py - (moment_1_py**2)} (matches Pop Variance: {pop_var})")
+```
+:::
+
+## References
+
+- Olav Kallenberg. *Foundations of Modern Probability*.
+

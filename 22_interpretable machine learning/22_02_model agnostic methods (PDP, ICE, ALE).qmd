@@ -1,0 +1,150 @@
+# Model-Agnostic Methods (PDP, ICE, ALE)
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Introduction
+
+When we use complex, black-box models like Random Forests or Deep Neural Networks, we cannot rely on the model's internal structure for interpretation. Model-agnostic methods provide a way to interpret *any* machine learning model post-hoc. These methods generally work by analyzing the relationship between the input features and the model's predictions.
+
+This section covers global explanation methods: Partial Dependence Plots (PDP), Individual Conditional Expectation (ICE) plots, and Accumulated Local Effects (ALE).
+
+## Partial Dependence Plots (PDP)
+
+### Mathematical Foundation
+
+The Partial Dependence Plot shows the marginal effect one or two features have on the predicted outcome of a machine learning model.
+
+Let $x_S$ be the feature(s) of interest and $x_C$ be all other features. The prediction function is $\hat{f}(x_S, x_C)$. The partial dependence function $\hat{f}_S(x_S)$ is defined as the expectation over the marginal distribution of features in $x_C$:
+
+$$ \hat{f}_S(x_S) = \mathbb{E}_{x_C}[\hat{f}(x_S, x_C)] = \int \hat{f}(x_S, x_C) p(x_C) dx_C $$
+
+In practice, we estimate this by averaging over the training data:
+$$ \hat{f}_S(x_S) = \frac{1}{N} \sum_{i=1}^N \hat{f}(x_S, x_{C}^{(i)}) $$
+
+**Intuition**: We force the feature $x_S$ to take a specific value for all instances in the dataset, compute the predictions, and average them. This isolates the effect of $x_S$.
+
+*Limitation*: PDP assumes that $x_S$ and $x_C$ are uncorrelated. If they are highly correlated, we might evaluate the model on unrealistic data points.
+
+## Individual Conditional Expectation (ICE)
+
+### Mathematical Foundation
+
+ICE plots are the local equivalent of PDPs. Instead of plotting the average prediction, ICE plots display one line per instance in the dataset. 
+
+For a single instance $i$, the ICE curve is given by evaluating the prediction model at different values of $x_S$, while keeping $x_C^{(i)}$ fixed:
+$$ \hat{f}_{S}^{(i)}(x_S) = \hat{f}(x_S, x_{C}^{(i)}) $$
+
+**Intuition**: ICE disaggregates the PDP. The PDP is simply the average of all ICE curves. ICE plots help reveal heterogeneous effects—cases where a feature has a positive effect for some individuals and a negative effect for others, which would cancel out and be hidden in a PDP.
+
+## Accumulated Local Effects (ALE)
+
+### Mathematical Foundation
+
+ALE plots address the core limitation of PDPs when features are correlated. Instead of evaluating the model on synthetic combinations of feature values that may have zero probability of occurring, ALE averages the *changes* in predictions (local derivatives) and accumulates them over the conditional distribution.
+
+#### Continuous ALE Formulation
+Let $X_S$ be the feature of interest and $X_C$ represent the other features. The uncentered ALE function is defined as the integral of the expected local gradient over the conditional distribution of $X_C \mid X_S = z$:
+$$ \tilde{f}_{S}^{\text{ALE}}(x_S) = \int_{z_{0}}^{x_S} \mathbb{E}_{X_C \mid X_S = z} \left[ \frac{\partial \hat{f}(z, X_C)}{\partial z} \right] dz $$
+where $z_0$ is a baseline value (typically the minimum value of $X_S$).
+
+#### Numerical Estimation
+In practice, we estimate this by partitioning the range of $X_S$ into $K$ intervals defined by grid points $z_0 < z_1 < \dots < z_K$ (usually based on quantiles so that each interval contains roughly the same number of observations).
+
+For an observation $x^{(i)}$ whose value $x_S^{(i)}$ falls into the $k$-th interval $(z_{k-1}, z_k]$, we measure the difference in prediction when we replace $x_S^{(i)}$ with the upper bound $z_k$ and lower bound $z_{k-1}$ of the interval, keeping the other features $x_C^{(i)}$ unchanged:
+$$ \Delta_k(x^{(i)}) = \hat{f}(z_k, x_C^{(i)}) - \hat{f}(z_{k-1}, x_C^{(i)}) $$
+
+Averaging these local differences over all $n_k$ observations that fall into the $k$-th interval yields the average local effect for that interval:
+$$ \text{Local Effect}_k = \frac{1}{n_k} \sum_{i: x_S^{(i)} \in (z_{k-1}, z_k]} \left( \hat{f}(z_k, x_C^{(i)}) - \hat{f}(z_{k-1}, x_C^{(i)}) \right) $$
+
+For any value $x_S$ falling in the $k_0(x_S)$-th interval, the uncentered ALE is the sum of these local effects up to that interval:
+$$ \tilde{f}_{S}^{\text{ALE}}(x_S) = \sum_{k=1}^{k_0(x_S)} \text{Local Effect}_k $$
+
+Finally, we center the ALE function so that its mean value over the empirical distribution of $X_S$ is zero:
+$$ \hat{f}_{S}^{\text{ALE}}(x_S) = \tilde{f}_{S}^{\text{ALE}}(x_S) - \frac{1}{n} \sum_{i=1}^n \tilde{f}_{S}^{\text{ALE}}(x_S^{(i)}) $$
+
+**Intuition:**
+ALE evaluates differences in predictions for observations in a narrow horizontal strip of the data. By only changing $x_S$ within the local interval of each point, we avoid evaluating the model on unrealistic region combinations, successfully isolating the feature's pure effect.
+
+## Implementation Example
+
+We will train a Random Forest and compute PDP, ICE, and ALE for the features.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| message: false
+set.seed(42)
+n <- 500
+x1 <- rnorm(n)
+# x2 is correlated with x1
+x2 <- x1 + rnorm(n, 0, 0.5)
+y <- x1^2 + x2 + rnorm(n, 0, 0.5)
+df <- data.frame(y, x1, x2)
+
+library(randomForest)
+rf_model <- randomForest(y ~ x1 + x2, data = df)
+
+library(iml)
+predictor <- Predictor$new(rf_model, data = df, y = df$y)
+
+# 1. PDP
+pdp_obj <- FeatureEffect$new(predictor, feature = "x1", method = "pdp")
+plot(pdp_obj)
+
+# 2. ICE
+ice_obj <- FeatureEffect$new(predictor, feature = "x1", method = "ice")
+plot(ice_obj)
+
+# 3. ALE
+ale_obj <- FeatureEffect$new(predictor, feature = "x1", method = "ale")
+plot(ale_obj)
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.inspection import PartialDependenceDisplay
+import matplotlib.pyplot as plt
+
+np.random.seed(42)
+n = 500
+x1 = np.random.normal(0, 1, n)
+x2 = x1 + np.random.normal(0, 0.5, n)
+y = x1**2 + x2 + np.random.normal(0, 0.5, n)
+
+df = pd.DataFrame({'y': y, 'x1': x1, 'x2': x2})
+
+rf_model = RandomForestRegressor(random_state=42)
+rf_model.fit(df[['x1', 'x2']], df['y'])
+
+fig, ax = plt.subplots(1, 2, figsize=(12, 4))
+
+# 1. PDP
+PartialDependenceDisplay.from_estimator(rf_model, df[['x1', 'x2']], ['x1'], kind='average', ax=ax[0])
+ax[0].set_title('PDP for x1')
+
+# 2. ICE
+PartialDependenceDisplay.from_estimator(rf_model, df[['x1', 'x2']], ['x1'], kind='individual', ax=ax[1])
+ax[1].set_title('ICE for x1')
+
+plt.close()
+
+# Note: ALE is typically calculated using packages like 'PyALE' or 'alibi'. 
+# For standard scikit-learn setups, PDP and ICE are readily available.
+```
+:::
+
+## References
+
+- Christoph Molnar. *Interpretable Machine Learning: A Guide for Making Black Box Models Explainable*.
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.
+- Carlos Fernandez-Lozano. *Statistical Inference from High Dimensional Data*.
+

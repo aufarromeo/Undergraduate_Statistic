@@ -1,0 +1,156 @@
+# General Purpose Continuous Solvers
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Foundation
+
+General-purpose continuous solvers are utilized when the objective function $f(x)$ is continuous and defined over a continuous domain. These solvers rely on the gradient $g(x) = \nabla f(x)$ and the Hessian $H(x) = \nabla^2 f(x)$ to determine the direction and step size for finding the minimum.
+
+### Newton's Method (Standard)
+
+Newton's method is a second-order optimization method that uses a local quadratic approximation of the objective function. Let $f: \mathbb{R}^n \to \mathbb{R}$ be a twice-differentiable function. The second-order Taylor series expansion of $f$ around the current iterate $x_k$ is:
+$$ f(x_k + \Delta x) \approx f(x_k) + \nabla f(x_k)^T \Delta x + \frac{1}{2} \Delta x^T \nabla^2 f(x_k) \Delta x $$
+
+To find the step $\Delta x$ that minimizes this quadratic approximation, we differentiate the approximation with respect to $\Delta x$ and set it to zero:
+$$ \nabla_{\Delta x} \left( f(x_k) + \nabla f(x_k)^T \Delta x + \frac{1}{2} \Delta x^T \nabla^2 f(x_k) \Delta x \right) = \nabla f(x_k) + \nabla^2 f(x_k) \Delta x = 0 $$
+
+Solving for $\Delta x$ yields the **Newton step**:
+$$ \Delta x_k = -[\nabla^2 f(x_k)]^{-1} \nabla f(x_k) $$
+
+The iterate is updated as:
+$$ x_{k+1} = x_k + \Delta x_k = x_k - H_k^{-1} g_k $$
+where $g_k = \nabla f(x_k)$ and $H_k = \nabla^2 f(x_k)$.
+
+#### Convergence Properties
+If $f$ is twice continuously differentiable, the Hessian $H(x)$ is Lipschitz continuous near a local minimum $x^*$, and $H(x^*)$ is strongly positive definite, then Newton's method exhibits **quadratic convergence** when initialized sufficiently close to $x^*$. That is, there exists a constant $C > 0$ such that:
+$$ \|x_{k+1} - x^*\| \leq C \|x_k - x^*\|^2 $$
+
+Despite this rapid convergence, standard Newton's method has two major drawbacks in practice:
+1.  **Computational Complexity:** Evaluating and inverting the $n \times n$ Hessian matrix takes $\mathcal{O}(n^3)$ operations per iteration.
+2.  **Analytical Availability:** Deriving and implementing the second derivatives analytically can be difficult or impossible for complex functions.
+
+---
+
+### Quasi-Newton Methods
+
+Quasi-Newton methods overcome the drawbacks of Newton's method by approximating the Hessian $B_k \approx H_k$ or the inverse Hessian $D_k \approx H_k^{-1}$ using only gradient information collected over consecutive iterations.
+
+#### The Secant Equation
+Let $s_k = x_{k+1} - x_k$ be the step vector and $y_k = g_{k+1} - g_k$ be the difference between successive gradients. Under a quadratic model of the objective function, the approximate Hessian $B_{k+1}$ must satisfy the **secant equation**:
+$$ B_{k+1} s_k = y_k $$
+
+Equivalently, the approximate inverse Hessian $D_{k+1} = B_{k+1}^{-1}$ must satisfy:
+$$ D_{k+1} y_k = s_k $$
+
+#### The BFGS Update
+The **Broyden-Fletcher-Goldfarb-Shanno (BFGS)** algorithm is the most popular quasi-Newton method. It updates the inverse Hessian approximation $D_k$ directly to preserve symmetry and positive definiteness. The BFGS update formula is:
+$$ D_{k+1} = (I - \rho_k s_k y_k^T) D_k (I - \rho_k y_k s_k^T) + \rho_k s_k s_k^T $$
+where:
+$$ \rho_k = \frac{1}{y_k^T s_k} $$
+
+By using this update, the cost per iteration is reduced from $\mathcal{O}(n^3)$ to $\mathcal{O}(n^2)$ because it only requires matrix-vector multiplications.
+
+#### Limited-Memory BFGS (L-BFGS)
+For high-dimensional problems (such as neural networks or high-dimensional statistics where $n$ is in the thousands or millions), storing the $n \times n$ matrix $D_k$ requires $\mathcal{O}(n^2)$ memory, which is prohibitive. 
+
+**Limited-memory BFGS (L-BFGS)** solves this by storing only the $m$ most recent vector pairs $\{s_i, y_i\}_{i=k-m}^{k-1}$ (typically $m \in [3, 20]$). The search direction $d_k = -D_k g_k$ is computed dynamically using the **L-BFGS Two-Loop Recursion** algorithm:
+
+```default
+Algorithm: L-BFGS Two-Loop Recursion
+Input: Current gradient g_k, recent history pairs (s_i, y_i) and rho_i for i = k-1 down to k-m
+
+1. q <- g_k
+2. For i = k-1 down to k-m do:
+     alpha_i <- rho_i * s_i^T * q
+     q <- q - alpha_i * y_i
+3. gamma_k <- (s_{k-1}^T * y_{k-1}) / (y_{k-1}^T * y_{k-1})
+4. r <- gamma_k * q
+5. For i = k-m up to k-1 do:
+     beta <- rho_i * y_i^T * r
+     r <- r + s_i * (alpha_i - beta)
+Output: Search direction d_k = -r
+```
+
+This recursion allows computing the search direction in $\mathcal{O}(mn)$ time and $\mathcal{O}(mn)$ memory, making it highly scalable.
+
+## Implementation
+
+We will minimize the **Rosenbrock function**, a classic non-convex function:
+$$ f(x, y) = (1 - x)^2 + 100(y - x^2)^2 $$
+
+The gradient is:
+$$ \nabla f(x, y) = \begin{bmatrix} 2(x - 1) - 400x(y - x^2) \\ 200(y - x^2) \end{bmatrix} $$
+
+The global minimum is at $(x, y) = (1, 1)$, where $f(x, y) = 0$. We implement the optimization using BFGS with analytical gradients in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Define the Rosenbrock function
+rosenbrock <- function(x) {
+  x1 <- x[1]
+  x2 <- x[2]
+  return((1 - x1)^2 + 100 * (x2 - x1^2)^2)
+}
+
+# Define the analytical gradient (jacobian)
+rosenbrock_grad <- function(x) {
+  x1 <- x[1]
+  x2 <- x[2]
+  g1 <- 2 * (x1 - 1) - 400 * x1 * (x2 - x1^2)
+  g2 <- 200 * (x2 - x1^2)
+  return(c(g1, g2))
+}
+
+# Optimize using the general-purpose 'optim' function with BFGS
+result_r <- optim(
+  par = c(0, 0), 
+  fn = rosenbrock, 
+  gr = rosenbrock_grad,
+  method = "BFGS"
+)
+
+cat("Optimal parameters:", result_r$par, "\n")
+cat("Minimum value:", result_r$value, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.optimize import minimize
+
+# Define the Rosenbrock function
+def rosenbrock(x):
+    return (1 - x[0])**2 + 100 * (x[1] - x[0]**2)**2
+
+# Define the analytical gradient
+def rosenbrock_grad(x):
+    g1 = 2 * (x[0] - 1) - 400 * x[0] * (x[1] - x[0]**2)
+    g2 = 200 * (x[1] - x[0]**2)
+    return np.array([g1, g2])
+
+# Optimize using scipy.optimize.minimize with BFGS
+result_py = minimize(
+    rosenbrock, 
+    x0=np.array([0.0, 0.0]), 
+    jac=rosenbrock_grad,
+    method='BFGS'
+)
+
+print(f"Optimal parameters: {result_py.x}")
+print(f"Minimum value: {result_py.fun}")
+```
+:::
+
+## References
+
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.
+- Kevin P. Murphy. *Probabilistic Machine Learning: Advanced Topics*.

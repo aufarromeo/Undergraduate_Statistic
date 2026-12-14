@@ -1,0 +1,176 @@
+# Interpolation
+
+Interpolation is the process of estimating unknown values that fall between known values. Unlike regression, which finds a line of best fit that may not pass through every data point, interpolation constructs a function that passes *exactly* through all the given data points.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.interpolate import interp1d, CubicSpline
+```
+
+## Polynomial Interpolation and Runge's Phenomenon
+
+Polynomial interpolation fits a single polynomial of degree $n-1$ through $n$ data points. While conceptually simple, fitting high-degree polynomials to large datasets can lead to severe oscillations at the boundaries of the interval, a phenomenon known as **Runge's Phenomenon**.
+
+### Lagrange Interpolation: Derivation
+Given a set of $n$ distinct data points $(x_1, y_1), (x_2, y_2), \dots, (x_n, y_n)$, we define the **Lagrange basis polynomials** as:
+$$L_i(x) = \prod_{j=1, j \ne i}^n \frac{x - x_j}{x_i - x_j}$$
+
+These basis polynomials have the property that $L_i(x_j) = \delta_{ij}$ (where $\delta_{ij}$ is the Kronecker delta, equal to 1 if $i=j$ and 0 otherwise). The unique interpolating polynomial $P(x)$ of degree at most $n-1$ is:
+$$P(x) = \sum_{i=1}^n y_i L_i(x)$$
+
+### Step-by-Step Manual Calculation
+Let's find the Lagrange interpolating polynomial for the first three data points: $(1, 2)$, $(2, 3.5)$, and $(3, 2)$:
+1. **Compute Basis Polynomials:**
+   $$L_1(x) = \frac{(x - 2)(x - 3)}{(1 - 2)(1 - 3)} = \frac{x^2 - 5x + 6}{2} = 0.5x^2 - 2.5x + 3$$
+   $$L_2(x) = \frac{(x - 1)(x - 3)}{(2 - 1)(2 - 3)} = \frac{x^2 - 4x + 3}{-1} = -x^2 + 4x - 3$$
+   $$L_3(x) = \frac{(x - 1)(x - 2)}{(3 - 1)(3 - 2)} = \frac{x^2 - 3x + 2}{2} = 0.5x^2 - 1.5x + 1$$
+2. **Form the Interpolating Polynomial:**
+   $$P(x) = 2 L_1(x) + 3.5 L_2(x) + 2 L_3(x)$$
+   $$P(x) = 2(0.5x^2 - 2.5x + 3) + 3.5(-x^2 + 4x - 3) + 2(0.5x^2 - 1.5x + 1)$$
+   $$P(x) = (x^2 - 5x + 6) - (3.5x^2 - 14x + 10.5) + (x^2 - 3x + 2)$$
+   $$P(x) = -1.5x^2 + 6x - 2.5$$
+
+Let's check the values:
+- $P(1) = -1.5(1)^2 + 6(1) - 2.5 = 2$
+- $P(2) = -1.5(2)^2 + 6(2) - 2.5 = -6 + 12 - 2.5 = 3.5$
+- $P(3) = -1.5(3)^2 + 6(3) - 2.5 = -13.5 + 18 - 2.5 = 2$
+
+The polynomial passes exactly through the points.
+
+---
+
+## Spline Interpolation
+
+To avoid the wild oscillations of high-degree polynomials, we use piecewise polynomial interpolation. The most common form is **Cubic Spline Interpolation**.
+
+### Mathematical Derivation of Cubic Splines
+Given $n$ data points $(x_i, y_i)$ for $i=0, \dots, n-1$, we fit a cubic polynomial $S_i(x)$ on each subinterval $[x_i, x_{i+1}]$:
+$$S_i(x) = a_i(x - x_i)^3 + b_i(x - x_i)^2 + c_i(x - x_i) + d_i$$
+
+For $n$ points, there are $n-1$ intervals and thus $4(n-1)$ unknown coefficients. We determine them using the following conditions:
+1. **Interpolation (Position Match):**
+   $$S_i(x_i) = y_i \implies d_i = y_i, \quad i = 0, \dots, n-2$$
+   $$S_i(x_{i+1}) = y_{i+1} \implies a_i h_i^3 + b_i h_i^2 + c_i h_i + d_i = y_{i+1}$$
+   where $h_i = x_{i+1} - x_i$.
+2. **First Derivative Continuity (Smooth Slope):**
+   $$S_{i-1}'(x_i) = S_i'(x_i) \implies 3a_{i-1} h_{i-1}^2 + 2b_{i-1} h_{i-1} + c_{i-1} = c_i, \quad i = 1, \dots, n-2$$
+3. **Second Derivative Continuity (Continuous Curvature):**
+   $$S_{i-1}''(x_i) = S_i''(x_i) \implies 6a_{i-1} h_{i-1} + 2b_{i-1} = 2b_i, \quad i = 1, \dots, n-2$$
+4. **Natural Boundary Conditions (Zero Curvature at Endpoints):**
+   $$S_0''(x_0) = 0 \implies b_0 = 0$$
+   $$S_{n-2}''(x_{n-1}) = 0 \implies 3a_{n-2} h_{n-2} + b_{n-2} = 0$$
+
+These conditions form a tridiagonal linear system that can be solved in $O(n)$ time.
+
+### Implementation: Lagrange vs Cubic Spline
+
+Let's interpolate the dataset $(1, 2), (2, 3.5), (3, 2), (4, 5), (5, 4)$ using both manual Lagrange interpolation and cubic splines.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Data
+x_data <- c(1, 2, 3, 4, 5)
+y_data <- c(2, 3.5, 2, 5, 4)
+
+# Manual Lagrange Interpolation Function
+lagrange_interp <- function(x_data, y_data, x_fine) {
+  n <- length(x_data)
+  result <- numeric(length(x_fine))
+  
+  for (k in seq_along(x_fine)) {
+    val <- x_fine[k]
+    p_val <- 0
+    for (i in 1:n) {
+      term <- 1
+      for (j in 1:n) {
+        if (i != j) {
+          term <- term * (val - x_data[j]) / (x_data[i] - x_data[j])
+        }
+      }
+      p_val <- p_val + y_data[i] * term
+    }
+    result[k] <- p_val
+  }
+  return(result)
+}
+
+x_fine <- seq(1, 5, length.out = 100)
+
+# Evaluate interpolations
+y_lagrange <- lagrange_interp(x_data, y_data, x_fine)
+y_spline <- spline(x_data, y_data, xout = x_fine)$y
+
+# Plotting
+plot(x_data, y_data, pch = 16, cex = 1.5, col = "black", 
+     main = "Interpolation Comparison", xlab = "x", ylab = "y")
+lines(x_fine, y_lagrange, col = "red", lty = 2, lwd = 2) # Lagrange
+lines(x_fine, y_spline, col = "blue", lwd = 2) # Cubic Spline
+legend("bottomright", legend = c("Data", "Lagrange Poly", "Cubic Spline"),
+       col = c("black", "red", "blue"), pch = c(16, NA, NA), 
+       lwd = c(NA, 2, 2), lty = c(NA, 2, 1))
+```
+
+## Python
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.interpolate import CubicSpline
+
+# Data
+x_data = np.array([1, 2, 3, 4, 5])
+y_data = np.array([2, 3.5, 2, 5, 4])
+
+# Manual Lagrange Interpolation Function
+def lagrange_interp(x_data, y_data, x_fine):
+    n = len(x_data)
+    result = np.zeros_like(x_fine)
+    for k, val in enumerate(x_fine):
+        p_val = 0.0
+        for i in range(n):
+            term = 1.0
+            for j in range(n):
+                if i != j:
+                    term *= (val - x_data[j]) / (x_data[i] - x_data[j])
+            p_val += y_data[i] * term
+        result[k] = p_val
+    return result
+
+x_fine = np.linspace(1, 5, 100)
+
+# Evaluate interpolations
+y_lagrange = lagrange_interp(x_data, y_data, x_fine)
+spline_func = CubicSpline(x_data, y_data, bc_type='natural')
+y_spline = spline_func(x_fine)
+
+# Plotting
+plt.figure(figsize=(8, 5))
+plt.plot(x_data, y_data, 'ko', markersize=8, label='Data Points')
+plt.plot(x_fine, y_lagrange, 'r--', lw=2, label='Lagrange Interpolation')
+plt.plot(x_fine, y_spline, 'b-', lw=2, label='Cubic Spline')
+
+plt.title("Interpolation Comparison")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.
+

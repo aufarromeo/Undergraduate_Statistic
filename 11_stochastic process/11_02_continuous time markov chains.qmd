@@ -1,0 +1,151 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Continuous Time Markov Chains
+
+A **Continuous Time Markov Chain (CTMC)** is a stochastic process $\{X(t), t \ge 0\}$ taking values in a countable state space $S$. It satisfies the continuous-time Markov property, which dictates that conditional on the current state $X(s)$, the future states $\{X(t), t > s\}$ are independent of the historical states $\{X(u), u < s\}$.
+
+---
+
+## Mathematical Foundations and Derivations
+
+A time-homogeneous CTMC is governed by its transition probability functions $P_{ij}(t) = P(X(t+s) = j \mid X(s) = i)$. In matrix form, we write $\mathbf{P}(t) = [P_{ij}(t)]$.
+
+### 1. Infinitesimal Generators (Q-Matrix)
+For $i \neq j$, the transition rate from state $i$ to state $j$ is:
+$$ q_{ij} = \lim_{h \downarrow 0} \frac{P_{ij}(h)}{h} \ge 0 $$
+The total rate of leaving state $i$ is defined by:
+$$ q_{ii} = -q_i = -\sum_{j \neq i} q_{ij} = \lim_{h \downarrow 0} \frac{P_{ii}(h) - 1}{h} \le 0 $$
+These elements form the **infinitesimal generator matrix** $\mathbf{Q} = [q_{ij}]$, where each row sums to zero: $\sum_{j \in S} q_{ij} = 0$.
+
+### 2. Derivation of the Kolmogorov Differential Equations
+The transition probability functions satisfy the Chapman-Kolmogorov equations:
+$$ P_{ij}(t+s) = \sum_{k \in S} P_{ik}(t) P_{kj}(s) $$
+
+#### Derivation of the Backward Equations
+To derive $\mathbf{P}'(t) = \mathbf{Q}\mathbf{P}(t)$, consider an incremental step $h > 0$ at the *beginning* of the interval:
+$$ P_{ij}(t+h) - P_{ij}(t) = \sum_{k \in S} P_{ik}(h) P_{kj}(t) - P_{ij}(t) $$
+$$ = \sum_{k \neq i} P_{ik}(h) P_{kj}(t) + [P_{ii}(h) - 1] P_{ij}(t) $$
+Dividing by $h$ and taking the limit as $h \downarrow 0$:
+$$ P'_{ij}(t) = \lim_{h \downarrow 0} \left[ \sum_{k \neq i} \frac{P_{ik}(h)}{h} P_{kj}(t) + \frac{P_{ii}(h) - 1}{h} P_{ij}(t) \right] $$
+Assuming the limit and summation can be interchanged (which holds for finite state spaces $S$):
+$$ P'_{ij}(t) = \sum_{k \neq i} q_{ik} P_{kj}(t) + q_{ii} P_{ij}(t) = \sum_{k \in S} q_{ik} P_{kj}(t) $$
+In matrix notation, this is the **Kolmogorov Backward Equation**:
+$$ \mathbf{P}'(t) = \mathbf{Q} \mathbf{P}(t) $$
+
+#### Derivation of the Forward Equations
+To derive $\mathbf{P}'(t) = \mathbf{P}(t)\mathbf{Q}$, consider an incremental step $h > 0$ at the *end* of the interval:
+$$ P_{ij}(t+h) - P_{ij}(t) = \sum_{k \in S} P_{ik}(t) P_{kj}(h) - P_{ij}(t) = \sum_{k \neq j} P_{ik}(t) P_{kj}(h) + [P_{jj}(h) - 1] P_{ij}(t) $$
+Dividing by $h$ and taking the limit as $h \downarrow 0$:
+$$ P'_{ij}(t) = \sum_{k \neq j} P_{ik}(t) \lim_{h \downarrow 0} \frac{P_{kj}(h)}{h} + P_{ik}(t) \lim_{h \downarrow 0} \frac{P_{jj}(h) - 1}{h} $$
+$$ P'_{ij}(t) = \sum_{k \neq j} P_{ik}(t) q_{kj} + P_{ij}(t) q_{jj} = \sum_{k \in S} P_{ik}(t) q_{kj} $$
+In matrix notation, this is the **Kolmogorov Forward Equation**:
+$$ \mathbf{P}'(t) = \mathbf{P}(t) \mathbf{Q} $$
+
+The formal solution to both differential equations subject to $\mathbf{P}(0) = \mathbf{I}$ is the matrix exponential:
+$$ \mathbf{P}(t) = e^{\mathbf{Q}t} = \sum_{n=0}^\infty \frac{(\mathbf{Q}t)^n}{n!} $$
+
+---
+
+## Step-by-Step Manual Calculations (2-State CTMC)
+
+Consider a two-state CTMC with $S = \{0, 1\}$ and generator:
+$$ \mathbf{Q} = \begin{pmatrix} -\lambda & \lambda \\ \mu & -\mu \end{pmatrix} $$
+We derive $\mathbf{P}(t) = e^{\mathbf{Q}t}$ analytically via diagonalization.
+
+### 1. Eigenvalues of $\mathbf{Q}$
+Solve the characteristic equation $\det(\mathbf{Q} - x\mathbf{I}) = 0$:
+$$ \det \begin{pmatrix} -\lambda - x & \lambda \\ \mu & -\mu - x \end{pmatrix} = (-\lambda - x)(-\mu - x) - \lambda \mu = x^2 + (\lambda + \mu)x = x(x + (\lambda + \mu)) = 0 $$
+The eigenvalues are $x_1 = 0$ and $x_2 = -(\lambda + \mu)$.
+
+### 2. Eigenvectors of $\mathbf{Q}$
+- For $x_1 = 0$:
+  $$ \mathbf{Q}\mathbf{v}_1 = \mathbf{0} \implies -\lambda v_{11} + \lambda v_{12} = 0 \implies v_{11} = v_{12} \implies \mathbf{v}_1 = \begin{pmatrix} 1 \\ 1 \end{pmatrix} $$
+- For $x_2 = -(\lambda + \mu)$:
+  $$ \mathbf{Q}\mathbf{v}_2 = -(\lambda + \mu)\mathbf{v}_2 \implies -\lambda v_{21} + \lambda v_{22} = -(\lambda + \mu)v_{21} \implies \lambda v_{22} = -\mu v_{21} \implies \mathbf{v}_2 = \begin{pmatrix} \lambda \\ -\mu \end{pmatrix} $$
+
+The modal matrix $\mathbf{V}$ and its inverse $\mathbf{V}^{-1}$ are:
+$$ \mathbf{V} = \begin{pmatrix} 1 & \lambda \\ 1 & -\mu \end{pmatrix} \implies \mathbf{V}^{-1} = \frac{1}{\lambda + \mu} \begin{pmatrix} \mu & \lambda \\ 1 & -1 \end{pmatrix} $$
+
+### 3. Compute $\mathbf{P}(t) = \mathbf{V} e^{\mathbf{D}t} \mathbf{V}^{-1}$
+$$ \mathbf{P}(t) = \begin{pmatrix} 1 & \lambda \\ 1 & -\mu \end{pmatrix} \begin{pmatrix} 1 & 0 \\ 0 & e^{-(\lambda+\mu)t} \end{pmatrix} \left[ \frac{1}{\lambda + \mu} \begin{pmatrix} \mu & \lambda \\ 1 & -1 \end{pmatrix} \right] $$
+$$ = \frac{1}{\lambda + \mu} \begin{pmatrix} 1 & \lambda e^{-(\lambda+\mu)t} \\ 1 & -\mu e^{-(\lambda+\mu)t} \end{pmatrix} \begin{pmatrix} \mu & \lambda \\ 1 & -1 \end{pmatrix} $$
+$$ \mathbf{P}(t) = \frac{1}{\lambda + \mu} \begin{pmatrix} \mu + \lambda e^{-(\lambda+\mu)t} & \lambda - \lambda e^{-(\lambda+\mu)t} \\ \mu - \mu e^{-(\lambda+\mu)t} & \lambda + \mu e^{-(\lambda+\mu)t} \end{pmatrix} $$
+
+Letting $t \to \infty$, we obtain the limiting/stationary distribution $\boldsymbol{\pi} = \left(\frac{\mu}{\lambda + \mu}, \frac{\lambda}{\lambda + \mu}\right)$.
+
+For the specific example where $\lambda = 2$ and $\mu = 3$:
+$$ \mathbf{Q} = \begin{pmatrix} -2 & 2 \\ 3 & -3 \end{pmatrix} \implies \boldsymbol{\pi} = \begin{pmatrix} \frac{3}{5} & \frac{2}{5} \end{pmatrix} = \begin{pmatrix} 0.6 & 0.4 \end{pmatrix} $$
+
+---
+
+## Implementation in R and Python
+
+The following implementations compute the transition probability matrix numerically and solve for the steady-state distribution.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+library(expm)
+
+# Define Q matrix
+Q <- matrix(c(-2, 2, 3, -3), nrow = 2, byrow = TRUE)
+
+# Calculate P(t) for t = 1 using matrix exponential
+t <- 1
+P_t <- expm(Q * t)
+print("Transition probabilities at t=1:")
+print(P_t)
+
+# Solve steady-state system pi * Q = 0 and sum(pi) = 1
+A <- t(Q)
+A[2, ] <- c(1, 1) # replace redundant equation with constraint
+b <- c(0, 1)
+steady_state <- solve(A, b)
+cat("\nSteady-state probabilities:\n")
+print(steady_state)
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.linalg import expm
+
+# Define Q matrix
+Q = np.array([[-2, 2], [3, -3]])
+
+# Calculate P(t) for t = 1
+t = 1
+P_t = expm(Q * t)
+print("Transition probabilities at t=1:")
+print(P_t)
+
+# Calculate steady-state using null space solver
+A = Q.T
+A[1, :] = [1, 1]  # replace constraint
+b = np.array([0, 1])
+steady_state = np.linalg.solve(A, b)
+print("\nSteady-state probabilities:")
+print(steady_state)
+```
+
+:::
+
+---
+
+## References
+
+- Pierre Del Moral, Spiridon Penev. *Stochastic Processes: From Applications to Theory*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.

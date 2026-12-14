@@ -1,4 +1,76 @@
 # References {.unnumbered}
 
+This master bibliography consolidates the primary textbooks, monographs, and technical manuals referenced across Parts I–V of the handbook. Chapter-specific citations appear at the end of each subchapter.
+
+## Part I — Foundation & Classical Statistics
+
+- R Core Team. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. URL: <https://www.R-project.org/>.
+- Van Rossum, G., & Drake, F. L. *Python 3 Reference Manual*. Python Software Foundation. URL: <https://docs.python.org/3/>.
+- Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. *R for Data Science (2nd Edition)*. O'Reilly Media. URL: <https://r4ds.hadley.nz/>.
+- McKinney, W. *Python for Data Analysis: Data Wrangling with pandas, NumPy, and Jupyter (3rd Edition)*. O'Reilly Media. URL: <https://wesmckinney.com/book/>.
+- Wasserman, L. *All of Statistics: A Concise Course in Statistical Inference*. Springer.
+- Kallenberg, O. *Foundations of Modern Probability*. Springer.
+- Rencher, A. C., & Schaalje, G. B. *Linear Models in Statistics (Second Edition)*. Wiley.
+- Montgomery, D. C. *Design and Analysis of Experiments*. Wiley.
+- Cochran, W. G. *Sampling Techniques (Third Edition)*. Wiley.
+- Scheaffer, R. L., Mendenhall III, W., Ott, R. L., & Gerow, K. *Elementary Survey Sampling (Seventh Edition)*.
+- Cowles, E. L., & Nelson, E. *An Introduction to Survey Research, Volume I*.
+- Latpate, R., Kshirsagar, J., Gupta, V. K., & Chandra, G. *Advanced Sampling Methods*.
+- Casella, G., & Berger, R. L. *Statistical Inference (Second Edition)*.
+- Hogg, R. V., McKean, J. W., & Craig, A. T. *Introduction to Mathematical Statistics (Eighth Edition)*.
+- Ramachandran, K. M., & Tsokos, C. P. *Mathematical Statistics with Applications*.
+
+## Part II — Specialized Statistical Domains
+
+- United Nations Development Programme (UNDP). *Human Development Report 1995*.
+- Wasserman, L. *All of Nonparametric Statistics*. Springer.
+- Del Moral, P., & Penev, S. *Stochastic Processes: From Applications to Theory*. Chapman and Hall/CRC.
+- Greene, W. H. *Econometric Analysis (Fifth Edition)*. Prentice Hall.
+- Baltagi, B. H. *Econometric Analysis of Panel Data (Third Edition)*. Wiley.
+- Cunningham, S. *Causal Inference: The Mixtape*. Yale University Press. URL: <https://mixtape.scunning.com/>.
+- Chernozhukov, V., Hansen, C., Kallus, N., Spindler, M., & Syrgkanis, V. *Applied Causal Inference Powered by ML and AI*. URL: <https://causalml-book.org/>.
+- Wager, S. *Causal Inference: A Statistical Learning Approach*.
+- Johnson, R. A., & Wichern, D. W. *Applied Multivariate Statistical Analysis (Sixth Edition)*. Pearson.
+- Agresti, A. *Categorical Data Analysis (Second Edition)*. Wiley.
+- Agresti, A. *An Introduction to Categorical Data Analysis (Second Edition)*. Wiley.
+- Christensen, R. *Log-Linear Models and Logistic Regression (Second Edition)*. Springer.
+- Kleinbaum, D. G., & Klein, M. *Survival Analysis: A Self-Learning Text (Third Edition)*. Springer.
+- Shumway, R. H., & Stoffer, D. S. *Time Series Analysis and Its Applications: With R Examples*. Springer.
+- Montgomery, D. C. *Introduction to Statistical Quality Control (Eighth Edition)*. Wiley.
+- Kuhn, M., & Johnson, K. *Applied Predictive Modeling*. Springer.
+- Hastie, T., Tibshirani, R., & Friedman, J. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction (Second Edition)*. Springer.
+
+## Part III — Advanced Modeling & Spatial Analysis
+
+- James, G., Witten, D., Hastie, T., Tibshirani, R., & Taylor, J. *An Introduction to Statistical Learning*. Springer.
+- Deisenroth, M. P., Faisal, A. A., & Ong, C. S. *Mathematics for Machine Learning*. Cambridge University Press.
+- Bischl, B., Sonabend, R., Kotthoff, L., & Lang, M. (Eds.). *Applied Machine Learning Using mlr3 in R*. Chapman and Hall/CRC.
+- Molnar, C. *Interpretable Machine Learning: A Guide for Making Black Box Models Explainable*. URL: <https://christophm.github.io/interpretable-ml-book/>.
+- Abbott, D. *Applied Predictive Analytics: Principles and Techniques for the Professional Data Analyst*. Wiley.
+- Baddeley, A., Rubak, E., & Turner, R. *Spatial Point Patterns: Methodology and Applications with R*. Chapman and Hall/CRC.
+- Haining, R. *Spatial Data Analysis: Theory and Practice*. Cambridge University Press.
+- Fotheringham, A. S., Brunsdon, C., & Charlton, M. *Geographically Weighted Regression*. Wiley.
+- Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., & Rubin, D. B. *Bayesian Data Analysis (Third Edition)*. Chapman and Hall/CRC.
+- McElreath, R. *Statistical Rethinking: A Bayesian Course with Examples in R and Stan (Second Edition)*. Chapman and Hall/CRC.
+- Bozza, S., Taroni, F., & Biedermann, A. *Bayes Factors for Forensic Decision Analyses with R*.
+- Wüthrich, M. V., & Merz, M. *Statistical Foundations of Actuarial Learning and its Applications*. Springer.
+- Giraud, C. *Introduction to High-Dimensional Statistics*. Chapman and Hall/CRC.
+- Fernandez-Lozano, C. *Statistical Inference from High Dimensional Data*.
+
+## Part IV — Modern AI & Deep Learning
+
+- Murphy, K. P. *Machine Learning: A Probabilistic Perspective*. MIT Press.
+- Murphy, K. P. *Probabilistic Machine Learning: An Introduction*. MIT Press.
+- Murphy, K. P. *Probabilistic Machine Learning: Advanced Topics*. MIT Press.
+- Goodfellow, I., Bengio, Y., & Courville, A. *Deep Learning*. MIT Press.
+- Zhang, A., Lipton, Z. C., Li, M., & Smola, A. J. *Dive into Deep Learning*. Cambridge University Press.
+- Jurafsky, D., & Martin, J. H. *Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition with Language Models (Third Edition Draft)*.
+- Prince, S. J. D. *Computer Vision: Models, Learning, and Inference*. Cambridge University Press.
+
+## Part V — Advanced & Specialized Topics
+
+- Müller, P., & Rodriguez, A. *Nonparametric Bayesian Inference*.
+- Müller, P., & Mitra, R. *Bayesian Nonparametric Inference – Why and How*.
+
 ::: {#refs}
 :::

@@ -1,3 +1,7 @@
+# Introduction to Linear Regression
+
+Regression analysis models the relationship between a dependent variable $Y$ and one or more independent variables $X$. This chapter details the mathematical derivation of Ordinary Least Squares (OLS) for simple linear regression, manual calculations, and implementations.
+
 ```{r}
 #| echo: false
 #| warning: false
@@ -7,39 +11,117 @@ library(tidyverse)
 reticulate::use_condaenv('andat')
 ```
 
-Data
-::: {.panel-tabset group = "language"}
+## Mathematical Derivation of OLS
 
-#### R
+Consider the simple linear regression model:
+$$Y_i = \beta_0 + \beta_1 X_i + \epsilon_i, \quad i = 1, \dots, n$$
+where $\epsilon_i \stackrel{iid}{\sim} N(0, \sigma^2)$ are the random error terms.
+
+Our goal is to find the parameter estimates $\hat{\beta}_0$ and $\hat{\beta}_1$ that minimize the Sum of Squared Residuals (SSR):
+$$S(\beta_0, \beta_1) = \sum_{i=1}^n \epsilon_i^2 = \sum_{i=1}^n (Y_i - \beta_0 - \beta_1 X_i)^2$$
+
+### 1. Estimator for Intercept ($\beta_0$)
+We take the partial derivative of $S$ with respect to $\beta_0$ and set it to zero:
+$$\frac{\partial S}{\partial \beta_0} = -2 \sum_{i=1}^n (Y_i - \beta_0 - \beta_1 X_i) = 0$$
+$$\implies \sum_{i=1}^n Y_i - n\beta_0 - \beta_1 \sum_{i=1}^n X_i = 0$$
+$$\implies \bar{Y} - \beta_0 - \beta_1 \bar{X} = 0 \implies \hat{\beta}_0 = \bar{Y} - \hat{\beta}_1 \bar{X}$$
+
+### 2. Estimator for Slope ($\beta_1$)
+We take the partial derivative of $S$ with respect to $\beta_1$ and set it to zero:
+$$\frac{\partial S}{\partial \beta_1} = -2 \sum_{i=1}^n X_i (Y_i - \beta_0 - \beta_1 X_i) = 0$$
+$$\implies \sum_{i=1}^n X_i Y_i - \beta_0 \sum_{i=1}^n X_i - \beta_1 \sum_{i=1}^n X_i^2 = 0$$
+Substitute $\beta_0 = \bar{Y} - \beta_1 \bar{X}$:
+$$\implies \sum_{i=1}^n X_i Y_i - (\bar{Y} - \beta_1 \bar{X}) (n\bar{X}) - \beta_1 \sum_{i=1}^n X_i^2 = 0$$
+$$\implies \sum_{i=1}^n X_i Y_i - n\bar{X}\bar{Y} + n\beta_1 \bar{X}^2 - \beta_1 \sum_{i=1}^n X_i^2 = 0$$
+$$\implies \sum_{i=1}^n X_i Y_i - n\bar{X}\bar{Y} = \beta_1 \left(\sum_{i=1}^n X_i^2 - n\bar{X}^2\right)$$
+Using the algebraic identity $\sum (Z_i - \bar{Z})(W_i - \bar{W}) = \sum Z_i W_i - n\bar{Z}\bar{W}$:
+$$\hat{\beta}_1 = \frac{\sum_{i=1}^n (X_i - \bar{X})(Y_i - \bar{Y})}{\sum_{i=1}^n (X_i - \bar{X})^2} = \frac{S_{XY}}{S_{XX}}$$
+
+---
+
+### 3. Variance and Standard Errors
+
+#### Error Variance ($\sigma^2$)
+An unbiased estimator of the error variance $\sigma^2$ is the residual variance $\hat{\sigma}^2$ (divided by $n-2$ because two degrees of freedom were used to estimate $\beta_0$ and $\beta_1$):
+$$\hat{\sigma}^2 = \frac{\text{RSS}}{n-2} = \frac{\sum_{i=1}^n (Y_i - \hat{Y}_i)^2}{n-2}$$
+
+#### Standard Errors of Coefficients
+Assuming homoscedasticity, the variances of our estimators are:
+$$Var(\hat{\beta}_1) = \frac{\sigma^2}{S_{XX}} \implies \text{SE}(\hat{\beta}_1) = \frac{\hat{\sigma}}{\sqrt{S_{XX}}}$$
+$$Var(\hat{\beta}_0) = \sigma^2 \left( \frac{1}{n} + \frac{\bar{X}^2}{S_{XX}} \right) \implies \text{SE}(\hat{\beta}_0) = \hat{\sigma} \sqrt{\frac{1}{n} + \frac{\bar{X}^2}{S_{XX}}}$$
+
+---
+
+## Step-by-Step Manual Calculations
+
+Let's fit a regression model manually for:
+*   $x = \{1, 2, 3, 4, 5\}$
+*   $y = \{2, 3, 5, 4, 6\}$
+with $n=5$.
+
+*   **Means**: $\bar{x} = 3.0$, $\bar{y} = 4.0$.
+*   **Sums of Squares**:
+    *   $S_{XX} = \sum (x_i - \bar{x})^2 = (-2)^2 + (-1)^2 + 0^2 + 1^2 + 2^2 = 10$.
+    *   $S_{XY} = \sum (x_i - \bar{x})(y_i - \bar{y}) = (-2)(-2) + (-1)(-1) + (0)(1) + (1)(0) + (2)(2) = 4 + 1 + 0 + 0 + 4 = 9$.
+*   **Estimates**:
+    *   $\hat{\beta}_1 = \frac{9}{10} = 0.9$.
+    *   $\hat{\beta}_0 = 4.0 - (0.9)(3.0) = 4.0 - 2.7 = 1.3$.
+*   **Residuals and RSS**:
+
+| $i$ | $x_i$ | $y_i$ | $\hat{y}_i = 1.3 + 0.9 x_i$ | $e_i = y_i - \hat{y}_i$ | $e_i^2$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| 1 | 1 | 2 | 2.2 | -0.2 | 0.04 |
+| 2 | 2 | 3 | 3.1 | -0.1 | 0.01 |
+| 3 | 3 | 5 | 4.0 | 1.0 | 1.00 |
+| 4 | 4 | 4 | 4.9 | -0.9 | 0.81 |
+| 5 | 5 | 6 | 5.8 | 0.2 | 0.04 |
+| **Sum**| | | | | **1.90** |
+
+*   **Residual Standard Error**: $\hat{\sigma} = \sqrt{\frac{1.90}{5 - 2}} = \sqrt{0.6333} \approx 0.7958$.
+*   **Standard Errors of Coefficients**:
+    *   $\text{SE}(\hat{\beta}_1) = \frac{0.7958}{\sqrt{10}} = \frac{0.7958}{3.1623} \approx 0.2517$.
+    *   $\text{SE}(\hat{\beta}_0) = 0.7958 \sqrt{\frac{1}{5} + \frac{3^2}{10}} = 0.7958 \sqrt{0.2 + 0.9} = 0.7958 \sqrt{1.1} \approx 0.8346$.
+
+---
+
+## Code Implementation
+
+::: {.panel-tabset group="language"}
+## R
+
 ```{r}
-df1 = c(1,2,3,4,4,5,7,10)
-df2 = c(0,0,0,1,1,1,1,1)
+x <- c(1, 2, 3, 4, 5)
+y <- c(2, 3, 5, 4, 6)
+
+# Fit linear model
+model_r <- lm(y ~ x)
+
+# Print summary
+summary(model_r)
 ```
 
+## Python
 
-#### Python
 ```{python}
+import numpy as np
 import statsmodels.api as sm
-df1 = [1,2,3,4,4,5,7,10]
-df2 = [0,0,0,1,1,1,1,1]
+
+x = np.array([1, 2, 3, 4, 5])
+y = np.array([2, 3, 5, 4, 6])
+
+# Add constant for intercept
+x_const = sm.add_constant(x)
+
+# Fit OLS
+model_py = sm.OLS(y, x_const)
+results = model_py.fit()
+
+# Print summary
+print(results.summary())
 ```
 :::
 
-linear regresion
-::: {.panel-tabset group = "language"}
+## References
 
-#### R
-```{r}
-m1 = lm(df1~df2)
-summary(m1)
-```
-
-
-#### Python
-```{python}
-
-m1 = sm.OLS(df2,df1)
-res = m1.fit()
-print(res.summary())
-```
-:::
+- Wasserman, L. *All of Statistics: A Concise Course in Statistical Inference*. Springer. (Chapter 13: Linear Regression).
+- Rencher, A. C., & Schaalje, G. B. *Linear Models in Statistics (Second Edition)*. John Wiley & Sons.

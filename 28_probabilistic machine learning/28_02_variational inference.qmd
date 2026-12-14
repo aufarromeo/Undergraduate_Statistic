@@ -1,0 +1,169 @@
+# Variational Inference
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Variational Inference (VI) is a method for approximating complex, intractable posterior distributions using a simpler, parameterized family of distributions. It frames Bayesian inference as an optimization problem.
+
+## Theoretical Intuition and Mathematics
+
+In Bayesian inference, calculating the true posterior:
+$$ p(\mathbf{z} \mid \mathbf{x}) = \frac{p(\mathbf{x}, \mathbf{z})}{p(\mathbf{x})} $$
+is often computationally intractable because the marginal likelihood (evidence) $p(\mathbf{x}) = \int p(\mathbf{x}, \mathbf{z}) d\mathbf{z}$ requires integration over a high-dimensional latent space. Here, $\mathbf{z}$ represents latent variables and $\mathbf{x}$ represents observed data.
+
+Variational inference approximates $p(\mathbf{z} \mid \mathbf{x})$ with a parameterized distribution $q_{\boldsymbol{\phi}}(\mathbf{z})$ from a tractable family $\mathcal{Q}$. We aim to find the parameters $\boldsymbol{\phi}$ that minimize the Kullback-Leibler (KL) divergence from $q_{\boldsymbol{\phi}}(\mathbf{z})$ to $p(\mathbf{z} \mid \mathbf{x})$:
+
+$$ \boldsymbol{\phi}^* = \arg\min_{\boldsymbol{\phi}} \text{KL}(q_{\boldsymbol{\phi}}(\mathbf{z}) \parallel p(\mathbf{z} \mid \mathbf{x})) $$
+
+### Derivation of the Evidence Lower Bound (ELBO)
+Since $p(\mathbf{z} \mid \mathbf{x})$ is unknown, we cannot minimize the KL divergence directly. We instead derive a surrogate objective.
+Using Jensen's inequality on the log marginal likelihood:
+
+$$ \log p(\mathbf{x}) = \log \int p(\mathbf{x}, \mathbf{z}) d\mathbf{z} = \log \int q_{\boldsymbol{\phi}}(\mathbf{z}) \frac{p(\mathbf{x}, \mathbf{z})}{q_{\boldsymbol{\phi}}(\mathbf{z})} d\mathbf{z} = \log \mathbb{E}_{q_{\boldsymbol{\phi}}(\mathbf{z})} \left[ \frac{p(\mathbf{x}, \mathbf{z})}{q_{\boldsymbol{\phi}}(\mathbf{z})} \right] $$
+
+Since the logarithm is a concave function, Jensen's inequality states that $\log \mathbb{E}[X] \ge \mathbb{E}[\log X]$. Thus:
+
+$$ \log p(\mathbf{x}) \ge \mathbb{E}_{q_{\boldsymbol{\phi}}(\mathbf{z})} \left[ \log \frac{p(\mathbf{x}, \mathbf{z})}{q_{\boldsymbol{\phi}}(\mathbf{z})} \right] \equiv \mathcal{L}(\boldsymbol{\phi}) $$
+
+Here, $\mathcal{L}(\boldsymbol{\phi})$ is the **Evidence Lower Bound (ELBO)**. We can write $\mathcal{L}(\boldsymbol{\phi})$ as:
+
+$$ \mathcal{L}(\boldsymbol{\phi}) = \mathbb{E}_{q_{\boldsymbol{\phi}}(\mathbf{z})} [\log p(\mathbf{x}, \mathbf{z})] - \mathbb{E}_{q_{\boldsymbol{\phi}}(\mathbf{z})} [\log q_{\boldsymbol{\phi}}(\mathbf{z})] $$
+
+To see the relationship with the KL divergence, we expand the KL divergence definition:
+
+$$ \text{KL}(q_{\boldsymbol{\phi}}(\mathbf{z}) \parallel p(\mathbf{z} \mid \mathbf{x})) = \int q_{\boldsymbol{\phi}}(\mathbf{z}) \log \frac{q_{\boldsymbol{\phi}}(\mathbf{z})}{p(\mathbf{z} \mid \mathbf{x})} d\mathbf{z} $$
+$$ = \int q_{\boldsymbol{\phi}}(\mathbf{z}) \left( \log q_{\boldsymbol{\phi}}(\mathbf{z}) - \log p(\mathbf{x}, \mathbf{z}) + \log p(\mathbf{x}) \right) d\mathbf{z} $$
+$$ = \int q_{\boldsymbol{\phi}}(\mathbf{z}) \log q_{\boldsymbol{\phi}}(\mathbf{z}) d\mathbf{z} - \int q_{\boldsymbol{\phi}}(\mathbf{z}) \log p(\mathbf{x}, \mathbf{z}) d\mathbf{z} + \log p(\mathbf{x}) \int q_{\boldsymbol{\phi}}(\mathbf{z}) d\mathbf{z} $$
+$$ = -\mathcal{L}(\boldsymbol{\phi}) + \log p(\mathbf{x}) $$
+
+Rearranging yields:
+$$ \log p(\mathbf{x}) = \mathcal{L}(\boldsymbol{\phi}) + \text{KL}(q_{\boldsymbol{\phi}}(\mathbf{z}) \parallel p(\mathbf{z} \mid \mathbf{x})) $$
+
+Since the KL divergence is non-negative ($\text{KL} \ge 0$), maximizing the ELBO $\mathcal{L}(\boldsymbol{\phi})$ directly minimizes the KL divergence.
+
+## Mean-Field Approximation and Coordinate Ascent VI (CAVI)
+
+Under the **mean-field approximation**, the latent variables are assumed to partition into independent factors:
+$$ q(\mathbf{z}) = \prod_{j=1}^m q_j(z_j) $$
+
+Substituting this factorized form into the ELBO:
+$$ \mathcal{L}(q) = \int \left( \prod_i q_i(z_i) \right) \left[ \log p(\mathbf{x}, \mathbf{z}) - \sum_i \log q_i(z_i) \right] d\mathbf{z} $$
+
+Isolating the coordinate $q_j(z_j)$ yields:
+$$ \mathcal{L}(q_j) = \int q_j(z_j) \mathbb{E}_{-j}[\log p(\mathbf{x}, \mathbf{z})] dz_j - \int q_j(z_j) \log q_j(z_j) dz_j + \text{const} $$
+where $\mathbb{E}_{-j}[\cdot]$ is the expectation with respect to $q_{-j}(\mathbf{z}_{-j}) = \prod_{i \neq j} q_i(z_i)$.
+This expression is equivalent to the negative KL divergence between $q_j(z_j)$ and $\exp\left(\mathbb{E}_{-j}[\log p(\mathbf{x}, \mathbf{z})]\right)$. To maximize this with respect to $q_j(z_j)$, we set:
+
+$$ q_j^*(z_j) \propto \exp\left( \mathbb{E}_{-j}[\log p(\mathbf{x}, \mathbf{z})] \right) $$
+$$ \log q_j^*(z_j) = \mathbb{E}_{-j}[\log p(\mathbf{x}, \mathbf{z})] + \text{const} $$
+
+## Manual Step-by-Step Calculation
+
+Consider a model with a single continuous latent variable $z$ and one observation $x$.
+- Prior: $p(z) \sim \mathcal{N}(\mu_0, \sigma_0^2)$
+- Likelihood: $p(x \mid z) \sim \mathcal{N}(z, \sigma_x^2)$
+We approximate the posterior using $q(z) \sim \mathcal{N}(\mu_q, \sigma_q^2)$.
+
+**Step 1: Compute the expected joint log-likelihood**
+The log joint density is:
+$$ \log p(x, z) = -\log(2\pi \sigma_0 \sigma_x) - \frac{(z - \mu_0)^2}{2\sigma_0^2} - \frac{(x - z)^2}{2\sigma_x^2} $$
+Taking the expectation with respect to $q(z)$:
+$$ \mathbb{E}_q[\log p(x, z)] = -\log(2\pi \sigma_0 \sigma_x) - \frac{(\mu_q - \mu_0)^2 + \sigma_q^2}{2\sigma_0^2} - \frac{(x - \mu_q)^2 + \sigma_q^2}{2\sigma_x^2} $$
+since $\mathbb{E}_q[(z - c)^2] = (\mu_q - c)^2 + \sigma_q^2$.
+
+**Step 2: Compute the entropy of $q(z)$**
+$$ H(q) = -\mathbb{E}_q[\log q(z)] = \frac{1}{2} \log(2\pi e \sigma_q^2) $$
+
+**Step 3: Write down the ELBO**
+$$ \mathcal{L}(\mu_q, \sigma_q^2) = -\log(2\pi \sigma_0 \sigma_x) - \frac{(\mu_q - \mu_0)^2 + \sigma_q^2}{2\sigma_0^2} - \frac{(x - \mu_q)^2 + \sigma_q^2}{2\sigma_x^2} + \frac{1}{2}\log(2\pi e \sigma_q^2) $$
+
+**Step 4: Maximize with respect to $\mu_q$ and $\sigma_q^2$**
+Differentiating with respect to $\mu_q$:
+$$ \frac{\partial \mathcal{L}}{\partial \mu_q} = -\frac{\mu_q - \mu_0}{\sigma_0^2} + \frac{x - \mu_q}{\sigma_x^2} = 0 \implies \mu_q^* = \left( \frac{\mu_0}{\sigma_0^2} + \frac{x}{\sigma_x^2} \right) \left( \frac{1}{\sigma_0^2} + \frac{1}{\sigma_x^2} \right)^{-1} $$
+Differentiating with respect to $\sigma_q^2$:
+$$ \frac{\partial \mathcal{L}}{\partial \sigma_q^2} = -\frac{1}{2\sigma_0^2} - \frac{1}{2\sigma_x^2} + \frac{1}{2\sigma_q^2} = 0 \implies (\sigma_q^2)^* = \left( \frac{1}{\sigma_0^2} + \frac{1}{\sigma_x^2} \right)^{-1} $$
+
+This verifies that the variational approximation matches the exact conjugate Bayesian posterior analytical solution.
+
+## Side-by-Side Implementation
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# Variational Inference via ELBO Optimization in R
+# Target posterior: z | x where prior p(z) ~ N(0, 100) and p(x|z) ~ N(z, 1)
+# Setup observation
+x_obs <- 5.0
+
+# Function to compute negative ELBO
+neg_elbo <- function(params) {
+  mu <- params[1]
+  sigma <- exp(params[2]) # ensure positivity
+  
+  # Expected log-likelihood: E_q[log p(x|z)]
+  # Since log p(x|z) = -0.5*log(2*pi) - 0.5*(x - z)^2
+  # and E_q[(x - z)^2] = (x - mu)^2 + sigma^2
+  exp_log_lik <- -0.5 * log(2 * pi) - 0.5 * ((x_obs - mu)^2 + sigma^2)
+  
+  # KL divergence: KL(q(z) || p(z)) where p(z) ~ N(0, 100)
+  var_p <- 100.0
+  kl <- log(sqrt(var_p) / sigma) + (sigma^2 + mu^2) / (2 * var_p) - 0.5
+  
+  # ELBO = Expected Log-Likelihood - KL
+  elbo_val <- exp_log_lik - kl
+  return(-elbo_val)
+}
+
+# Run optimization
+init_params <- c(0.0, 0.0) # mu_q = 0, log_sigma_q = 0
+opt_res <- optim(init_params, neg_elbo, method = "BFGS")
+
+cat("Variational Mean (mu):", opt_res$par[1], "\n")
+cat("Variational SD (sigma):", exp(opt_res$par[2]), "\n")
+```
+
+## Python
+```{python}
+# Variational Inference via ELBO Optimization in Python
+import numpy as np
+from scipy.optimize import minimize
+
+x_obs = 5.0
+
+def neg_elbo(params):
+    mu, log_sigma = params
+    sigma = np.exp(log_sigma) # ensure positivity
+    
+    # Expected log-likelihood: E_q[log p(x|z)]
+    # E_q[(x - z)^2] = (x - mu)**2 + sigma**2
+    exp_log_lik = -0.5 * np.log(2.0 * np.pi) - 0.5 * ((x_obs - mu)**2 + sigma**2)
+    
+    # KL divergence: KL(q(z) || p(z)) where p(z) ~ N(0, 100)
+    var_p = 100.0
+    kl = np.log(np.sqrt(var_p) / sigma) + (sigma**2 + mu**2) / (2.0 * var_p) - 0.5
+    
+    elbo_val = exp_log_lik - kl
+    return -elbo_val
+
+# Run optimization
+init_params = np.array([0.0, 0.0])
+opt_res = minimize(neg_elbo, init_params, method='BFGS')
+
+print(f"Variational Mean (mu): {opt_res.x[0]:.4f}")
+print(f"Variational SD (sigma): {np.exp(opt_res.x[1]):.4f}")
+```
+
+:::
+
+## References
+
+- Kevin P. Murphy. *Probabilistic Machine Learning: Advanced Topics*. MIT Press, 2023.
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*. Cambridge University Press, 2020.
+- David M. Blei, Alp Kucukelbir, and Jon D. McAuliffe. *Variational Inference: A Review for Statisticians*. Journal of the American Statistical Association, 2017.
+

@@ -1,0 +1,280 @@
+# Bayesian Approach to Time Series
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+The Bayesian paradigm treats unobserved latent states and static parameters in a time series model as random variables governed by probability distributions. Rather than producing only point estimates, Bayesian inference updates prior beliefs into full posterior distributions via Bayes' theorem as each new observation arrives—naturally propagating state, parameter, and forecast uncertainty.
+
+---
+
+## Mathematical Foundations
+
+### 1. Dynamic Linear Models (DLMs)
+
+A general Gaussian **Dynamic Linear Model** (West & Harrison, 1997) defines a latent $p$-dimensional state vector $\boldsymbol{\theta}_t$ observed through $Y_t$ via two equations:
+
+1. **Observation Equation:**
+   $$ Y_t = \mathbf{F}_t \boldsymbol{\theta}_t + v_t, \qquad v_t \sim \mathcal{N}(0, V_t) $$
+
+2. **System (State Evolution) Equation:**
+   $$ \boldsymbol{\theta}_t = \mathbf{G}_t \boldsymbol{\theta}_{t-1} + \mathbf{w}_t, \qquad \mathbf{w}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{W}_t) $$
+
+where $\{v_t\}$ and $\{\mathbf{w}_t\}$ are mutually independent zero-mean Gaussian noise processes, and the initial information set $D_0$ specifies a Gaussian prior on the initial state:
+
+$$ \boldsymbol{\theta}_0 \mid D_0 \sim \mathcal{N}(\mathbf{m}_0, \mathbf{C}_0) $$
+
+Let $D_t = \{D_0, Y_1, \dots, Y_t\}$ denote the information set up to time $t$.
+
+### 2. Sequential Kalman Filter Predict-and-Update Cycle
+
+Suppose at time $t-1$ the posterior state distribution is $\boldsymbol{\theta}_{t-1} \mid D_{t-1} \sim \mathcal{N}(\mathbf{m}_{t-1}, \mathbf{C}_{t-1})$. Sequential Bayesian updating proceeds recursively in three steps:
+
+1. **Prior Distribution for $\boldsymbol{\theta}_t \mid D_{t-1}$ (Prediction Step):**
+   Substituting the system equation yields:
+   $$ \boldsymbol{\theta}_t \mid D_{t-1} \sim \mathcal{N}(\mathbf{a}_t, \mathbf{R}_t) $$
+   $$ \mathbf{a}_t = \mathbf{G}_t \mathbf{m}_{t-1}, \qquad \mathbf{R}_t = \mathbf{G}_t \mathbf{C}_{t-1} \mathbf{G}_t^T + \mathbf{W}_t $$
+
+2. **One-Step-Ahead Predictive Distribution for $Y_t \mid D_{t-1}$:**
+   Substituting the observation equation gives:
+   $$ Y_t \mid D_{t-1} \sim \mathcal{N}(f_t, Q_t) $$
+   $$ f_t = \mathbf{F}_t \mathbf{a}_t, \qquad Q_t = \mathbf{F}_t \mathbf{R}_t \mathbf{F}_t^T + V_t $$
+
+3. **Posterior Distribution for $\boldsymbol{\theta}_t \mid D_t$ (Bayes' Update):**
+   Applying Bayes' rule $p(\boldsymbol{\theta}_t \mid D_t) \propto p(Y_t \mid \boldsymbol{\theta}_t)\, p(\boldsymbol{\theta}_t \mid D_{t-1})$ to the joint Gaussian $(\boldsymbol{\theta}_t, Y_t)^T \mid D_{t-1}$ yields $\boldsymbol{\theta}_t \mid D_t \sim \mathcal{N}(\mathbf{m}_t, \mathbf{C}_t)$ with **Kalman Gain** $\mathbf{K}_t$:
+   $$ \mathbf{K}_t = \mathbf{R}_t \mathbf{F}_t^T Q_t^{-1} $$
+   $$ \mathbf{m}_t = \mathbf{a}_t + \mathbf{K}_t (Y_t - f_t) $$
+   $$ \mathbf{C}_t = \mathbf{R}_t - \mathbf{K}_t Q_t \mathbf{K}_t^T = \left(\mathbf{I}_p - \mathbf{K}_t \mathbf{F}_t\right)\mathbf{R}_t $$
+
+In the scalar **local-level (random walk plus noise)** model where $F_t = 1$, $G_t = 1$, $W_t = W$, and $V_t = V$, Bayes' update admits an illuminating precision-weighting interpretation:
+
+$$ C_t^{-1} = R_t^{-1} + V^{-1}, \qquad m_t = \frac{R_t^{-1} a_t + V^{-1} Y_t}{R_t^{-1} + V^{-1}} $$
+
+Posterior precision equals prior precision plus observation precision, and the posterior mean is a precision-weighted average of the prior forecast $a_t$ and the new observation $Y_t$. Pointwise $(1-\alpha)$ Bayesian credible intervals for the latent state are immediately $m_t \pm z_{1-\alpha/2}\sqrt{C_t}$.
+
+### 3. Conjugate Normal Updating for an AR(1) Parameter
+
+Beyond filtering time-varying states, Bayesian updating also applies directly to static dynamic parameters. Consider an $\text{AR}(1)$ process with known innovation variance $\sigma^2$, conditioned on $Y_0$:
+
+$$ Y_t = \phi Y_{t-1} + \epsilon_t, \qquad \epsilon_t \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, \sigma^2), \qquad t = 1, \dots, T $$
+
+The conditional likelihood of $\phi$ given $Y_{0:T}$ is Gaussian in $\phi$:
+
+$$ p(Y_{1:T} \mid Y_0, \phi, \sigma^2) = \left(2\pi\sigma^2\right)^{-T/2} \exp\!\left( -\frac{1}{2\sigma^2}\sum_{t=1}^{T}(Y_t - \phi Y_{t-1})^2 \right) $$
+
+Endowing $\phi$ with a conjugate Gaussian prior $\phi \sim \mathcal{N}(\mu_0, \tau_0^2)$ and completing the square in $\phi$ produces the exact conjugate posterior $\phi \mid Y_{0:T}, \sigma^2 \sim \mathcal{N}(\mu_T, \tau_T^2)$, where:
+
+$$ \tau_T^{-2} = \tau_0^{-2} + \frac{\sum_{t=1}^T Y_{t-1}^2}{\sigma^2}, \qquad \mu_T = \tau_T^2 \left( \frac{\mu_0}{\tau_0^2} + \frac{\sum_{t=1}^T Y_{t-1} Y_t}{\sigma^2} \right) $$
+
+Notice that $\mu_T$ shrinks the frequentist OLS estimate $\hat{\phi}_{\text{OLS}} = \frac{\sum_{t=1}^T Y_{t-1}Y_t}{\sum_{t=1}^T Y_{t-1}^2}$ toward the prior mean $\mu_0$, with shrinkage disappearing as $\sum Y_{t-1}^2 / \sigma^2 \to \infty$. When variance components $(V, W, \sigma^2)$ are unknown, closed-form conjugacy is lost and posterior inference proceeds via **MCMC** (e.g., Gibbs/Stan) or deterministic **Integrated Nested Laplace Approximations (INLA)** for latent Gaussian models.
+
+---
+
+## Step-by-Step Manual Calculation
+
+Compute $t = 1$ and $t = 2$ of the Bayesian local-level Kalman filter ($F_t = 1, G_t = 1$) starting from $\theta_0 \mid D_0 \sim \mathcal{N}(m_0 = 0,\, C_0 = 4)$ with system variance $W = 1$ and observation variance $V = 4$, given observations $Y_1 = 3.0$ and $Y_2 = 1.0$.
+
+### Step $t = 1$ ($Y_1 = 3.0$)
+
+1. **Prior (Predict):**
+   $$ a_1 = m_0 = 0, \qquad R_1 = C_0 + W = 4 + 1 = 5 $$
+
+2. **One-Step Predictive Distribution & Innovation:**
+   $$ f_1 = a_1 = 0, \qquad Q_1 = R_1 + V = 5 + 4 = 9, \qquad e_1 = Y_1 - f_1 = 3.0 - 0 = 3.0 $$
+
+3. **Kalman Gain:**
+   $$ K_1 = \frac{R_1}{Q_1} = \frac{5}{9} \approx 0.5556 $$
+
+4. **Posterior Mean and Variance:**
+   $$ m_1 = a_1 + K_1 e_1 = 0 + \frac{5}{9}(3.0) = \frac{15}{9} = \frac{5}{3} \approx 1.6667 $$
+   $$ C_1 = (1 - K_1) R_1 = \left(1 - \frac{5}{9}\right)(5) = \frac{4}{9} \times 5 = \frac{20}{9} \approx 2.2222 $$
+
+   We can verify the precision identity: $C_1^{-1} = \frac{1}{5} + \frac{1}{4} = \frac{9}{20} \implies C_1 = \frac{20}{9}$.
+
+### Step $t = 2$ ($Y_2 = 1.0$)
+
+1. **Prior (Predict):**
+   $$ a_2 = m_1 = \frac{5}{3} \approx 1.6667, \qquad R_2 = C_1 + W = \frac{20}{9} + 1 = \frac{29}{9} \approx 3.2222 $$
+
+2. **One-Step Predictive Distribution & Innovation:**
+   $$ f_2 = a_2 = \frac{5}{3}, \qquad Q_2 = R_2 + V = \frac{29}{9} + 4 = \frac{65}{9} \approx 7.2222 $$
+   $$ e_2 = Y_2 - f_2 = 1.0 - \frac{5}{3} = -\frac{2}{3} \approx -0.6667 $$
+
+3. **Kalman Gain:**
+   $$ K_2 = \frac{R_2}{Q_2} = \frac{29/9}{65/9} = \frac{29}{65} \approx 0.4462 $$
+
+4. **Posterior Mean and Variance:**
+   $$ m_2 = a_2 + K_2 e_2 = \frac{5}{3} + \frac{29}{65}\left(-\frac{2}{3}\right) = \frac{325 - 58}{195} = \frac{267}{195} = \frac{89}{65} \approx 1.3692 $$
+   $$ C_2 = (1 - K_2) R_2 = \left(1 - \frac{29}{65}\right)\left(\frac{29}{9}\right) = \frac{36}{65} \times \frac{29}{9} = \frac{116}{65} \approx 1.7846 $$
+
+   Again, $C_2^{-1} = \frac{9}{29} + \frac{1}{4} = \frac{65}{116} \implies C_2 = \frac{116}{65}$.
+
+---
+
+## Practical Implementation
+
+Below we reproduce the 2-step manual Kalman filter update, run a 50-step local-level Bayesian filter with 95% credible bands ($m_t \pm 1.96\sqrt{C_t}$), and demonstrate conjugate Normal updating for an $\text{AR}(1)$ slope parameter.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Local-level Bayesian Kalman filter helper
+bayesian_local_level <- function(Y, m0 = 0, C0 = 4, W = 1, V = 4) {
+  n <- length(Y)
+  a <- R <- Q <- K <- m <- C <- numeric(n)
+  m_prev <- m0
+  C_prev <- C0
+
+  for (t in seq_len(n)) {
+    a[t] <- m_prev
+    R[t] <- C_prev + W
+    Q[t] <- R[t] + V
+    K[t] <- R[t] / Q[t]
+    m[t] <- a[t] + K[t] * (Y[t] - a[t])
+    C[t] <- (1 - K[t]) * R[t]
+    m_prev <- m[t]
+    C_prev <- C[t]
+  }
+
+  data.frame(
+    t = seq_len(n), Y = Y, a = a, R = R, Q = Q, K = K, m = m, C = C,
+    ci_low = m - 1.96 * sqrt(C),
+    ci_high = m + 1.96 * sqrt(C)
+  )
+}
+
+# --- Part 1: Verify 2-Step Manual Calculation ---
+manual_res <- c(3.0, 1.0) |>
+  bayesian_local_level(m0 = 0, C0 = 4, W = 1, V = 4)
+print(round(manual_res[, c("t", "Y", "a", "R", "Q", "K", "m", "C")], 6))
+
+# --- Part 2: 50-Step Bayesian Local-Level Filter with 95% Credible Bands ---
+set.seed(123)
+n <- 50
+theta <- cumsum(rnorm(n, 0, 1))
+Y <- theta + rnorm(n, 0, 2)
+
+kf_df <- Y |> bayesian_local_level(m0 = 0, C0 = 4, W = 1, V = 4)
+coverage <- mean(theta >= kf_df$ci_low & theta <= kf_df$ci_high)
+rmse_post <- sqrt(mean((theta - kf_df$m)^2))
+cat(sprintf("\n50-Step Filter RMSE: %.4f | 95%% Credible Interval Coverage: %.1f%%\n",
+            rmse_post, 100 * coverage))
+
+plot(kf_df$t, kf_df$Y, pch = 16, col = "gray50",
+     ylim = range(c(kf_df$Y, kf_df$ci_low, kf_df$ci_high, theta)),
+     main = "Bayesian Local-Level Kalman Filter with 95% Credible Bands",
+     xlab = "Time (t)", ylab = "Value")
+polygon(c(kf_df$t, rev(kf_df$t)),
+        c(kf_df$ci_low, rev(kf_df$ci_high)),
+        col = adjustcolor("steelblue", alpha.f = 0.2), border = NA)
+lines(kf_df$t, theta, col = "red", lty = 2, lwd = 1.8)
+lines(kf_df$t, kf_df$m, col = "blue", lwd = 2)
+legend("topleft",
+       legend = c("Observations", "True State", "Posterior Mean", "95% Credible Band"),
+       col = c("gray50", "red", "blue", adjustcolor("steelblue", alpha.f = 0.3)),
+       pch = c(16, NA, NA, 15), lty = c(NA, 2, 1, NA), lwd = c(NA, 1.8, 2, NA))
+
+# --- Part 3: Conjugate Normal Posterior for AR(1) Slope ---
+phi_true <- 0.70
+sigma2 <- 1.0
+y_ar <- as.numeric(arima.sim(list(ar = phi_true), n = 80, sd = sqrt(sigma2)))
+y_lag <- y_ar[-length(y_ar)]
+y_cur <- y_ar[-1]
+
+mu0 <- 0.0; tau0_sq <- 0.25 # Prior N(0, 0.5^2)
+tauT_sq <- 1 / (1 / tau0_sq + sum(y_lag^2) / sigma2)
+muT <- tauT_sq * (mu0 / tau0_sq + sum(y_lag * y_cur) / sigma2)
+phi_ols <- sum(y_lag * y_cur) / sum(y_lag^2)
+
+cat(sprintf("\nAR(1) Conjugate Update -> True: %.2f | OLS: %.4f | Post Mean: %.4f (SD: %.4f)\n",
+            phi_true, phi_ols, muT, sqrt(tauT_sq)))
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+def bayesian_local_level(Y, m0=0.0, C0=4.0, W=1.0, V=4.0):
+    n = len(Y)
+    a = np.zeros(n)
+    R = np.zeros(n)
+    Q = np.zeros(n)
+    K = np.zeros(n)
+    m = np.zeros(n)
+    C = np.zeros(n)
+    m_prev, C_prev = m0, C0
+
+    for t in range(n):
+        a[t] = m_prev
+        R[t] = C_prev + W
+        Q[t] = R[t] + V
+        K[t] = R[t] / Q[t]
+        m[t] = a[t] + K[t] * (Y[t] - a[t])
+        C[t] = (1.0 - K[t]) * R[t]
+        m_prev, C_prev = m[t], C[t]
+
+    return pd.DataFrame({
+        "t": np.arange(1, n + 1),
+        "Y": Y,
+        "a": a, "R": R, "Q": Q, "K": K, "m": m, "C": C,
+        "ci_low": m - 1.96 * np.sqrt(C),
+        "ci_high": m + 1.96 * np.sqrt(C)
+    })
+
+# --- Part 1: Verify 2-Step Manual Calculation ---
+manual_res = bayesian_local_level(np.array([3.0, 1.0]), m0=0.0, C0=4.0, W=1.0, V=4.0)
+print(manual_res[["t", "Y", "a", "R", "Q", "K", "m", "C"]].round(6).to_string(index=False))
+
+# --- Part 2: 50-Step Bayesian Local-Level Filter with 95% Credible Bands ---
+np.random.seed(123)
+n = 50
+theta = np.cumsum(np.random.normal(0.0, 1.0, n))
+Y = theta + np.random.normal(0.0, 2.0, n)
+
+kf_df = bayesian_local_level(Y, m0=0.0, C0=4.0, W=1.0, V=4.0)
+coverage = np.mean((theta >= kf_df["ci_low"]) & (theta <= kf_df["ci_high"]))
+rmse_post = np.sqrt(np.mean((theta - kf_df["m"]) ** 2))
+print(f"\n50-Step Filter RMSE: {rmse_post:.4f} | 95% Credible Interval Coverage: {100 * coverage:.1f}%")
+
+plt.figure(figsize=(8, 4.5))
+plt.fill_between(kf_df["t"], kf_df["ci_low"], kf_df["ci_high"],
+                 color="steelblue", alpha=0.22, label="95% Credible Band")
+plt.plot(kf_df["t"], Y, "o", color="gray", markersize=4.5, label="Observations")
+plt.plot(kf_df["t"], theta, "--", color="red", linewidth=1.8, label="True State")
+plt.plot(kf_df["t"], kf_df["m"], color="blue", linewidth=2, label="Posterior Mean")
+plt.title("Bayesian Local-Level Kalman Filter with 95% Credible Bands")
+plt.xlabel("Time (t)")
+plt.ylabel("Value")
+plt.legend()
+plt.tight_layout()
+plt.show()
+
+# --- Part 3: Conjugate Normal Posterior for AR(1) Slope ---
+phi_true, sigma2 = 0.70, 1.0
+y_ar = np.zeros(80)
+for t in range(1, 80):
+    y_ar[t] = phi_true * y_ar[t - 1] + np.random.normal(0.0, np.sqrt(sigma2))
+y_lag, y_cur = y_ar[:-1], y_ar[1:]
+
+mu0, tau0_sq = 0.0, 0.25  # Prior N(0, 0.5^2)
+tauT_sq = 1.0 / (1.0 / tau0_sq + np.sum(y_lag**2) / sigma2)
+muT = tauT_sq * (mu0 / tau0_sq + np.sum(y_lag * y_cur) / sigma2)
+phi_ols = np.sum(y_lag * y_cur) / np.sum(y_lag**2)
+
+print(f"\nAR(1) Conjugate Update -> True: {phi_true:.2f} | OLS: {phi_ols:.4f} | Post Mean: {muT:.4f} (SD: {np.sqrt(tauT_sq):.4f})")
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.
+- West, M., & Harrison, J. (1997). *Bayesian Forecasting and Dynamic Models* (2nd ed.). Springer.
+- Petris, G., Petrone, S., & Campagnoli, P. (2009). *Dynamic Linear Models with R*. Springer.

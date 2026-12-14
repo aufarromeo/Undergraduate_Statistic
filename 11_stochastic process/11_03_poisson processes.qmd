@@ -1,0 +1,169 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Poisson Processes
+
+The **Poisson process** is one of the most fundamental continuous-time counting processes in probability theory, modeling random events occurring over time (e.g., customer arrivals, radioactive decay, network packet arrivals) under conditions of memorylessness and independence.
+
+---
+
+## Mathematical Foundations and Derivations
+
+### 1. Homogeneous Poisson Process (HPP)
+A counting process $\{N(t), t \ge 0\}$ is a Homogeneous Poisson Process with rate $\lambda > 0$ if:
+1. $N(0) = 0$.
+2. It has independent and stationary increments.
+3. $P(N(h) = 1) = \lambda h + o(h)$ as $h \downarrow 0$.
+4. $P(N(h) \ge 2) = o(h)$ as $h \downarrow 0$.
+
+#### Proof of the Poisson Probability Distribution
+Let $P_n(t) = P(N(t) = n)$ for $n \ge 0$. We derive the probability distribution of $N(t)$ using the infinitesimal properties:
+$$ P_n(t+h) = \sum_{k=0}^n P(N(t) = k) P(N(t+h) - N(t) = n-k) $$
+Using the independent and stationary increments:
+- For $k = n$: $P_n(t) P(N(h) = 0) = P_n(t)(1 - \lambda h + o(h))$
+- For $k = n-1$: $P_{n-1}(t) P(N(h) = 1) = P_{n-1}(t)(\lambda h + o(h))$
+- For $k < n-1$: $o(h)$ (since multiple arrivals in $h$ have probability $o(h)$)
+
+Thus:
+$$ P_n(t+h) = P_n(t)(1 - \lambda h) + P_{n-1}(t)\lambda h + o(h) $$
+$$ \frac{P_n(t+h) - P_n(t)}{h} = -\lambda P_n(t) + \lambda P_{n-1}(t) + \frac{o(h)}{h} $$
+Taking the limit as $h \downarrow 0$, we get the system of differential equations:
+$$ P'_n(t) = -\lambda P_n(t) + \lambda P_{n-1}(t), \quad n \ge 1 $$
+For $n=0$:
+$$ P_0(t+h) = P_0(t)(1 - \lambda h) + o(h) \implies P'_0(t) = -\lambda P_0(t) $$
+Solving the differential equation for $n=0$ with boundary condition $P_0(0) = 1$:
+$$ P_0(t) = e^{-\lambda t} $$
+We solve for $n=1$:
+$$ P'_1(t) + \lambda P_1(t) = \lambda e^{-\lambda t} \implies \frac{d}{dt}\left[ e^{\lambda t} P_1(t) \right] = \lambda \implies P_1(t) = \lambda t e^{-\lambda t} $$
+By induction, the solution for any $n \ge 0$ is the Poisson distribution:
+$$ P(N(t) = n) = \frac{(\lambda t)^n e^{-\lambda t}}{n!} \quad \blacksquare $$
+
+### 2. Non-Homogeneous Poisson Process (NHPP)
+In many real-world systems, the arrival rate varies over time, yielding a time-dependent rate $\lambda(t) \ge 0$.
+The cumulative intensity function (mean function) $m(t)$ is defined as:
+$$ m(t) = \mathbb{E}[N(t)] = \int_0^t \lambda(s) \, ds $$
+The distribution of the number of arrivals in any interval $(s, t]$ is:
+$$ P(N(t) - N(s) = n) = \frac{\left( m(t) - m(s) \right)^n e^{-\left( m(t) - m(s) \right)}}{n!} $$
+
+#### Thinning Simulation Algorithm
+An NHPP can be simulated on $[0, T]$ by "thinning" a homogeneous process:
+1. Find a bound $\lambda_{\max}$ such that $\lambda(t) \le \lambda_{\max}$ for all $t \in [0, T]$.
+2. Simulate arrival times $t_1, t_2, \dots$ from a homogeneous process with rate $\lambda_{\max}$.
+3. For each candidate arrival $t_i$, accept it as a valid arrival with probability $\frac{\lambda(t_i)}{\lambda_{\max}}$.
+
+---
+
+## Step-by-Step Manual Calculations (NHPP)
+
+Suppose the arrival rate of customers at a coffee shop is time-dependent and modeled by $\lambda(t) = 2t$ (in hours, on the interval $[0, 3]$).
+
+### 1. Expected Arrivals in the Interval $[1, 2]$
+The expected number of arrivals is:
+$$ m(2) - m(1) = \int_1^2 2t \, dt = \left[ t^2 \right]_1^2 = 2^2 - 1^2 = 4 - 1 = 3 \text{ customers} $$
+
+### 2. Probability of Exactly 2 Arrivals in $[1, 2]$
+Let $X = N(2) - N(1) \sim \text{Poisson}(3)$.
+$$ P(X = 2) = \frac{3^2 e^{-3}}{2!} = \frac{9 e^{-3}}{2} \approx 4.5 \times 0.049787 = 0.2240 $$
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side implementations simulate an NHPP using the thinning algorithm and compare it with the analytical expectation.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+# Define NHPP intensity function lambda(t) = 2*t
+lambda_t <- function(t) { 2 * t }
+T_max <- 3
+lambda_max <- 6 # Max rate on [0, 3] is lambda(3) = 6
+
+# 1. Simulate using Thinning Algorithm
+set.seed(42)
+# Step 1: Simulate Homogeneous arrivals at rate lambda_max
+max_arrivals <- 100
+interarrivals <- rexp(max_arrivals, rate = lambda_max)
+arrival_times_homogeneous <- cumsum(interarrivals)
+arrival_times_homogeneous <- arrival_times_homogeneous[arrival_times_homogeneous <= T_max]
+
+# Step 2: Accept with probability lambda(t)/lambda_max
+u <- runif(length(arrival_times_homogeneous))
+accepted_arrivals <- arrival_times_homogeneous[u <= (lambda_t(arrival_times_homogeneous) / lambda_max)]
+
+# Plot counting process
+plot(c(0, accepted_arrivals), 0:length(accepted_arrivals), 
+     type = "s", col = "blue", lwd = 2,
+     xlab = "Time (hours)", ylab = "N(t)",
+     main = "Non-Homogeneous Poisson Process (Thinning)")
+
+# 2. Analytical Verification
+expected_count <- 2^2 - 1^2 # m(2) - m(1)
+empirical_count <- sum(accepted_arrivals > 1 & accepted_arrivals <= 2)
+cat("Analytical expected arrivals in [1, 2]:", expected_count, "\n")
+cat("Simulated arrivals in [1, 2]:          ", empirical_count, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Define NHPP intensity function lambda(t) = 2*t
+def lambda_t(t):
+    return 2 * t
+
+T_max = 3
+lambda_max = 6
+
+# 1. Simulate using Thinning Algorithm
+np.random.seed(42)
+# Step 1: Simulate Homogeneous arrivals at rate lambda_max
+interarrivals = np.random.exponential(scale=1/lambda_max, size=100)
+arrival_times_homogeneous = np.cumsum(interarrivals)
+arrival_times_homogeneous = arrival_times_homogeneous[arrival_times_homogeneous <= T_max]
+
+# Step 2: Accept with probability lambda(t)/lambda_max
+u = np.random.uniform(0, 1, size=len(arrival_times_homogeneous))
+accepted_arrivals = arrival_times_homogeneous[u <= (lambda_t(arrival_times_homogeneous) / lambda_max)]
+
+# Step plot for counting process
+time_points = np.concatenate(([0], accepted_arrivals))
+counts = np.arange(len(time_points))
+
+plt.figure(figsize=(8, 5))
+plt.step(time_points, counts, where='post', color='blue', linewidth=2)
+plt.title("Non-Homogeneous Poisson Process (Thinning)")
+plt.xlabel("Time (hours)")
+plt.ylabel("N(t)")
+plt.grid(True, alpha=0.3)
+plt.show()
+
+# 2. Analytical Verification
+expected_count = 2**2 - 1**2
+empirical_count = np.sum((accepted_arrivals > 1) & (accepted_arrivals <= 2))
+print(f"Analytical expected arrivals in [1, 2]: {expected_count}")
+print(f"Simulated arrivals in [1, 2]:          {empirical_count}")
+```
+
+:::
+
+---
+
+## References
+
+- Pierre Del Moral, Spiridon Penev. *Stochastic Processes: From Applications to Theory*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.

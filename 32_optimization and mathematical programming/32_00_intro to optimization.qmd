@@ -1,0 +1,251 @@
+# Intro to Optimization
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Foundation
+
+Optimization is a foundational concept in applied mathematics, statistics, and machine learning. The fundamental goal of optimization is to select the best element (with regard to some criterion) from some set of available alternatives. Formally, an optimization problem involves finding an $x^*$ that minimizes (or maximizes) an objective function $f(x)$ subject to some constraints.
+
+The general optimization problem is stated as:
+
+$$
+\begin{aligned}
+\text{minimize} \quad & f_0(x) \\
+\text{subject to} \quad & f_i(x) \leq 0, \quad i = 1, \dots, m \\
+& h_j(x) = 0, \quad j = 1, \dots, p \\
+& x \in \mathcal{D}
+\end{aligned}
+$$
+
+where $f_0: \mathbb{R}^n \to \mathbb{R}$ is the objective function, $f_i(x)$ are the inequality constraints, $h_j(x)$ are the equality constraints, and $\mathcal{D} = \bigcap_{i=0}^m \text{dom } f_i \cap \bigcap_{j=1}^p \text{dom } h_j$ is the domain.
+
+### Convex Optimization
+
+A subset $C \subseteq \mathbb{R}^n$ is a **convex set** if for any $x, y \in C$ and any $\theta \in [0, 1]$:
+$$ \theta x + (1 - \theta)y \in C $$
+
+A function $f: C \to \mathbb{R}$ is a **convex function** if its domain $C$ is a convex set and for all $x, y \in C$ and $\theta \in [0, 1]$:
+$$ f(\theta x + (1 - \theta)y) \leq \theta f(x) + (1 - \theta)f(y) $$
+
+#### Differentiable Characterizations of Convexity
+
+*   **First-Order Condition:** A differentiable function $f$ is convex if and only if its domain is convex and:
+    $$ f(y) \geq f(x) + \nabla f(x)^T(y - x) \quad \forall x, y \in \text{dom } f $$
+    This states that the first-order Taylor approximation is a global underestimator of the function.
+*   **Second-Order Condition:** A twice differentiable function $f$ is convex if and only if its domain is convex and its Hessian is positive semi-definite:
+    $$ \nabla^2 f(x) \succeq 0 \quad \forall x \in \text{dom } f $$
+
+#### Theorem: Local Minima are Global Minima in Convex Optimization
+
+**Theorem:** For a convex optimization problem (where the objective function $f_0$ is convex and the feasible set $C$ is convex), any local minimum is also a global minimum.
+
+**Proof:** Let $x^* \in C$ be a local minimum of $f_0$ over $C$. By definition, there exists an $\epsilon > 0$ such that:
+$$ f_0(x^*) \leq f_0(z) \quad \forall z \in C \text{ with } \|z - x^*\|_2 \leq \epsilon $$
+Suppose for contradiction that $x^*$ is not a global minimum. Then there exists a point $y \in C$ such that $f_0(y) < f_0(x^*)$.
+By the convexity of the feasible set $C$, the line segment connecting $x^*$ and $y$ lies entirely in $C$. Thus, we can define a point:
+$$ z = (1 - \theta)x^* + \theta y $$
+for $\theta \in [0, 1]$, where $z \in C$.
+Choose $\theta > 0$ small enough such that:
+$$ \|z - x^*\|_2 = \|\theta(y - x^*)\|_2 = \theta \|y - x^*\|_2 \leq \epsilon $$
+Since $z$ lies within the $\epsilon$-neighborhood of $x^*$, we must have $f_0(x^*) \leq f_0(z)$.
+However, by the convexity of $f_0$:
+$$ f_0(z) = f_0((1 - \theta)x^* + \theta y) \leq (1 - \theta)f_0(x^*) + \theta f_0(y) $$
+Since $f_0(y) < f_0(x^*)$, we have:
+$$ f_0(z) < (1 - \theta)f_0(x^*) + \theta f_0(x^*) = f_0(x^*) $$
+This yields $f_0(z) < f_0(x^*)$, which directly contradicts the assumption that $f_0(x^*) \leq f_0(z)$ for all $z$ in the local neighborhood.
+Hence, no such $y$ can exist, and $x^*$ must be a global minimum. $\blacksquare$
+
+---
+
+### Duality Theory
+
+Duality allows us to view an optimization problem from two perspectives: the **Primal Problem** and the **Dual Problem**.
+
+#### The Lagrangian and the Dual Function
+
+The **Lagrangian** of the general optimization problem is:
+$$ L(x, \lambda, \nu) = f_0(x) + \sum_{i=1}^m \lambda_i f_i(x) + \sum_{j=1}^p \nu_j h_j(x) $$
+where $\lambda_i \geq 0$ are the Lagrange multipliers for the inequality constraints and $\nu_j \in \mathbb{R}$ are the Lagrange multipliers for the equality constraints.
+
+The **Lagrange Dual Function** is defined as the infimum of the Lagrangian over $x$:
+$$ g(\lambda, \nu) = \inf_{x \in \mathcal{D}} L(x, \lambda, \nu) $$
+Since $g(\lambda, \nu)$ is the pointwise infimum of a family of affine functions in $(\lambda, \nu)$, it is always concave, regardless of whether the primal problem is convex.
+
+#### Weak and Strong Duality
+
+*   **Weak Duality:** For any primal feasible $x$ and dual feasible $(\lambda, \nu)$ with $\lambda \geq 0$, we have $g(\lambda, \nu) \leq f_0(x)$.
+    Let $p^*$ be the primal optimal value and $d^*$ be the dual optimal value. Weak duality guarantees that:
+    $$ d^* \leq p^* $$
+    *Proof of Weak Duality:* Let $\tilde{x}$ be a primal feasible point, so $f_i(\tilde{x}) \leq 0$ and $h_j(\tilde{x}) = 0$. Let $\lambda \succeq 0$. Then:
+    $$ \sum_{i=1}^m \lambda_i f_i(\tilde{x}) + \sum_{j=1}^p \nu_j h_j(\tilde{x}) \leq 0 $$
+    Therefore:
+    $$ L(\tilde{x}, \lambda, \nu) = f_0(\tilde{x}) + \sum_{i=1}^m \lambda_i f_i(\tilde{x}) + \sum_{j=1}^p \nu_j h_j(\tilde{x}) \leq f_0(\tilde{x}) $$
+    By definition of the dual function:
+    $$ g(\lambda, \nu) = \inf_x L(x, \lambda, \nu) \leq L(\tilde{x}, \lambda, \nu) \leq f_0(\tilde{x}) $$
+    Since $g(\lambda, \nu) \leq f_0(\tilde{x})$ holds for any primal feasible $\tilde{x}$, it must also hold for the minimum:
+    $$ g(\lambda, \nu) \leq p^* $$
+    Taking the supremum over all dual feasible $(\lambda, \nu)$ yields:
+    $$ d^* \leq p^* \quad \blacksquare $$
+
+*   **Strong Duality:** Strong duality holds when the duality gap is zero:
+    $$ d^* = p^* $$
+    This is not always true, but it usually holds for convex problems.
+
+*   **Slater's Condition:** If the primal problem is convex (i.e., $f_0, \dots, f_m$ are convex, and $h_j$ are affine) and there exists a **strictly feasible** point $x \in \text{relint } \mathcal{D}$ such that:
+    $$ f_i(x) < 0, \quad i = 1, \dots, m, \quad \text{and} \quad Ax = b $$
+    then strong duality holds ($p^* = d^*$).
+
+#### Derivation of the Karush-Kuhn-Tucker (KKT) Conditions
+
+Assume the functions $f_0, f_i, h_j$ are differentiable, and strong duality holds ($p^* = d^*$). Let $x^*$ be the primal optimal point and $(\lambda^*, \nu^*)$ be the dual optimal point.
+
+Since $p^* = d^*$:
+$$
+\begin{aligned}
+f_0(x^*) &= g(\lambda^*, \nu^*) \\
+&= \inf_x \left( f_0(x) + \sum_{i=1}^m \lambda^*_i f_i(x) + \sum_{j=1}^p \nu^*_j h_j(x) \right) \\
+&\leq f_0(x^*) + \sum_{i=1}^m \lambda^*_i f_i(x^*) + \sum_{j=1}^p \nu^*_j h_j(x^*) \\
+&\leq f_0(x^*)
+\end{aligned}
+$$
+Here, the first inequality holds by the definition of the infimum, and the second inequality holds because $\lambda^*_i \geq 0$, $f_i(x^*) \leq 0$, and $h_j(x^*) = 0$.
+
+Since the beginning and end of this chain of inequalities are equal to $f_0(x^*)$, all intermediate inequalities must hold with equality. This implies:
+1.  The point $x^*$ minimizes the function $x \mapsto L(x, \lambda^*, \nu^*)$. Therefore, the gradient of the Lagrangian with respect to $x$ must vanish at $x^*$:
+    $$ \nabla_x L(x^*, \lambda^*, \nu^*) = \nabla f_0(x^*) + \sum_{i=1}^m \lambda^*_i \nabla f_i(x^*) + \sum_{j=1}^p \nu^*_j \nabla h_j(x^*) = 0 $$
+2.  The sum of inequality constraint terms is zero:
+    $$ \sum_{i=1}^m \lambda^*_i f_i(x^*) = 0 $$
+    Since each term in this sum is non-positive ($\lambda^*_i \geq 0$ and $f_i(x^*) \leq 0$), every individual term must be zero. This is the **complementary slackness** condition:
+    $$ \lambda^*_i f_i(x^*) = 0, \quad i = 1, \dots, m $$
+
+Combining these results, we get the complete set of **KKT Conditions**:
+$$
+\begin{aligned}
+\text{1. Primal Feasibility:} & \quad f_i(x^*) \leq 0, \quad i = 1, \dots, m \\
+& \quad h_j(x^*) = 0, \quad j = 1, \dots, p \\
+\text{2. Dual Feasibility:} & \quad \lambda^*_i \geq 0, \quad i = 1, \dots, m \\
+\text{3. Complementary Slackness:} & \quad \lambda^*_i f_i(x^*) = 0, \quad i = 1, \dots, m \\
+\text{4. Stationarity:} & \quad \nabla f_0(x^*) + \sum_{i=1}^m \lambda^*_i \nabla f_i(x^*) + \sum_{j=1}^p \nu^*_j \nabla h_j(x^*) = 0
+\end{aligned}
+$$
+
+If the primal problem is convex, the KKT conditions are not only necessary but also **sufficient** for optimality.
+
+---
+
+### Step-by-Step Numerical Example
+
+Consider the following constrained convex optimization problem:
+$$
+\begin{aligned}
+\min_{x_1, x_2} \quad & f_0(x) = (x_1 - 2)^2 + (x_2 - 3)^2 \\
+\text{subject to} \quad & x_1 + x_2 \leq 4 \\
+& x_1 \geq 0, \quad x_2 \geq 0
+\end{aligned}
+$$
+
+Let's write down the Lagrangian (ignoring the non-negativity bounds for simplicity of derivation, assuming they are inactive at the solution):
+$$ L(x, \lambda) = (x_1 - 2)^2 + (x_2 - 3)^2 + \lambda(x_1 + x_2 - 4) $$
+
+The KKT conditions for the active constraints are:
+1.  **Stationarity:**
+    $$ \frac{\partial L}{\partial x_1} = 2(x_1 - 2) + \lambda = 0 \implies x_1 = 2 - \frac{\lambda}{2} $$
+    $$ \frac{\partial L}{\partial x_2} = 2(x_2 - 3) + \lambda = 0 \implies x_2 = 3 - \frac{\lambda}{2} $$
+2.  **Primal Feasibility:** $x_1 + x_2 \leq 4$
+3.  **Complementary Slackness:** $\lambda(x_1 + x_2 - 4) = 0$
+4.  **Dual Feasibility:** $\lambda \geq 0$
+
+Let's test the cases:
+*   **Case 1: Constraint is inactive ($\lambda = 0$).**
+    If $\lambda = 0$, then $x_1 = 2$ and $x_2 = 3$.
+    However, checking primal feasibility: $x_1 + x_2 = 2 + 3 = 5 > 4$. This is infeasible.
+*   **Case 2: Constraint is active ($\lambda > 0$).**
+    If $\lambda > 0$, then complementary slackness implies $x_1 + x_2 = 4$.
+    Substitute the stationarity equations into the active constraint:
+    $$ \left(2 - \frac{\lambda}{2}\right) + \left(3 - \frac{\lambda}{2}\right) = 4 \implies 5 - \lambda = 4 \implies \lambda = 1 $$
+    Since $\lambda = 1 \geq 0$, dual feasibility holds.
+    Now, compute the optimal coordinate:
+    $$ x_1^* = 2 - \frac{1}{2} = 1.5 $$
+    $$ x_2^* = 3 - \frac{1}{2} = 2.5 $$
+    Both are positive, satisfying $x_1, x_2 \geq 0$.
+    The optimal value is $f_0(1.5, 2.5) = (1.5 - 2)^2 + (2.5 - 3)^2 = 0.25 + 0.25 = 0.5$.
+
+## Implementation
+
+We will implement this constrained optimization problem in both R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Define the objective function and its gradient
+f <- function(x) (x[1] - 2)^2 + (x[2] - 3)^2
+grad_f <- function(x) c(2 * (x[1] - 2), 2 * (x[2] - 3))
+
+# Define inequality constraints in the form: ui %*% x - ci >= 0
+# 1) x1 + x2 <= 4  =>  -x1 - x2 >= -4
+# 2) x1 >= 0
+# 3) x2 >= 0
+ui <- matrix(c(-1, -1, 
+                1,  0, 
+                0,  1), nrow = 3, byrow = TRUE)
+ci <- c(-4, 0, 0)
+
+# Solve using constrOptim from base R
+result_r <- constrOptim(
+  theta = c(0.1, 0.1), 
+  f = f, 
+  grad = grad_f, 
+  ui = ui, 
+  ci = ci
+)
+
+cat("Optimal parameters:", result_r$par, "\n")
+cat("Minimum value of f(x):", result_r$value, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.optimize import minimize
+
+# Define the objective function and its gradient
+def f(x):
+    return (x[0] - 2)**2 + (x[1] - 3)**2
+
+def grad_f(x):
+    return np.array([2 * (x[0] - 2), 2 * (x[1] - 3)])
+
+# Define constraints: x1 + x2 <= 4  =>  4 - x1 - x2 >= 0
+cons = ({'type': 'ineq', 'fun': lambda x: 4 - x[0] - x[1]})
+
+# Non-negativity bounds: x1 >= 0, x2 >= 0
+bounds = [(0, None), (0, None)]
+
+# Solve using scipy.optimize.minimize
+result_py = minimize(
+    f, 
+    x0=[0.1, 0.1], 
+    jac=grad_f, 
+    constraints=cons, 
+    bounds=bounds,
+    method='SLSQP'
+)
+
+print(f"Optimal parameters: {result_py.x}")
+print(f"Minimum value of f(x): {result_py.fun}")
+```
+:::
+
+## References
+
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.
+- Kevin P. Murphy. *Probabilistic Machine Learning: An Introduction*.
+

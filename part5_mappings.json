@@ -1,0 +1,290 @@
+{
+  "32": {
+    "title": "Optimization and Mathematical Programming",
+    "subchapters": {
+      "32_00_intro to optimization": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": [
+          "objective function",
+          "constraints",
+          "local vs global optima"
+        ]
+      },
+      "32_01_general purpose continuous solvers": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": [
+          "gradient descent",
+          "quasi-newton methods BFGS",
+          "nelder-mead simplex"
+        ]
+      },
+      "32_02_global and stochastic optimization": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": [
+          "simulated annealing",
+          "genetic algorithms",
+          "particle swarm optimization"
+        ]
+      },
+      "32_03_mathematical programming solvers": {
+        "book": "General Documentation",
+        "pages": [],
+        "topics": [
+          "linear programming LP",
+          "quadratic programming QP",
+          "mixed-integer linear programming MILP",
+          "simplex algorithm"
+        ]
+      }
+    }
+  },
+  "33": {
+    "title": "Nonparametric Bayesian",
+    "subchapters": {
+      "33_00_intro to nonparametric bayesian": {
+        "book": "nonparametric bayesian.pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "parametric vs nonparametric bayesian",
+          "infinite-dimensional parameter spaces"
+        ]
+      },
+      "33_01_dirichlet process and chinese restaurant process": {
+        "book": "nonparametric bayesian.pdf",
+        "pages": [
+          35,
+          70
+        ],
+        "topics": [
+          "dirichlet process prior DP",
+          "stick-breaking construction",
+          "chinese restaurant process CRP",
+          "dirichlet process mixture models DPMM"
+        ]
+      },
+      "33_02_indian buffet process and feature models": {
+        "book": "nonparametric bayesian.pdf",
+        "pages": [
+          75,
+          110
+        ],
+        "topics": [
+          "indian buffet process IBP",
+          "infinite latent feature models",
+          "beta process"
+        ]
+      }
+    }
+  },
+  "34": {
+    "title": "Advanced Time Series",
+    "subchapters": {
+      "34_00_intro to advanced time series": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          1,
+          10
+        ],
+        "topics": [
+          "time series concepts",
+          "structural models"
+        ]
+      },
+      "34_01_multivariate time series models": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          271,
+          310
+        ],
+        "topics": [
+          "vector autoregression VAR",
+          "vector error correction model VECM",
+          "impulse response functions"
+        ]
+      },
+      "34_02_hierarchal forecast": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          271,
+          310
+        ],
+        "topics": [
+          "hierarchical aggregation",
+          "bottom-up forecasting",
+          "top-down forecasting",
+          "optimal reconciliation"
+        ]
+      },
+      "34_03_frequency domain": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          167,
+          205
+        ],
+        "topics": [
+          "fourier transform",
+          "periodogram",
+          "spectral density",
+          "spectral analysis"
+        ]
+      },
+      "34_04_time series anomaly detection": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          315,
+          340
+        ],
+        "topics": [
+          "isolation forest for time series",
+          "stl decomposition residuals",
+          "hampel filter"
+        ]
+      },
+      "34_05_bayesian approach": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          315,
+          340
+        ],
+        "topics": [
+          "bayesian structural time series BSTS",
+          "local linear trend",
+          "mcmc in time series"
+        ]
+      },
+      "34_06_time series classification": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          315,
+          340
+        ],
+        "topics": [
+          "dynamic time warping DTW",
+          "time series forests",
+          "rocket algorithm"
+        ]
+      },
+      "34_07_time series clustering": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          315,
+          340
+        ],
+        "topics": [
+          "dtw-based clustering",
+          "partitioning around medoids PAM",
+          "shape-based clustering"
+        ]
+      },
+      "34_08_state space models and dynamic linear models": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          315,
+          360
+        ],
+        "topics": [
+          "kalman filter",
+          "kalman smoother",
+          "dynamic linear models DLM",
+          "observation equation",
+          "system equation"
+        ]
+      },
+      "34_09_nonlinear and threshold time series models": {
+        "book": "time-series-analysis-and-its-applications-with-examples-in-r.pdf",
+        "pages": [
+          315,
+          360
+        ],
+        "topics": [
+          "threshold autoregressive model TAR",
+          "self-exciting threshold autoregressive SETAR",
+          "markov switching models"
+        ]
+      }
+    }
+  },
+  "35": {
+    "title": "Advanced Spatial and Spatio-Temporal Modeling",
+    "subchapters": {
+      "35_00_intro to spatio-temporal modeling": {
+        "book": "Spatial Point Pattern Baddeley, Adrian_ Rubak, Ege_ Turner, Rolf -CHAPMAN & HALL CRC (2016).pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "spatio-temporal coordinate systems",
+          "space-time separability"
+        ]
+      },
+      "35_01_spatio-temporal point patterns": {
+        "book": "Spatial Point Pattern Baddeley, Adrian_ Rubak, Ege_ Turner, Rolf -CHAPMAN & HALL CRC (2016).pdf",
+        "pages": [
+          400,
+          440
+        ],
+        "topics": [
+          "space-time k-function",
+          "spatio-temporal poisson processes",
+          "inhomogenous point processes"
+        ]
+      },
+      "35_02_spatio-temporal geostatistics": {
+        "book": "Spatial Point Pattern Baddeley, Adrian_ Rubak, Ege_ Turner, Rolf -CHAPMAN & HALL CRC (2016).pdf",
+        "pages": [
+          400,
+          440
+        ],
+        "topics": [
+          "space-time variogram",
+          "kriging in space-time",
+          "separable covariance models"
+        ]
+      },
+      "35_03_spatio-temporal areal and panel models": {
+        "book": "Spatial Point Pattern Baddeley, Adrian_ Rubak, Ege_ Turner, Rolf -CHAPMAN & HALL CRC (2016).pdf",
+        "pages": [
+          400,
+          440
+        ],
+        "topics": [
+          "space-time car models",
+          "spatial panel data",
+          "fixed and random effects in spatial panels"
+        ]
+      },
+      "35_04_advanced spatial modeling spde with r inla": {
+        "book": "Spatial Point Pattern Baddeley, Adrian_ Rubak, Ege_ Turner, Rolf -CHAPMAN & HALL CRC (2016).pdf",
+        "pages": [
+          400,
+          440
+        ],
+        "topics": [
+          "stochastic partial differential equations SPDE",
+          "integrated nested laplace approximation INLA",
+          "matern covariance approximation",
+          "mesh construction"
+        ]
+      },
+      "35_05_trajectory and movement data analysis": {
+        "book": "Spatial Point Pattern Baddeley, Adrian_ Rubak, Ege_ Turner, Rolf -CHAPMAN & HALL CRC (2016).pdf",
+        "pages": [
+          400,
+          440
+        ],
+        "topics": [
+          "movement path analysis",
+          "velocity and turn angles",
+          "state-space models for movement"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,254 @@
+
+# Single Factor Experiments
+
+The simplest experimental design involves a single factor of interest
+with $a$ levels (or treatments). The completely randomized design (CRD)
+is used when we assume all experimental units are homogeneous.
+
+The statistical model for a CRD is the one-way ANOVA model:
+$$y_{ij} = \mu + \tau_i + \epsilon_{ij}, \quad i = 1, \dots, a, \quad j = 1, \dots, n_i$$
+Where $\mu$ is the overall mean, $\tau_i$ is the treatment effect, and
+$\epsilon_{ij}$ is the random error, assumed to be independent and
+identically distributed (iid) normal variables:
+$\epsilon_{ij} \overset{iid}{\sim} N(0, \sigma^2)$. To identify the
+parameters uniquely, we impose the sum constraint
+$\sum_{i=1}^a n_i \tau_i = 0$.
+
+## Mathematical Derivation of CRD ANOVA and F-Test
+
+The goal is to test the null hypothesis that all treatment effects are
+zero: $$H_0: \tau_1 = \tau_2 = \dots = \tau_a = 0$$ versus the
+alternative $H_1: \tau_i \neq 0$ for at least one $i$.
+
+We partition the total variability in the response variable into two
+independent sources: variability *between* treatment groups (due to
+treatment effects) and variability *within* treatment groups (due to
+experimental error).
+
+The total sum of squares ($SS_{Total}$) is:
+$$SS_{Total} = \sum_{i=1}^a \sum_{j=1}^{n_i} (y_{ij} - \bar{y}_{\cdot\cdot})^2$$
+where
+$\bar{y}_{\cdot\cdot} = \frac{1}{N}\sum_{i=1}^a\sum_{j=1}^{n_i} y_{ij}$
+is the grand mean, and $N = \sum_{i=1}^a n_i$ is the total sample size.
+
+We can rewrite $y_{ij} - \bar{y}_{\cdot\cdot}$ as:
+$$y_{ij} - \bar{y}_{\cdot\cdot} = (\bar{y}_{i\cdot} - \bar{y}_{\cdot\cdot}) + (y_{ij} - \bar{y}_{i\cdot})$$
+where $\bar{y}_{i\cdot} = \frac{1}{n_i}\sum_{j=1}^{n_i} y_{ij}$ is the
+sample mean of the $i$-th treatment group.
+
+Squaring and summing both sides:
+$$SS_{Total} = \sum_{i=1}^a \sum_{j=1}^{n_i} \left[ (\bar{y}_{i\cdot} - \bar{y}_{\cdot\cdot}) + (y_{ij} - \bar{y}_{i\cdot}) \right]^2$$
+$$SS_{Total} = \sum_{i=1}^a n_i (\bar{y}_{i\cdot} - \bar{y}_{\cdot\cdot})^2 + \sum_{i=1}^a \sum_{j=1}^{n_i} (y_{ij} - \bar{y}_{i\cdot})^2 + 2 \sum_{i=1}^a (\bar{y}_{i\cdot} - \bar{y}_{\cdot\cdot}) \sum_{j=1}^{n_i} (y_{ij} - \bar{y}_{i\cdot})$$
+
+The cross-product term is zero because
+$\sum_{j=1}^{n_i} (y_{ij} - \bar{y}_{i\cdot}) = n_i \bar{y}_{i\cdot} - n_i \bar{y}_{i\cdot} = 0$.
+Thus, we obtain the ANOVA identity:
+$$SS_{Total} = SS_{Treatments} + SS_{Error}$$ where:
+$$SS_{Treatments} = \sum_{i=1}^a n_i (\bar{y}_{i\cdot} - \bar{y}_{\cdot\cdot})^2$$
+$$SS_{Error} = \sum_{i=1}^a \sum_{j=1}^{n_i} (y_{ij} - \bar{y}_{i\cdot})^2$$
+
+### Mean Squares and the F-Statistic
+
+To compute the mean squares, we divide each sum of squares by its
+corresponding degrees of freedom (DF):
+
+- **Treatments DF**: $a - 1$ -
+**Error DF**: $N - a$ - **Total DF**: $N - 1$
+
+The Mean Squares are defined as:
+$$MS_{Treatments} = \frac{SS_{Treatments}}{a - 1}$$
+$$MS_{Error} = \frac{SS_{Error}}{N - a}$$
+
+Under the model assumptions:
+
+- $E[MS_{Error}] = \sigma^2$ -
+$E[MS_{Treatments}] = \sigma^2 + \frac{\sum_{i=1}^a n_i \tau_i^2}{a - 1}$
+
+Under $H_0$, $\tau_i = 0$ for all $i$, so both $MS_{Treatments}$ and
+$MS_{Error}$ are unbiased estimators of the error variance $\sigma^2$.
+Since the data is assumed normal, the ratio of these two mean squares
+follows an $F$-distribution:
+$$F_0 = \frac{MS_{Treatments}}{MS_{Error}} \sim F_{a-1, N-a}$$
+
+We reject $H_0$ at significance level $\alpha$ if
+$F_0 > F_{\alpha, a-1, N-a}$.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.formula.api import ols
+from statsmodels.stats.multicomp import pairwise_tukeyhsd
+```
+
+## Completely Randomized Design (CRD)
+
+Let's simulate an experiment testing the tensile strength of a synthetic
+fiber. The single factor is the percentage of cotton (15%, 20%, 25%,
+30%), each replicated 5 times.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(123)
+cotton <- factor(rep(c("15%", "20%", "25%", "30%"), each = 5))
+# Simulate tensile strengths (20% and 25% are stronger)
+strength <- c(rnorm(5, 7, 1), rnorm(5, 12, 1), rnorm(5, 14, 1), rnorm(5, 9, 1))
+
+df_crd <- data.frame(Cotton = cotton, Strength = strength)
+
+# Fit ANOVA model using standard aov
+model_crd_r <- aov(Strength ~ Cotton, data = df_crd)
+summary(model_crd_r)
+
+# --- Manual ANOVA Calculations ---
+grand_mean <- mean(df_crd$Strength)
+group_means <- tapply(df_crd$Strength, df_crd$Cotton, mean)
+group_ns <- tapply(df_crd$Strength, df_crd$Cotton, length)
+
+# Sum of Squares
+ss_total <- sum((df_crd$Strength - grand_mean)^2)
+ss_treatments <- sum(group_ns * (group_means - grand_mean)^2)
+ss_error <- ss_total - ss_treatments
+
+# Degrees of Freedom
+df_treatments <- length(group_means) - 1
+df_error <- nrow(df_crd) - length(group_means)
+
+# Mean Squares and F-statistic
+ms_treatments <- ss_treatments / df_treatments
+ms_error <- ss_error / df_error
+f_stat <- ms_treatments / ms_error
+p_value <- 1 - pf(f_stat, df_treatments, df_error)
+
+cat("\n--- Manual ANOVA Calculations ---\n")
+cat("SS Treatments (Between):", ss_treatments, "DF:", df_treatments, "MS:", ms_treatments, "\n")
+cat("SS Error (Within):", ss_error, "DF:", df_error, "MS:", ms_error, "\n")
+cat("F-statistic:", f_stat, "p-value:", p_value, "\n")
+
+# Boxplot
+ggplot(df_crd, aes(x = Cotton, y = Strength, fill = Cotton)) +
+  geom_boxplot() +
+  theme_minimal() +
+  ggtitle("Tensile Strength by Cotton %")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.formula.api import ols
+import matplotlib.pyplot as plt
+import seaborn as sns
+from scipy.stats import f
+
+np.random.seed(123)
+cotton_py = np.repeat(['15%', '20%', '25%', '30%'], 5)
+strength_py = np.concatenate([
+    np.random.normal(7, 1, 5),
+    np.random.normal(12, 1, 5),
+    np.random.normal(14, 1, 5),
+    np.random.normal(9, 1, 5)
+])
+
+df_crd_py = pd.DataFrame({'Cotton': cotton_py, 'Strength': strength_py})
+
+# Fit ANOVA model using statsmodels
+model_crd_py = ols('Strength ~ C(Cotton)', data=df_crd_py).fit()
+anova_table = sm.stats.anova_lm(model_crd_py, typ=2)
+print("--- Statsmodels ANOVA Table ---")
+print(anova_table)
+
+# --- Manual ANOVA Calculations ---
+grand_mean_py = df_crd_py['Strength'].mean()
+group_summary = df_crd_py.groupby('Cotton')['Strength'].agg(['mean', 'count'])
+
+# Sum of Squares
+ss_total_py = np.sum((df_crd_py['Strength'] - grand_mean_py)**2)
+ss_treatments_py = np.sum(group_summary['count'] * (group_summary['mean'] - grand_mean_py)**2)
+ss_error_py = ss_total_py - ss_treatments_py
+
+# Degrees of Freedom
+df_treatments_py = len(group_summary) - 1
+df_error_py = len(df_crd_py) - len(group_summary)
+
+# Mean Squares and F-statistic
+ms_treatments_py = ss_treatments_py / df_treatments_py
+ms_error_py = ss_error_py / df_error_py
+f_stat_py = ms_treatments_py / ms_error_py
+p_value_py = 1 - f.cdf(f_stat_py, df_treatments_py, df_error_py)
+
+print("\n--- Manual ANOVA Calculations ---")
+print(f"SS Treatments (Between): {ss_treatments_py:.4f}, DF: {df_treatments_py}, MS: {ms_treatments_py:.4f}")
+print(f"SS Error (Within): {ss_error_py:.4f}, DF: {df_error_py}, MS: {ms_error_py:.4f}")
+print(f"F-statistic: {f_stat_py:.4f}, p-value: {p_value_py:.4e}")
+
+# Boxplot
+plt.figure(figsize=(6, 4))
+sns.boxplot(x='Cotton', y='Strength', data=df_crd_py)
+plt.title("Tensile Strength by Cotton %")
+plt.show()
+```
+:::
+
+## Post-Hoc Testing (Tukey's HSD)
+
+If the ANOVA indicates that not all treatment means are equal (p-value
+\< 0.05), we must perform post-hoc testing to determine *which* specific
+pairs of treatments differ. Tukey's Honestly Significant Difference
+(HSD) test controls the family-wise error rate.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Tukey's HSD
+tukey_r <- TukeyHSD(model_crd_r)
+print(tukey_r)
+plot(tukey_r)
+```
+
+## Python
+
+```{python}
+from statsmodels.stats.multicomp import pairwise_tukeyhsd
+
+# Tukey's HSD
+tukey_py = pairwise_tukeyhsd(endog=df_crd_py['Strength'], 
+                             groups=df_crd_py['Cotton'], 
+                             alpha=0.05)
+print(tukey_py)
+# tukey_py.plot_simultaneous() # Optional plot
+```
+:::
+
+## Fixed vs. Random Effects
+
+-   **Fixed Effects Model**: The experimenter deliberately chooses
+    specific levels of the factor (e.g., 15%, 20%, 25%, 30% cotton).
+    Conclusions only apply to these specific levels.
+-   **Random Effects Model**: The levels are chosen at random from a
+    larger population of possible levels (e.g., selecting 4 random
+    machines out of 100). The goal is to estimate the variance
+    contributed by the factor, and conclusions apply to the entire
+    population of machines.
+
+## References
+
+-   Larry Wasserman. *All of Statistics (A Concise Course in Statistical
+    Inference)*.

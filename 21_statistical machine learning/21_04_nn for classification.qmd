@@ -1,0 +1,265 @@
+# Neural Networks for Classification
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Neural Networks adapt naturally to binary and multiclass classification by transforming final-layer linear outputs (**logits**) into valid class probabilities and optimizing a likelihood-based cross-entropy objective.
+
+## Binary Classification: Sigmoid and Binary Cross-Entropy
+
+For binary classification with target $y \in \{0, 1\}$, the network emits a single scalar logit $z = \mathbf{w}^{(L)T}\mathbf{a}^{(L-1)} + b^{(L)} \in \mathbb{R}$ and maps it to $P(Y = 1 \mid \mathbf{x})$ via the **Sigmoid (logistic)** activation:
+$$
+\hat{y} = \sigma(z) = \frac{1}{1 + e^{-z}} \in (0, 1),
+$$
+with derivative $\frac{d\sigma(z)}{dz} = \sigma(z)\bigl(1 - \sigma(z)\bigr) = \hat{y}(1 - \hat{y})$.
+
+Assuming conditional Bernoulli observations $Y_i \mid \mathbf{x}_i \sim \text{Bernoulli}(\hat{y}_i)$, the negative average log-likelihood yields **Binary Cross-Entropy (BCE) Loss**:
+$$
+\mathcal{L}_{\text{BCE}} = -\frac{1}{N} \sum_{i=1}^N \Bigl[ y_i \log(\hat{y}_i) + (1 - y_i)\log(1 - \hat{y}_i) \Bigr].
+$$
+For a single observation $\ell = -\bigl[y \log \hat{y} + (1 - y)\log(1 - \hat{y})\bigr]$, differentiating with respect to the logit $z$ produces a clean cancellation:
+$$
+\frac{\partial \ell}{\partial z} = \frac{\partial \ell}{\partial \hat{y}} \frac{d\hat{y}}{dz} = \left( -\frac{y}{\hat{y}} + \frac{1 - y}{1 - \hat{y}} \right) \hat{y}(1 - \hat{y}) = \frac{\hat{y} - y}{\hat{y}(1 - \hat{y})} \cdot \hat{y}(1 - \hat{y}) = \hat{y} - y.
+$$
+Thus, unlike MSE paired with a sigmoid (which suffers from vanishing gradients when $\hat{y}$ saturates near $0$ or $1$), BCE + Sigmoid preserves a gradient directly proportional to the prediction residual $\hat{y} - y$.
+
+## Multiclass Classification: Softmax and Categorical Cross-Entropy
+
+For $C \ge 2$ mutually exclusive classes, let $\mathbf{y} \in \{0, 1\}^C$ be the one-hot encoded ground truth vector ($\sum_{c=1}^C y_c = 1$) and let $\mathbf{z} = (z_1, \dots, z_C)^T \in \mathbb{R}^C$ be the output layer logits.
+
+1. **Softmax Output Activation:**
+   The Softmax function exponentiates and normalizes the logits into a valid discrete probability distribution:
+   $$
+   \hat{y}_c = \operatorname{Softmax}(\mathbf{z})_c = \frac{e^{z_c}}{\sum_{k=1}^C e^{z_k}}, \qquad c = 1, \dots, C,
+   $$
+   so that $\hat{y}_c \in (0, 1)$ and $\sum_{c=1}^C \hat{y}_c = 1$.
+
+2. **Categorical Cross-Entropy (CCE) Loss:**
+   Under a conditional Multinomial / Categorical likelihood, the negative average log-likelihood over $N$ observations is:
+   $$
+   \mathcal{L}_{\text{CCE}} = -\frac{1}{N} \sum_{i=1}^N \sum_{c=1}^C y_{ic} \log(\hat{y}_{ic}).
+   $$
+
+### The Log-Sum-Exp Numerical Stability Trick
+
+Evaluating $e^{z_k}$ directly in floating-point arithmetic is numerically hazardous: if $z_k > 709$ in IEEE 754 `float64`, $e^{z_k}$ overflows to `Inf`, producing `NaN` in $\frac{e^{z_c}}{\sum_k e^{z_k}}$; conversely, if all $z_k \ll 0$, every exponential can underflow to `0`, causing division by zero or $\log(0) = -\infty$.
+
+Because Softmax is invariant to adding any constant $-m$ to every logit, choose $m = \max_{k \in \{1,\dots,C\}} z_k$:
+$$
+\hat{y}_c = \frac{e^{z_c}}{\sum_{k=1}^C e^{z_k}} = \frac{e^{-m} e^{z_c}}{e^{-m} \sum_{k=1}^C e^{z_k}} = \frac{e^{z_c - m}}{\sum_{k=1}^C e^{z_k - m}}.
+$$
+Correspondingly, log-probabilities and cross-entropy use the stable **log-sum-exp** identity:
+$$
+\log \hat{y}_c = z_c - \log\left(\sum_{k=1}^C e^{z_k}\right) = (z_c - m) - \log\left(\sum_{k=1}^C e^{z_k - m}\right).
+$$
+Since $z_k - m \le 0$ for all $k$ and $z_{k^*} - m = 0$ for at least one index $k^*$, every exponential lies in $(0, 1]$ (eliminating overflow) and the sum satisfies $1 \le \sum_{k=1}^C e^{z_k - m} \le C$ (eliminating $\log(0)$ underflow).
+
+### Proof of the Exact Softmax–Cross-Entropy Logit Gradient
+
+Consider a single observation with loss $\mathcal{L} = -\sum_{k=1}^C y_k \log(\hat{y}_k)$, where $\hat{y}_k = \frac{e^{z_k}}{S}$ and $S = \sum_{j=1}^C e^{z_j}$. We prove that for every logit $z_c$:
+$$
+\frac{\partial \mathcal{L}}{\partial z_c} = \hat{y}_c - y_c.
+$$
+
+**Proof (via Softmax Jacobian):**
+First compute $\frac{\partial \hat{y}_k}{\partial z_c}$ using the quotient rule:
+
+- If $k = c$:
+  $$
+  \frac{\partial \hat{y}_c}{\partial z_c} = \frac{e^{z_c} S - e^{z_c} e^{z_c}}{S^2} = \frac{e^{z_c}}{S} \left(1 - \frac{e^{z_c}}{S}\right) = \hat{y}_c (1 - \hat{y}_c).
+  $$
+- If $k \neq c$:
+  $$
+  \frac{\partial \hat{y}_k}{\partial z_c} = \frac{0 \cdot S - e^{z_k} e^{z_c}}{S^2} = -\frac{e^{z_k}}{S} \frac{e^{z_c}}{S} = -\hat{y}_k \hat{y}_c.
+  $$
+
+Combining both cases with the Kronecker delta $\delta_{kc}$ ($\delta_{kc} = 1$ if $k = c$, and $0$ otherwise) yields $\frac{\partial \hat{y}_k}{\partial z_c} = \hat{y}_k(\delta_{kc} - \hat{y}_c)$. Now apply the chain rule to $\mathcal{L}$:
+$$
+\begin{aligned}
+\frac{\partial \mathcal{L}}{\partial z_c}
+&= -\sum_{k=1}^C \frac{y_k}{\hat{y}_k} \frac{\partial \hat{y}_k}{\partial z_c} \\
+&= -\sum_{k=1}^C \frac{y_k}{\hat{y}_k} \, \hat{y}_k (\delta_{kc} - \hat{y}_c) \\
+&= -\sum_{k=1}^C y_k (\delta_{kc} - \hat{y}_c) \\
+&= -\sum_{k=1}^C y_k \delta_{kc} + \hat{y}_c \sum_{k=1}^C y_k.
+\end{aligned}
+$$
+Since $\mathbf{y}$ is one-hot encoded, $\sum_{k=1}^C y_k \delta_{kc} = y_c$ and $\sum_{k=1}^C y_k = 1$, which simplifies directly to:
+$$
+\frac{\partial \mathcal{L}}{\partial z_c} = \hat{y}_c - y_c. \qquad \square
+$$
+Equivalently, writing $\mathcal{L} = -\sum_{k=1}^C y_k z_k + \log \sum_{j=1}^C e^{z_j}$ and differentiating immediately gives $\frac{\partial \mathcal{L}}{\partial z_c} = -y_c + \frac{e^{z_c}}{\sum_j e^{z_j}} = \hat{y}_c - y_c$. Notice also that $\sum_{c=1}^C \frac{\partial \mathcal{L}}{\partial z_c} = \sum_{c=1}^C \hat{y}_c - \sum_{c=1}^C y_c = 1 - 1 = 0$.
+
+## Step-by-Step Manual Calculation
+
+Suppose a 3-class classifier outputs logits $\mathbf{z} = [2.0, 1.0, 0.1]^T$ for a sample whose true one-hot label is $\mathbf{y} = [1, 0, 0]^T$ (Class 1).
+
+**Step 1: Shift Logits via Max Stabilization**
+
+Find $m = \max(2.0, 1.0, 0.1) = 2.0$ and compute shifted logits $\mathbf{z} - m$:
+$$
+\mathbf{z} - m = \begin{bmatrix} 2.0 - 2.0 \\ 1.0 - 2.0 \\ 0.1 - 2.0 \end{bmatrix} = \begin{bmatrix} 0.0 \\ -1.0 \\ -1.9 \end{bmatrix}.
+$$
+
+**Step 2: Exponentiate and Normalize (Softmax Probabilities)**
+
+Evaluate the shifted exponentials:
+$$
+e^{0.0} = 1.000000, \qquad e^{-1.0} \approx 0.367879, \qquad e^{-1.9} \approx 0.149569.
+$$
+Sum the denominator:
+$$
+Z_{\text{shift}} = 1.000000 + 0.367879 + 0.149569 = 1.517448.
+$$
+Divide each term by $Z_{\text{shift}}$:
+$$
+\hat{\mathbf{y}} = \begin{bmatrix} 1.000000 / 1.517448 \\ 0.367879 / 1.517448 \\ 0.149569 / 1.517448 \end{bmatrix} \approx \begin{bmatrix} 0.659001 \\ 0.242433 \\ 0.098566 \end{bmatrix}.
+$$
+Check: $0.659001 + 0.242433 + 0.098566 = 1.000000$.
+
+**Step 3: Categorical Cross-Entropy Loss**
+
+Using the log-sum-exp form with $\mathbf{y} = [1, 0, 0]^T$:
+$$
+\mathcal{L} = -\sum_{c=1}^3 y_c \log \hat{y}_c = -\log(0.659001) = \log(1.517448) \approx 0.417030.
+$$
+
+**Step 4: Logit Gradients**
+
+Applying $\frac{\partial \mathcal{L}}{\partial \mathbf{z}} = \hat{\mathbf{y}} - \mathbf{y}$:
+$$
+\nabla_{\mathbf{z}} \mathcal{L} = \begin{bmatrix} 0.659001 \\ 0.242433 \\ 0.098566 \end{bmatrix} - \begin{bmatrix} 1 \\ 0 \\ 0 \end{bmatrix} = \begin{bmatrix} -0.340999 \\ 0.242433 \\ 0.098566 \end{bmatrix}.
+$$
+In a gradient descent step $\mathbf{z} \leftarrow \mathbf{z} - \eta \nabla_{\mathbf{z}} \mathcal{L}$, subtracting a negative gradient increases $z_1$ (the true class logit) while subtracting positive gradients decreases $z_2$ and $z_3$.
+
+## Implementation Example: Standardized Iris Classification
+
+Because neural networks use inner products $\mathbf{w}^T \mathbf{x} + b$ sensitive to predictor scales, features should be standardized using statistics computed strictly from the **training** split before fitting. Below, we perform a stratified 80/20 split on `iris`, standardize predictors, train an MLP classifier, report test accuracy and the confusion matrix, and verify the manual Softmax calculation.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| warning: false
+#| message: false
+library(nnet)
+
+data(iris)
+set.seed(42)
+
+# Stratified 80/20 train/test split using base R and |> pipe
+train_idx <- iris$Species |>
+  split(x = seq_len(nrow(iris))) |>
+  lapply(function(idx) sample(idx, size = floor(0.8 * length(idx)))) |>
+  unlist(use.names = FALSE)
+
+train_raw <- iris[train_idx, ]
+test_raw <- iris[-train_idx, ]
+
+# Standardize features using training mean and SD only (prevent data leakage)
+feat_cols <- 1:4
+x_train_scaled <- scale(train_raw[, feat_cols])
+train_center <- attr(x_train_scaled, "scaled:center")
+train_scale <- attr(x_train_scaled, "scaled:scale")
+
+x_test_scaled <- scale(
+  test_raw[, feat_cols],
+  center = train_center,
+  scale = train_scale
+)
+
+train_df <- data.frame(x_train_scaled, Species = train_raw$Species)
+test_df <- data.frame(x_test_scaled, Species = test_raw$Species)
+
+# Fit MLP classifier (multiclass softmax cross-entropy automatically used for factor target)
+nn_cls <- nnet(
+  Species ~ .,
+  data = train_df,
+  size = 5,
+  decay = 1e-4,
+  maxit = 500,
+  trace = FALSE
+)
+
+# Evaluate out-of-sample test accuracy and confusion matrix
+test_preds <- predict(nn_cls, newdata = test_df, type = "class") |>
+  factor(levels = levels(iris$Species))
+
+test_acc <- mean(test_preds == test_df$Species)
+cat(sprintf("Test Accuracy: %.4f\n", test_acc))
+print(table(Actual = test_df$Species, Predicted = test_preds))
+
+# Verify manual Softmax + CCE + gradient calculation with log-sum-exp trick
+z <- c(2.0, 1.0, 0.1)
+y_true <- c(1, 0, 0)
+m <- max(z)
+log_sum_exp <- m + log(sum(exp(z - m)))
+probs <- exp(z - log_sum_exp)
+cce_loss <- -sum(y_true * (z - log_sum_exp))
+grad_z <- probs - y_true
+
+cat("\nManual Softmax Probabilities:", round(probs, 6), "\n")
+cat("Manual CCE Loss:             ", round(cce_loss, 6), "\n")
+cat("Manual Logit Gradients:      ", round(grad_z, 6), "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neural_network import MLPClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix
+
+iris = load_iris()
+X, y = iris.data, iris.target
+
+# Stratified 80/20 train/test split
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# Standardize features using training statistics only
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+# Fit MLP classifier
+mlp_cls = MLPClassifier(
+    hidden_layer_sizes=(5,),
+    activation="relu",
+    max_iter=1500,
+    random_state=42,
+)
+mlp_cls.fit(X_train_scaled, y_train)
+
+# Evaluate out-of-sample test accuracy and confusion matrix
+test_preds = mlp_cls.predict(X_test_scaled)
+test_acc = accuracy_score(y_test, test_preds)
+cm = confusion_matrix(y_test, test_preds)
+
+print(f"Test Accuracy: {test_acc:.4f}")
+print("Confusion Matrix:\n", cm)
+
+# Verify manual Softmax + CCE + gradient calculation with log-sum-exp trick
+z = np.array([2.0, 1.0, 0.1])
+y_true = np.array([1.0, 0.0, 0.0])
+m = np.max(z)
+log_sum_exp = m + np.log(np.sum(np.exp(z - m)))
+probs = np.exp(z - log_sum_exp)
+cce_loss = -np.sum(y_true * (z - log_sum_exp))
+grad_z = probs - y_true
+
+print("\nManual Softmax Probabilities:", np.round(probs, 6))
+print(f"Manual CCE Loss:              {cce_loss:.6f}")
+print("Manual Logit Gradients:      ", np.round(grad_z, 6))
+```
+:::
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

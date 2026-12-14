@@ -1,0 +1,220 @@
+# Introduction to Nonparametric Bayesian
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Intuition and Theoretical Foundation
+
+In traditional parametric Bayesian statistics, a model has a fixed, finite number of parameters $\theta \in \Theta$, where $\Theta \subset \mathbb{R}^d$. As the sample size $N$ increases, the number of parameters remains constant.
+
+**Nonparametric Bayesian (NPB)** methods allow the complexity of the model to scale with the volume of data. Rather than fixing a finite-dimensional parameter space, NPB places prior distributions on infinite-dimensional spaces, such as:
+1.  **Dirichlet Processes (DP):** Used for density estimation and clustering.
+2.  **Indian Buffet Processes (IBP):** Used for latent feature models.
+3.  **Gaussian Processes (GP):** Used for functional estimation and regression.
+
+Under any finite sample of size $N$, a nonparametric Bayesian model uses only a finite subset of the infinite parameters to explain the data, letting the number of active parameters grow dynamically as new patterns emerge.
+
+---
+
+### Gaussian Process (GP) Priors
+
+A **Gaussian Process** is a nonparametric Bayesian prior over functions. 
+
+**Definition:** A Gaussian Process is a collection of random variables, any finite number of which have a joint Gaussian distribution.
+
+A random function $f: \mathcal{X} \to \mathbb{R}$ is distributed as a Gaussian Process:
+$$ f(x) \sim \mathcal{GP}\left(m(x), k(x, x')\right) $$
+where $m(x)$ is the **mean function** (usually assumed to be 0 for simplicity) and $k(x, x')$ is the **covariance function** (or **kernel**). A common choice is the Squared Exponential (RBF) kernel:
+$$ k(x, x') = \sigma_f^2 \exp\left( -\frac{\|x - x'\|^2}{2 \ell^2} \right) $$
+where $\sigma_f^2$ is the output variance and $\ell$ is the length-scale parameter.
+
+#### Mathematical Derivation of Gaussian Process Regression
+Suppose we observe a training dataset $\mathcal{D} = \{(x_i, y_i)\}_{i=1}^N$, represented as inputs $X$ and outputs $y$. We assume a noisy observation model:
+$$ y_i = f(x_i) + \epsilon_i, \quad \epsilon_i \sim \mathcal{N}(0, \sigma_n^2) $$
+where $\sigma_n^2$ is the observation noise variance.
+
+By definition of the GP, the joint distribution of the training observations $y$ and the function value $f(x_*)$ at a new test input $x_*$ is:
+$$
+\begin{bmatrix} y \\ f(x_*) \end{bmatrix} \sim \mathcal{N}\left( \mathbf{0}, \begin{bmatrix} K(X, X) + \sigma_n^2 I & K(X, x_*) \\ K(x_*, X) & k(x_*, x_*) \end{bmatrix} \right)
+$$
+where $K(X, X)$ is the $N \times N$ covariance matrix of the training inputs, $K(X, x_*)$ is the $N \times 1$ covariance vector between training inputs and the test input, and $K(x_*, X) = K(X, x_*)^T$.
+
+Using the standard conditioning rules for partitioned multivariate Gaussian distributions:
+$$
+\text{If } \begin{bmatrix} x_1 \\ x_2 \end{bmatrix} \sim \mathcal{N}\left( \begin{bmatrix} \mu_1 \\ \mu_2 \end{bmatrix}, \begin{bmatrix} \Sigma_{11} & \Sigma_{12} \\ \Sigma_{21} & \Sigma_{22} \end{bmatrix} \right), \text{ then } x_2 \mid x_1 \sim \mathcal{N}\left(\mu_2 + \Sigma_{21}\Sigma_{11}^{-1}(x_1 - \mu_1), \Sigma_{22} - \Sigma_{21}\Sigma_{11}^{-1}\Sigma_{12}\right)
+$$
+
+Substituting our variables:
+*   $x_1 = y$, $x_2 = f(x_*)$
+*   $\mu_1 = 0$, $\mu_2 = 0$
+*   $\Sigma_{11} = K(X, X) + \sigma_n^2 I$
+*   $\Sigma_{12} = K(X, x_*)$
+*   $\Sigma_{21} = K(x_*, X)$
+*   $\Sigma_{22} = k(x_*, x_*)$
+
+We obtain the **GP Posterior Predictive Distribution**:
+$$ f(x_*) \mid X, y, x_* \sim \mathcal{N}\left(\mu_*, \sigma^2_*\right) $$
+where:
+$$
+\begin{aligned}
+\mu_* &= K(x_*, X) \left[ K(X, X) + \sigma_n^2 I \right]^{-1} y \\
+\sigma^2_* &= k(x_*, x_*) - K(x_*, X) \left[ K(X, X) + \sigma_n^2 I \right]^{-1} K(X, x_*)
+\end{aligned}
+$$
+
+These equations allow us to make predictions and quantify uncertainty at any arbitrary test point $x_*$.
+
+---
+
+## Implementation
+
+We will implement:
+1.  A standard Dirichlet Process Gaussian Mixture Model (DPGMM) to cluster data.
+2.  A Gaussian Process Regression model from scratch using basic matrix algebra.
+
+### 1. Dirichlet Process Mixture Model (DPGMM)
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# We demonstrate DP Gaussian Mixture clustering conceptually.
+# We simulate 3 clusters, and use the density() function for a nonparametric check.
+set.seed(123)
+n <- 150
+true_z <- sample(1:3, n, replace = TRUE, prob = c(0.4, 0.4, 0.2))
+mu_true <- c(-5, 0, 5)
+y <- rnorm(n, mean = mu_true[true_z], sd = 1)
+
+plot(density(y), main = "Nonparametric Density Estimation", 
+     lwd = 2, col = "blue", xlab = "y")
+points(y, rep(0, n), pch = 20, col = rgb(0,0,0,0.5))
+legend("topright", legend = c("Estimated Density"), col = "blue", lwd = 2)
+```
+
+## Python
+
+```{python}
+import numpy as np
+from sklearn.mixture import BayesianGaussianMixture
+
+# Simulate 3 clusters
+np.random.seed(123)
+n = 150
+true_z = np.random.choice([0, 1, 2], size=n, p=[0.4, 0.4, 0.2])
+mu_true = np.array([-5.0, 0.0, 5.0])
+y = np.random.normal(loc=mu_true[true_z], scale=1.0, size=(n, 1))
+
+# Fit a Bayesian Gaussian Mixture with a Dirichlet Process prior
+bgm = BayesianGaussianMixture(
+    n_components=10, 
+    weight_concentration_prior_type='dirichlet_process',
+    random_state=42
+)
+bgm.fit(y)
+
+print(f"Number of active components (>5% weight): {np.sum(bgm.weights_ > 0.05)}")
+print("Component weights:", np.round(bgm.weights_, 3))
+```
+:::
+
+### 2. Gaussian Process Regression from Scratch
+
+We fit the function $y = \sin(x) + \epsilon$ using GP regression.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Squared Exponential Kernel function
+se_kernel <- function(x1, x2, l = 1, sf2 = 1) {
+  # Compute pairwise squared differences
+  dists <- outer(as.vector(x1), as.vector(x2), "-")^2
+  return(sf2 * exp(-dists / (2 * l^2)))
+}
+
+# Generate training data
+set.seed(42)
+X_train <- seq(-5, 5, length.out = 15)
+y_train <- sin(X_train) + rnorm(length(X_train), sd = 0.1)
+
+# Test inputs
+X_test <- seq(-6, 6, length.out = 50)
+
+# Compute covariance matrices
+K_xx <- se_kernel(X_train, X_train)
+K_xstar <- se_kernel(X_train, X_test)
+K_starx <- t(K_xstar)
+K_starstar <- se_kernel(X_test, X_test)
+
+# Observation noise
+sigma_n2 <- 0.1^2
+N_train <- length(X_train)
+
+# Compute posterior mean and variance
+# Use solve(A, B) to calculate A^-1 %*% B stably
+inv_term <- solve(K_xx + sigma_n2 * diag(N_train), y_train)
+mu_star <- K_starx %*% inv_term
+
+inv_cov_term <- solve(K_xx + sigma_n2 * diag(N_train), K_xstar)
+var_star <- K_starstar - K_starx %*% inv_cov_term
+sd_star <- sqrt(diag(var_star))
+
+cat("First 5 posterior means:", round(head(as.vector(mu_star), 5), 4), "\n")
+cat("First 5 posterior SDs:  ", round(head(sd_star, 5), 4), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Squared Exponential Kernel function
+def se_kernel(x1, x2, l=1.0, sf2=1.0):
+    x1 = np.atleast_2d(x1).T
+    x2 = np.atleast_2d(x2)
+    dists = (x1 - x2)**2
+    return sf2 * np.exp(-dists / (2.0 * l**2))
+
+# Generate training data
+np.random.seed(42)
+X_train = np.linspace(-5, 5, 15)
+y_train = np.sin(X_train) + np.random.normal(scale=0.1, size=15)
+
+# Test inputs
+X_test = np.linspace(-6, 6, 50)
+
+# Compute covariance matrices
+K_xx = se_kernel(X_train, X_train)
+K_xstar = se_kernel(X_train, X_test)
+K_starx = K_xstar.T
+K_starstar = se_kernel(X_test, X_test)
+
+# Observation noise
+sigma_n2 = 0.1**2
+N_train = len(X_train)
+
+# Compute posterior mean and variance stably
+# np.linalg.solve(A, B) computes A^-1 B
+temp = np.linalg.solve(K_xx + sigma_n2 * np.eye(N_train), y_train)
+mu_star = K_starx.dot(temp)
+
+temp_cov = np.linalg.solve(K_xx + sigma_n2 * np.eye(N_train), K_xstar)
+var_star = K_starstar - K_starx.dot(temp_cov)
+sd_star = np.sqrt(np.diag(var_star))
+
+print(f"First 5 posterior means: {np.round(mu_star[:5], 4)}")
+print(f"First 5 posterior SDs:   {np.round(sd_star[:5], 4)}")
+```
+:::
+
+## References
+
+- Peter Müller and Abel Rodriguez. *Nonparametric Bayesian Inference*.
+- Peter Müller, Riten Mitra. *Bayesian Nonparametric Inference - Why and How*.
+- Kevin P. Murphy. *Probabilistic Machine Learning: An Introduction*.

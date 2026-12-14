@@ -1,0 +1,201 @@
+# Gaussian Processes
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Gaussian Processes (GPs) extend multivariate Gaussian distributions to infinite dimensions, allowing us to define distributions over functions. They are a powerful, non-parametric Bayesian approach for regression and classification.
+
+## Theoretical Intuition and Mathematics
+
+A **Gaussian Process** is a collection of random variables, any finite number of which have a joint Gaussian distribution. It is completely specified by its mean function $m(\mathbf{x})$ and covariance function (or kernel) $k(\mathbf{x}, \mathbf{x}')$:
+
+$$ f(\mathbf{x}) \sim \mathcal{GP}(m(\mathbf{x}), k(\mathbf{x}, \mathbf{x}')) $$
+
+Without loss of generality, we often assume the mean function is zero, $m(\mathbf{x}) = 0$.
+
+### Kernel Covariance Functions
+The choice of covariance function $k(\mathbf{x}, \mathbf{x}')$ determines the properties of the functions sampled from the GP (e.g., smoothness, periodicity, and amplitude).
+
+1. **Squared Exponential (RBF) Kernel**:
+   $$ k_{\text{RBF}}(\mathbf{x}, \mathbf{x}') = \sigma_f^2 \exp\left( - \frac{\|\mathbf{x} - \mathbf{x}'\|^2}{2\ell^2} \right) $$
+   where $\sigma_f^2$ is the signal variance and $\ell$ is the characteristic length scale. Functions sampled with this kernel are infinitely differentiable (extremely smooth).
+
+2. **Matérn Kernel Family**:
+   $$ k_{\text{Matérn}}(\mathbf{x}, \mathbf{x}') = \sigma_f^2 \frac{2^{1-\nu}}{\Gamma(\nu)} \left( \frac{\sqrt{2\nu}\|\mathbf{x} - \mathbf{x}'\|}{\ell} \right)^\nu K_\nu\left( \frac{\sqrt{2\nu}\|\mathbf{x} - \mathbf{x}'\|}{\ell} \right) $$
+   where $\nu$ is a positive parameter controlling the differentiability of the sample paths, and $K_\nu$ is a modified Bessel function of the second kind.
+   - **Matérn 3/2** ($\nu = 1.5$):
+     $$ k_{\text{Matérn 3/2}}(\mathbf{x}, \mathbf{x}') = \sigma_f^2 \left( 1 + \frac{\sqrt{3}\|\mathbf{x} - \mathbf{x}'\|}{\ell} \right) \exp\left( -\frac{\sqrt{3}\|\mathbf{x} - \mathbf{x}'\|}{\ell} \right) $$
+     Sample paths are once differentiable.
+   - **Matérn 5/2** ($\nu = 2.5$):
+     $$ k_{\text{Matérn 5/2}}(\mathbf{x}, \mathbf{x}') = \sigma_f^2 \left( 1 + \frac{\sqrt{5}\|\mathbf{x} - \mathbf{x}'\|}{\ell} + \frac{5\|\mathbf{x} - \mathbf{x}'\|^2}{3\ell^2} \right) \exp\left( -\frac{\sqrt{5}\|\mathbf{x} - \mathbf{x}'\|}{\ell} \right) $$
+     Sample paths are twice differentiable.
+
+### GP Regression and Prediction
+For regression, we assume observations are noisy:
+$$ y_i = f(\mathbf{x}_i) + \epsilon_i, \quad \epsilon_i \sim \mathcal{N}(0, \sigma_n^2) $$
+
+Given training inputs $X = [\mathbf{x}_1, \dots, \mathbf{x}_N]^T$ and targets $\mathbf{y}$, the joint distribution of the observed targets and the test function values $\mathbf{f}^*$ at test inputs $X^*$ is:
+
+$$
+\begin{bmatrix} \mathbf{y} \\ \mathbf{f}^* \end{bmatrix}
+\sim \mathcal{N} \left( \mathbf{0}, 
+\begin{bmatrix}
+K(X, X) + \sigma_n^2 I & K(X, X^*) \\
+K(X^*, X) & K(X^*, X^*)
+\end{bmatrix} \right)
+$$
+
+Using the conditioning rules of multivariate Gaussians, the conditional predictive distribution $p(\mathbf{f}^* \mid X, \mathbf{y}, X^*)$ is a Gaussian $\mathcal{N}(\bar{\mathbf{f}}^*, \text{cov}(\mathbf{f}^*))$ where:
+
+$$ \bar{\mathbf{f}}^* = K(X^*, X) [K(X, X) + \sigma_n^2 I]^{-1} \mathbf{y} $$
+$$ \text{cov}(\mathbf{f}^*) = K(X^*, X^*) - K(X^*, X) [K(X, X) + \sigma_n^2 I]^{-1} K(X, X^*) $$
+
+### Marginal Likelihood
+To optimize the kernel hyperparameters $\theta = \{\sigma_f^2, \ell, \sigma_n^2\}$, we maximize the marginal likelihood (or evidence) $p(\mathbf{y} \mid X, \theta) = \int p(\mathbf{y} \mid \mathbf{f}) p(\mathbf{f} \mid X, \theta) d\mathbf{f}$. The log marginal likelihood is:
+
+$$ \log p(\mathbf{y} \mid X, \theta) = -\frac{1}{2} \mathbf{y}^T [K(X,X) + \sigma_n^2 I]^{-1} \mathbf{y} - \frac{1}{2} \log |K(X,X) + \sigma_n^2 I| - \frac{N}{2} \log(2\pi) $$
+
+This equation consists of three components:
+1. **Data fit term** ($-\frac{1}{2} \mathbf{y}^T K_y^{-1} \mathbf{y}$): Measures how close the model predictions are to the observations.
+2. **Complexity penalty** ($-\frac{1}{2} \log |K_y|$): penalizes model complexity (larger determinants indicate a highly flexible covariance model).
+3. **Normalization constant** ($-\frac{N}{2} \log(2\pi)$): standard Gaussian scaling factor.
+
+## Manual Step-by-Step Calculation
+
+Let the training data be $X = [1, 3]^T$, $\mathbf{y} = [2, 4]^T$, and the test point be $X^* = 2$.
+We assume the RBF kernel parameters are $\sigma_f^2 = 1, \ell = 1$, and noise variance $\sigma_n^2 = 0.1$.
+
+**Step 1: Compute the covariance matrices**
+- $K(X, X) = \begin{bmatrix} k(1,1) & k(1,3) \\ k(3,1) & k(3,3) \end{bmatrix} = \begin{bmatrix} 1 & e^{-2} \\ e^{-2} & 1 \end{bmatrix} \approx \begin{bmatrix} 1.0 & 0.1353 \\ 0.1353 & 1.0 \end{bmatrix}$
+- $K_y = K(X, X) + \sigma_n^2 I = \begin{bmatrix} 1.1 & 0.1353 \\ 0.1353 & 1.1 \end{bmatrix}$
+- $K(X^*, X) = [k(2,1), k(2,3)] = [e^{-0.5}, e^{-0.5}] \approx [0.6065, 0.6065]$
+- $K(X^*, X^*) = k(2,2) = 1.0$
+
+**Step 2: Invert $K_y$**
+The determinant of $K_y$ is:
+$$ |K_y| = (1.1)(1.1) - (0.1353)^2 = 1.21 - 0.0183 = 1.1917 $$
+The inverse matrix is:
+$$ K_y^{-1} = \frac{1}{1.1917} \begin{bmatrix} 1.1 & -0.1353 \\ -0.1353 & 1.1 \end{bmatrix} \approx \begin{bmatrix} 0.9230 & -0.1135 \\ -0.1135 & 0.9230 \end{bmatrix} $$
+
+**Step 3: Calculate the predictive mean $\bar{\mathbf{f}}^*$**
+$$ \bar{\mathbf{f}}^* = K(X^*, X) K_y^{-1} \mathbf{y} $$
+$$ K(X^*, X) K_y^{-1} \approx \begin{bmatrix} 0.6065 & 0.6065 \end{bmatrix} \begin{bmatrix} 0.9230 & -0.1135 \\ -0.1135 & 0.9230 \end{bmatrix} = \begin{bmatrix} 0.4910 & 0.4910 \end{bmatrix} $$
+$$ \bar{\mathbf{f}}^* \approx \begin{bmatrix} 0.4910 & 0.4910 \end{bmatrix} \begin{bmatrix} 2 \\ 4 \end{bmatrix} = 0.4910(2) + 0.4910(4) = 2.946 $$
+
+**Step 4: Calculate the predictive variance**
+$$ \text{cov}(\mathbf{f}^*) = K(X^*, X^*) - K(X^*, X) K_y^{-1} K(X, X^*) $$
+$$ \text{cov}(\mathbf{f}^*) \approx 1.0 - \begin{bmatrix} 0.4910 & 0.4910 \end{bmatrix} \begin{bmatrix} 0.6065 \\ 0.6065 \end{bmatrix} = 1.0 - 0.5956 = 0.4044 $$
+
+Thus, the predicted function value at $x^* = 2$ is distributed as $\mathcal{N}(2.946, 0.4044)$.
+
+## Side-by-Side Implementation
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# GP Regression in R using RBF and Matérn Kernels
+sq_exp_kernel <- function(x1, x2, l = 1, sigma_f = 1) {
+  sigma_f^2 * exp(-0.5 * (outer(x1, x2, "-") / l)^2)
+}
+
+matern_32_kernel <- function(x1, x2, l = 1, sigma_f = 1) {
+  dists <- abs(outer(x1, x2, "-"))
+  sigma_f^2 * (1 + sqrt(3) * dists / l) * exp(-sqrt(3) * dists / l)
+}
+
+# Data setup
+set.seed(42)
+x_train <- c(1, 3, 5, 6, 8)
+y_train <- sin(x_train) + rnorm(5, 0, 0.1)
+x_test <- seq(0, 10, length.out = 100)
+
+sigma_n <- 0.1
+
+# Fit GP with RBF kernel
+K_rbf <- sq_exp_kernel(x_train, x_train)
+K_s_rbf <- sq_exp_kernel(x_test, x_train)
+K_ss_rbf <- sq_exp_kernel(x_test, x_test)
+
+K_inv_rbf <- solve(K_rbf + sigma_n^2 * diag(length(x_train)))
+f_mean_rbf <- K_s_rbf %*% K_inv_rbf %*% y_train
+f_cov_rbf <- K_ss_rbf - K_s_rbf %*% K_inv_rbf %*% t(K_s_rbf)
+f_sd_rbf <- sqrt(pmax(0, diag(f_cov_rbf)))
+
+# Fit GP with Matérn 3/2 kernel
+K_mat <- matern_32_kernel(x_train, x_train)
+K_s_mat <- matern_32_kernel(x_test, x_train)
+K_ss_mat <- matern_32_kernel(x_test, x_test)
+
+K_inv_mat <- solve(K_mat + sigma_n^2 * diag(length(x_train)))
+f_mean_mat <- K_s_mat %*% K_inv_mat %*% y_train
+f_cov_mat <- K_ss_mat - K_s_mat %*% K_inv_mat %*% t(K_s_mat)
+f_sd_mat <- sqrt(pmax(0, diag(f_cov_mat)))
+
+# Print predictions at x_test[20]
+cat("RBF Mean at x =", x_test[20], ":", f_mean_rbf[20], "\n")
+cat("Matérn 3/2 Mean at x =", x_test[20], ":", f_mean_mat[20], "\n")
+```
+
+## Python
+```{python}
+# GP Regression in Python using RBF and Matérn Kernels
+import numpy as np
+
+def sq_exp_kernel(x1, x2, l=1.0, sigma_f=1.0):
+    x1 = np.atleast_2d(x1).T if x1.ndim == 1 else x1
+    x2 = np.atleast_2d(x2).T if x2.ndim == 1 else x2
+    sqdist = np.sum(x1**2, 1).reshape(-1, 1) + np.sum(x2**2, 1) - 2 * np.dot(x1, x2.T)
+    return sigma_f**2 * np.exp(-0.5 / l**2 * sqdist)
+
+def matern_32_kernel(x1, x2, l=1.0, sigma_f=1.0):
+    x1 = np.atleast_2d(x1).T if x1.ndim == 1 else x1
+    x2 = np.atleast_2d(x2).T if x2.ndim == 1 else x2
+    dists = np.abs(x1 - x2.T)
+    return sigma_f**2 * (1.0 + np.sqrt(3) * dists / l) * np.exp(-np.sqrt(3) * dists / l)
+
+# Data setup
+np.random.seed(42)
+x_train = np.array([1, 3, 5, 6, 8])
+y_train = np.sin(x_train) + np.random.normal(0, 0.1, 5)
+x_test = np.linspace(0, 10, 100)
+
+sigma_n = 0.1
+
+# Fit GP with RBF kernel
+K_rbf = sq_exp_kernel(x_train, x_train)
+K_s_rbf = sq_exp_kernel(x_test, x_train)
+K_ss_rbf = sq_exp_kernel(x_test, x_test)
+
+K_inv_rbf = np.linalg.inv(K_rbf + sigma_n**2 * np.eye(len(x_train)))
+f_mean_rbf = K_s_rbf.dot(K_inv_rbf).dot(y_train)
+f_cov_rbf = K_ss_rbf - K_s_rbf.dot(K_inv_rbf).dot(K_s_rbf.T)
+f_sd_rbf = np.sqrt(np.clip(np.diag(f_cov_rbf), 0, None))
+
+# Fit GP with Matérn 3/2 kernel
+K_mat = matern_32_kernel(x_train, x_train)
+K_s_mat = matern_32_kernel(x_test, x_train)
+K_ss_mat = matern_32_kernel(x_test, x_test)
+
+K_inv_mat = np.linalg.inv(K_mat + sigma_n**2 * np.eye(len(x_train)))
+f_mean_mat = K_s_mat.dot(K_inv_mat).dot(y_train)
+f_cov_mat = K_ss_mat - K_s_mat.dot(K_inv_mat).dot(K_s_mat.T)
+f_sd_mat = np.sqrt(np.clip(np.diag(f_cov_mat), 0, None))
+
+print(f"RBF Mean at x = {x_test[19]:.4f} : {f_mean_rbf[19]:.4f}")
+print(f"Matérn 3/2 Mean at x = {x_test[19]:.4f} : {f_mean_mat[19]:.4f}")
+```
+
+:::
+
+## References
+
+- Kevin P. Murphy. *Probabilistic Machine Learning: An Introduction*. MIT Press, 2022.
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*. Cambridge University Press, 2020.
+- Carl Edward Rasmussen and Christopher K. I. Williams. *Gaussian Processes for Machine Learning*. MIT Press, 2006.
+

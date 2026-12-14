@@ -1,0 +1,205 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Price Indexes and Inflation
+
+A price index is a statistical measure of the aggregate changes in the price level of a basket of goods and services over time. Official statistics construct price indexes to monitor purchasing power, determine monetary policy, and adjust wages and pensions. The two most prominent price indexes are:
+- **Consumer Price Index (CPI):** Measures the average change over time in the prices paid by urban consumers for a market basket of consumer goods and services.
+- **Producer Price Index (PPI):** Measures the average change over time in the selling prices received by domestic producers for their output. While CPI focuses on the retail/consumer level, PPI captures price changes at the wholesale/producer level, often acting as a leading indicator of consumer inflation.
+
+---
+
+## Mathematical Formulations of Price Indexes
+
+Let $p_{it}$ and $q_{it}$ denote the price and quantity of item $i$ (where $i = 1, \dots, n$) in period $t$, respectively. Let $t = 0$ represent the base period, and let $t$ represent the current period.
+
+### 1. Laspeyres Price Index ($I_L$)
+The Laspeyres index weights prices using **base period quantities**:
+$$ I_L = \frac{\sum_{i=1}^n p_{it} q_{i0}}{\sum_{i=1}^n p_{i0} q_{i0}} \times 100 $$
+*Note:* The Laspeyres index tends to overstate inflation (substitution bias) because it assumes consumers do not adjust their consumption basket when relative prices change.
+
+### 2. Paasche Price Index ($I_P$)
+The Paasche index weights prices using **current period quantities**:
+$$ I_P = \frac{\sum_{i=1}^n p_{it} q_{it}}{\sum_{i=1}^n p_{i0} q_{it}} \times 100 $$
+*Note:* The Paasche index tends to understate inflation because it requires continuous updating of quantities and implicitly assumes consumers can retroactively purchase the current basket at base prices.
+
+### 3. Fisher Ideal Price Index ($I_F$)
+The Fisher index is the geometric mean of the Laspeyres and Paasche indexes:
+$$ I_F = \sqrt{I_L \times I_P} $$
+It is a *superlative index* because it satisfies key axiomatic properties, such as the time reversal and factor reversal tests, and minimizes substitution bias.
+
+### 4. Marshall-Edgeworth Price Index ($I_{ME}$)
+This index uses the arithmetic average of the base and current quantities as weights:
+$$ I_{ME} = \frac{\sum_{i=1}^n p_{it} \left(\frac{q_{i0} + q_{it}}{2}\right)}{\sum_{i=1}^n p_{i0} \left(\frac{q_{i0} + q_{it}}{2}\right)} \times 100 = \frac{\sum_{i=1}^n p_{it} (q_{i0} + q_{it})}{\sum_{i=1}^n p_{i0} (q_{i0} + q_{it})} \times 100 $$
+
+### 5. Törnqvist Price Index ($I_T$)
+The Törnqvist index is a superlative index defined as the weighted geometric mean of the price relatives, using the average value shares of the two periods as weights:
+$$ \ln(I_T / 100) = \sum_{i=1}^n w_i \ln\left(\frac{p_{it}}{p_{i0}}\right) \implies I_T = 100 \times \exp\left( \sum_{i=1}^n w_i \ln\left(\frac{p_{it}}{p_{i0}}\right) \right) $$
+Where $w_i$ is the average expenditure (value) share of good $i$ across both periods:
+$$ w_i = \frac{s_{i0} + s_{it}}{2} $$
+With $s_{i0} = \frac{p_{i0} q_{i0}}{\sum_j p_{j0} q_{j0}}$ and $s_{it} = \frac{p_{it} q_{it}}{\sum_j p_{jt} q_{jt}}$.
+
+---
+
+## Step-by-Step Manual Calculations
+
+Consider a simple economy with two goods, Rice ($i=1$) and Milk ($i=2$):
+- **Base Period ($t=0$):**
+  - Rice: $p_{1,0} = 10$, $q_{1,0} = 5$
+  - Milk: $p_{2,0} = 20$, $q_{2,0} = 2$
+- **Current Period ($t$):**
+  - Rice: $p_{1,t} = 12$, $q_{1,t} = 6$
+  - Milk: $p_{2,t} = 25$, $q_{2,t} = 3$
+
+Let's compute the intermediate sums first:
+- $\sum p_{i0} q_{i0} = (10 \times 5) + (20 \times 2) = 50 + 40 = 90$
+- $\sum p_{it} q_{i0} = (12 \times 5) + (25 \times 2) = 60 + 50 = 110$
+- $\sum p_{i0} q_{it} = (10 \times 6) + (20 \times 3) = 60 + 60 = 120$
+- $\sum p_{it} q_{it} = (12 \times 6) + (25 \times 3) = 72 + 75 = 147$
+
+### 1. Laspeyres Index ($I_L$)
+$$ I_L = \frac{110}{90} \times 100 \approx 122.22 $$
+
+### 2. Paasche Index ($I_P$)
+$$ I_P = \frac{147}{120} \times 100 = 122.50 $$
+
+### 3. Fisher Index ($I_F$)
+$$ I_F = \sqrt{122.222 \times 122.5} \approx \sqrt{14972.22} \approx 122.36 $$
+
+### 4. Marshall-Edgeworth Index ($I_{ME}$)
+$$ I_{ME} = \frac{110 + 147}{90 + 120} \times 100 = \frac{257}{210} \times 100 \approx 122.38 $$
+
+### 5. Törnqvist Index ($I_T$)
+First, calculate the expenditure shares:
+- $s_{1,0} = 50 / 90 \approx 0.5556$, $s_{2,0} = 40 / 90 \approx 0.4444$
+- $s_{1,t} = 72 / 147 \approx 0.4898$, $s_{2,t} = 75 / 147 \approx 0.5102$
+Average shares:
+- $w_1 = (0.5556 + 0.4898) / 2 \approx 0.5227$
+- $w_2 = (0.4444 + 0.5102) / 2 \approx 0.4773$
+Törnqvist calculation:
+- $\ln(I_T / 100) = 0.5227 \ln(12 / 10) + 0.4773 \ln(25 / 20) = 0.5227(0.18232) + 0.4773(0.22314)$
+- $\ln(I_T / 100) \approx 0.09530 + 0.10650 = 0.2018$
+- $I_T = 100 \times e^{0.2018} \approx 122.36$
+
+---
+
+## Implementation in R and Python
+
+The following codes implement all five price indexes using simulated monthly price/quantity records.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+# Simulated basket dataset
+basket <- data.frame(
+  item = c("Rice", "Cooking Oil", "Sugar", "Milk"),
+  p0 = c(10, 14, 12, 20),
+  q0 = c(50, 10, 15, 8),
+  pt = c(12, 16, 11, 24),
+  qt = c(55, 9, 16, 9)
+)
+
+# Calculate intermediate variables
+results_r <- basket |>
+  mutate(
+    p0_q0 = p0 * q0,
+    pt_q0 = pt * q0,
+    p0_qt = p0 * qt,
+    pt_qt = pt * qt
+  ) |>
+  summarise(
+    sum_p0_q0 = sum(p0_q0),
+    sum_pt_q0 = sum(pt_q0),
+    sum_p0_qt = sum(p0_qt),
+    sum_pt_qt = sum(pt_qt)
+  )
+
+# Calculate Laspeyres, Paasche, Fisher, Marshall-Edgeworth
+laspeyres <- (results_r$sum_pt_q0 / results_r$sum_p0_q0) * 100
+paasche <- (results_r$sum_pt_qt / results_r$sum_p0_qt) * 100
+fisher <- sqrt(laspeyres * paasche)
+marshall_edgeworth <- ((results_r$sum_pt_q0 + results_r$sum_pt_qt) / 
+                         (results_r$sum_p0_q0 + results_r$sum_p0_qt)) * 100
+
+# Calculate Tornqvist Index
+tornqvist_calc <- basket |>
+  mutate(
+    s0 = (p0 * q0) / sum(p0 * q0),
+    st = (pt * qt) / sum(pt * qt),
+    w = (s0 + st) / 2,
+    log_price_ratio = log(pt / p0)
+  ) |>
+  summarise(
+    weighted_sum = sum(w * log_price_ratio)
+  )
+tornqvist <- 100 * exp(tornqvist_calc$weighted_sum)
+
+cat("Laspeyres Index:         ", round(laspeyres, 2), "\n")
+cat("Paasche Index:           ", round(paasche, 2), "\n")
+cat("Fisher Index:            ", round(fisher, 2), "\n")
+cat("Marshall-Edgeworth Index:", round(marshall_edgeworth, 2), "\n")
+cat("Törnqvist Index:         ", round(tornqvist, 2), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+
+# Simulated basket dataset
+data = {
+    'item': ["Rice", "Cooking Oil", "Sugar", "Milk"],
+    'p0': [10, 14, 12, 20],
+    'q0': [50, 10, 15, 8],
+    'pt': [12, 16, 11, 24],
+    'qt': [55, 9, 16, 9]
+}
+basket_df = pd.DataFrame(data)
+
+# Intermediate sums
+sum_p0_q0 = (basket_df['p0'] * basket_df['q0']).sum()
+sum_pt_q0 = (basket_df['pt'] * basket_df['q0']).sum()
+sum_p0_qt = (basket_df['p0'] * basket_df['qt']).sum()
+sum_pt_qt = (basket_df['pt'] * basket_df['qt']).sum()
+
+# Calculations
+laspeyres = (sum_pt_q0 / sum_p0_q0) * 100
+paasche = (sum_pt_qt / sum_p0_qt) * 100
+fisher = np.sqrt(laspeyres * paasche)
+marshall_edgeworth = ((sum_pt_q0 + sum_pt_qt) / (sum_p0_q0 + sum_p0_qt)) * 100
+
+# Tornqvist Calculation
+s0 = (basket_df['p0'] * basket_df['q0']) / sum_p0_q0
+st = (basket_df['pt'] * basket_df['qt']) / sum_pt_qt
+w = (s0 + st) / 2
+tornqvist = 100 * np.exp(np.sum(w * np.log(basket_df['pt'] / basket_df['p0'])))
+
+print(f"Laspeyres Index:          {laspeyres:.2f}")
+print(f"Paasche Index:            {paasche:.2f}")
+print(f"Fisher Index:             {fisher:.2f}")
+print(f"Marshall-Edgeworth Index: {marshall_edgeworth:.2f}")
+print(f"Törnqvist Index:          {tornqvist:.2f}")
+```
+
+:::
+
+---
+
+## References
+
+- Richard L. Scheaffer, William Mendenhall III, R. Lyman Ott, Kenneth Gerow. *Elementary Survey Sampling (Seventh Edition)*.
+- William G. Cochran. *Sampling Techniques (Third Edition)*.
+- United Nations Development Programme (UNDP). *Human Development Report 1995*.

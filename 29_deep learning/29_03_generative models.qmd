@@ -1,0 +1,207 @@
+# Generative Models (GANs and VAEs)
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+While traditional deep networks are discriminative (mapping inputs to labels), Generative Models seek to learn the underlying probability distribution of the data, $p(\mathbf{x})$. Once trained, they can generate new, realistic data points by sampling from this distribution.
+
+Two of the most popular generative frameworks are:
+1. **Variational Autoencoders (VAEs):** Probabilistic, likelihood-based latent variable models that optimize the Evidence Lower Bound (ELBO) using an encoder-decoder structure.
+2. **Generative Adversarial Networks (GANs):** Likelihood-free models that cast generation as a minimax game between two networks: a **Generator** trying to synthesize fake data, and a **Discriminator** trying to distinguish fake data from real data.
+
+---
+
+## Mathematical Foundation
+
+### 1. Variational Autoencoders (VAEs)
+A VAE defines a generative model $p_{\boldsymbol{\theta}}(\mathbf{x} \mid \mathbf{z}) p(\mathbf{z})$ with latent variables $\mathbf{z} \sim \mathcal{N}(\mathbf{0}, I)$. To optimize the parameters $\boldsymbol{\theta}$ and $\boldsymbol{\phi}$, we maximize the Evidence Lower Bound (ELBO) for each data point:
+
+$$ \log p_{\boldsymbol{\theta}}(\mathbf{x}) \ge \mathcal{L}(\boldsymbol{\theta}, \boldsymbol{\phi}; \mathbf{x}) = \mathbb{E}_{q_{\boldsymbol{\phi}}(\mathbf{z} \mid \mathbf{x})} [\log p_{\boldsymbol{\theta}}(\mathbf{x} \mid \mathbf{z})] - \text{KL}(q_{\boldsymbol{\phi}}(\mathbf{z} \mid \mathbf{x}) \parallel p(\mathbf{z})) $$
+
+where $q_{\boldsymbol{\phi}}(\mathbf{z} \mid \mathbf{x}) = \mathcal{N}(\mathbf{z} \mid \boldsymbol{\mu}_{\boldsymbol{\phi}}(\mathbf{x}), \boldsymbol{\Sigma}_{\boldsymbol{\phi}}(\mathbf{x}))$ is a probabilistic encoder representing the variational posterior.
+- **Reconstruction Term:** $\mathbb{E}_{q_{\boldsymbol{\phi}}(\mathbf{z} \mid \mathbf{x})} [\log p_{\boldsymbol{\theta}}(\mathbf{x} \mid \mathbf{z})]$. For a Gaussian decoder $p_{\boldsymbol{\theta}}(\mathbf{x} \mid \mathbf{z}) = \mathcal{N}(\mathbf{x} \mid \mathbf{g}_{\boldsymbol{\theta}}(\mathbf{z}), \sigma^2 I)$, this maximizes similarity, corresponding to minimizing the Mean Squared Error (MSE).
+- **KL Divergence Term:** Measures how close the variational posterior is to the standard normal prior. Under a diagonal covariance assumption, it simplifies analytically to:
+  $$ \text{KL}(q_{\boldsymbol{\phi}}(\mathbf{z} \mid \mathbf{x}) \parallel p(\mathbf{z})) = -\frac{1}{2} \sum_{j=1}^L \left( 1 + \log(\sigma_j^2) - \mu_j^2 - \sigma_j^2 \right) $$
+  where $\mu_j$ and $\sigma_j^2$ are components of the encoder's output mean and variance.
+
+#### The Reparameterization Trick
+To backpropagate through the expectation, we isolate the stochasticity of the latent variable $\mathbf{z} \sim q_{\boldsymbol{\phi}}(\mathbf{z} \mid \mathbf{x})$ by expressing it as:
+$$ \mathbf{z} = \boldsymbol{\mu}_{\boldsymbol{\phi}}(\mathbf{x}) + \boldsymbol{\sigma}_{\boldsymbol{\phi}}(\mathbf{x}) \odot \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, I) $$
+This deterministic formulation allows gradients to flow back through $\boldsymbol{\mu}_{\boldsymbol{\phi}}(\mathbf{x})$ and $\boldsymbol{\sigma}_{\boldsymbol{\phi}}(\mathbf{x})$ to the encoder parameters $\boldsymbol{\phi}$.
+
+### 2. Generative Adversarial Networks (GANs)
+GANs train a Generator $G(\mathbf{z}; \boldsymbol{\theta}_g)$ and a Discriminator $D(\mathbf{x}; \boldsymbol{\theta}_d)$ by playing a minimax game:
+
+$$ \min_G \max_D V(D, G) = \mathbb{E}_{\mathbf{x} \sim p_{\text{data}}}[\log D(\mathbf{x})] + \mathbb{E}_{\mathbf{z} \sim p_{\mathbf{z}}}[\log(1 - D(G(\mathbf{z})))] $$
+
+#### Analytical Derivation of the Global Minimum
+For any given generator $G$, the optimal discriminator $D^*(\mathbf{x})$ is found by maximizing the integrand of the objective function:
+$$ V(D, G) = \int_{\mathbf{x}} p_{\text{data}}(\mathbf{x}) \log D(\mathbf{x}) d\mathbf{x} + \int_{\mathbf{z}} p_{\mathbf{z}}(\mathbf{z}) \log(1 - D(G(\mathbf{z}))) d\mathbf{z} $$
+Using the change of variables with $p_g$ representing the distribution of generated samples $G(\mathbf{z})$:
+$$ V(D, G) = \int_{\mathbf{x}} \left[ p_{\text{data}}(\mathbf{x}) \log D(\mathbf{x}) + p_g(\mathbf{x}) \log(1 - D(\mathbf{x})) \right] d\mathbf{x} $$
+Differentiating the term inside the integral with respect to $D(\mathbf{x})$ and setting it to zero:
+$$ \frac{\partial}{\partial D} \left( p_{\text{data}} \log D + p_g \log(1 - D) \right) = \frac{p_{\text{data}}}{D} - \frac{p_g}{1 - D} = 0 \implies D^*(\mathbf{x}) = \frac{p_{\text{data}}(\mathbf{x})}{p_{\text{data}}(\mathbf{x}) + p_g(\mathbf{x})} $$
+
+Substituting $D^*(\mathbf{x})$ back into the objective function:
+$$ V(D^*, G) = \int_{\mathbf{x}} \left[ p_{\text{data}}(\mathbf{x}) \log \left( \frac{p_{\text{data}}(\mathbf{x})}{p_{\text{data}}(\mathbf{x}) + p_g(\mathbf{x})} \right) + p_g(\mathbf{x}) \log \left( \frac{p_g(\mathbf{x})}{p_{\text{data}}(\mathbf{x}) + p_g(\mathbf{x})} \right) \right] d\mathbf{x} $$
+$$ = -\log(4) + \int_{\mathbf{x}} p_{\text{data}}(\mathbf{x}) \log \left( \frac{p_{\text{data}}(\mathbf{x})}{\frac{p_{\text{data}}(\mathbf{x}) + p_g(\mathbf{x})}{2}} \right) d\mathbf{x} + \int_{\mathbf{x}} p_g(\mathbf{x}) \log \left( \frac{p_g(\mathbf{x})}{\frac{p_{\text{data}}(\mathbf{x}) + p_g(\mathbf{x})}{2}} \right) d\mathbf{x} $$
+$$ = -\log(4) + 2 \cdot \text{JSD}(p_{\text{data}} \parallel p_g) $$
+where $\text{JSD}$ is the Jensen-Shannon Divergence.
+Since JSD is non-negative and is zero if and only if $p_{\text{data}} = p_g$, the global minimum is $-\log(4)$, achieved when the generated distribution matches the real data distribution exactly.
+
+---
+
+## Manual Step-by-Step Calculation (VAE KL Divergence)
+
+We manually calculate the KL divergence term for a 1D VAE latent space.
+Assume the encoder outputs $\mu = 0.5$ and $\sigma^2 = 0.8$ for a given input $\mathbf{x}$. The prior is $p(z) \sim \mathcal{N}(0, 1)$.
+
+**Step 1: Write down the analytical formula**
+$$ \text{KL}(q(z \mid x) \parallel p(z)) = -\frac{1}{2} \left( 1 + \log(\sigma^2) - \mu^2 - \sigma^2 \right) $$
+
+**Step 2: Evaluate terms**
+- $\log(\sigma^2) = \log(0.8) \approx -0.2231$
+- $\mu^2 = (0.5)^2 = 0.25$
+- $\sigma^2 = 0.8$
+
+**Step 3: Calculate the sum**
+$$ 1 + \log(\sigma^2) - \mu^2 - \sigma^2 = 1 - 0.2231 - 0.25 - 0.8 = -0.2731 $$
+
+**Step 4: Scale by $-\frac{1}{2}$**
+$$ \text{KL} = -0.5 \times (-0.2731) = 0.1366 $$
+
+Thus, the regularization penalty for this latent dimension is $0.1366$ nats.
+
+---
+
+## Side-by-Side Implementation
+
+We implement a minimal 1D Generative Adversarial Network from scratch. The generator learns to map standard normal noise $z \sim \mathcal{N}(0, 1)$ to match a target real distribution with $\mu = 4.0, \sigma = 1.0$.
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# 1D GAN from scratch in R
+set.seed(42)
+
+# Target real distribution
+mu_real <- 4.0
+sigma_real <- 1.0
+
+# Generator parameters (G(z) = w_g * z + b_g)
+w_g <- 1.0
+b_g <- 0.0
+
+# Discriminator parameters (D(x) = sigmoid(w_d * x + b_d))
+w_d <- rnorm(1)
+b_d <- rnorm(1)
+
+lr <- 0.01
+epochs <- 2000
+
+for (epoch in 1:epochs) {
+  # 1. Sample distributions
+  x_real <- rnorm(100, mean = mu_real, sd = sigma_real)
+  z <- rnorm(100, mean = 0, sd = 1)
+  x_fake <- w_g * z + b_g
+  
+  # 2. Train Discriminator
+  d_real <- 1 / (1 + exp(-(w_d * x_real + b_d)))
+  d_fake <- 1 / (1 + exp(-(w_d * x_fake + b_d)))
+  
+  # Gradients for D
+  grad_w_d <- mean(-(1 - d_real) * x_real) + mean(d_fake * x_fake)
+  grad_b_d <- mean(-(1 - d_real)) + mean(d_fake)
+  
+  w_d <- w_d - lr * grad_w_d
+  b_d <- b_d - lr * grad_b_d
+  
+  # 3. Train Generator (using non-saturating heuristic)
+  z <- rnorm(100, mean = 0, sd = 1)
+  x_fake <- w_g * z + b_g
+  d_fake <- 1 / (1 + exp(-(w_d * x_fake + b_d)))
+  
+  # Gradients for G
+  grad_w_g <- mean(-(1 - d_fake) * w_d * z)
+  grad_b_g <- mean(-(1 - d_fake) * w_d)
+  
+  w_g <- w_g - lr * grad_w_g
+  b_g <- b_g - lr * grad_b_g
+}
+
+cat("Generator Learned Mean:", round(b_g, 3), "\n")
+cat("Generator Learned Std:", round(abs(w_g), 3), "\n")
+```
+
+## Python
+```{python}
+# 1D GAN from scratch in Python
+import numpy as np
+
+np.random.seed(42)
+
+# Target real distribution
+mu_real = 4.0
+sigma_real = 1.0
+
+# Generator parameters (G(z) = w_g * z + b_g)
+w_g = 1.0
+b_g = 0.0
+
+# Discriminator parameters (D(x) = sigmoid(w_d * x + b_d))
+w_d = np.random.randn()
+b_d = np.random.randn()
+
+lr = 0.01
+epochs = 2000
+
+for epoch in range(epochs):
+    # 1. Sample distributions
+    x_real = np.random.normal(mu_real, sigma_real, 100)
+    z = np.random.normal(0, 1, 100)
+    x_fake = w_g * z + b_g
+    
+    # 2. Train Discriminator
+    d_real = 1 / (1 + np.exp(-(w_d * x_real + b_d)))
+    d_fake = 1 / (1 + np.exp(-(w_d * x_fake + b_d)))
+    
+    # Gradients for D
+    grad_w_d = np.mean(-(1 - d_real) * x_real) + np.mean(d_fake * x_fake)
+    grad_b_d = np.mean(-(1 - d_real)) + np.mean(d_fake)
+    
+    w_d -= lr * grad_w_d
+    b_d -= lr * grad_b_d
+    
+    # 3. Train Generator (using non-saturating heuristic)
+    z = np.random.normal(0, 1, 100)
+    x_fake = w_g * z + b_g
+    d_fake = 1 / (1 + np.exp(-(w_d * x_fake + b_d)))
+    
+    # Gradients for G
+    grad_w_g = np.mean(-(1 - d_fake) * w_d * z)
+    grad_b_g = np.mean(-(1 - d_fake) * w_d)
+    
+    w_g -= lr * grad_w_g
+    b_g -= lr * grad_b_g
+
+print(f"Generator Learned Mean: {b_g:.3f}")
+print(f"Generator Learned Std: {abs(w_g):.3f}")
+```
+
+:::
+
+## References
+
+- Ian Goodfellow, Yoshua Bengio, and Aaron Courville. *Deep Learning*. MIT Press, 2016.
+- Aston Zhang, Zachary C. Lipton, Mu Li, and Alexander J. Smola. *Dive into Deep Learning*. Cambridge University Press, 2023.
+- Ian J. Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil Ozair, Aaron Courville, and Yoshua Bengio. *Generative Adversarial Nets*. Advances in Neural Information Processing Systems, 2014.
+- Diederik P. Kingma and Max Welling. *Auto-Encoding Variational Bayes*. International Conference on Learning Representations, 2014.
+

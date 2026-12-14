@@ -1,0 +1,41 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Official Statistics
+
+Official statistics are statistics published by government agencies or other public bodies such as international organizations as a public good. They provide quantitative or qualitative information on all major areas of citizens' lives, such as economic and social development, living conditions, health, education, and the environment.
+
+## The Role of National Statistical Offices (NSOs)
+At the heart of the official statistics system are National Statistical Offices (NSOs), such as the **Badan Pusat Statistik (BPS)** in Indonesia, the **Census Bureau** in the United States, or the **Office for National Statistics (ONS)** in the UK.
+
+NSOs are responsible for:
+1. **Designing surveys and censuses**: Implementing massive-scale data collection (e.g., decennial population censuses).
+2. **Standardization**: Ensuring that the definitions of "unemployment," "inflation," and "poverty" are mathematically rigorous and globally comparable (e.g., adhering to UN or ILO standards).
+3. **Data Quality Framework**: Guaranteeing independence, accuracy, timeliness, and accessibility.
+
+## Mathematical Foundation of Official Statistics
+Unlike purely academic statistics where the focus is often on asymptotic properties of estimators in infinite populations, official statistics heavily relies on **finite population sampling** (as covered in Chapter 07). 
+
+The goal is typically to estimate a finite population total $T$ or mean $\bar{Y}$:
+$$ T = \sum_{i=1}^N y_i, \quad \bar{Y} = \frac{1}{N} \sum_{i=1}^N y_i $$
+Where $N$ is the known (or estimated) population size, and $y_i$ is the value of the variable of interest for the $i$-th individual.
+
+## Key Domains of Official Statistics
+In this chapter, we will cover the foundational mathematical formulations and programming implementations for the most critical domains of official statistics:
+
+1. **Demographic Indicators**: Population growth, mortality rates, and the demographic dividend.
+2. **Economic Indicators**: Gross Domestic Product (GDP), Gross National Income (GNI), and the Human Development Index (HDI).
+3. **Price Indexes**: Consumer Price Index (CPI), Producer Price Index (PPI), and calculating inflation.
+4. **Poverty and Inequality**: The Poverty Line, Headcount Ratio, and the Gini Coefficient.
+
+## References
+
+- Richard L. Scheaffer, William Mendenhall III, R. Lyman Ott, Kenneth Gerow. *Elementary Survey Sampling (Seventh Edition)*.
+- William G. Cochran. *Sampling Techniques (Third Edition)*.
+- United Nations Development Programme (UNDP). *Human Development Report 1995*.

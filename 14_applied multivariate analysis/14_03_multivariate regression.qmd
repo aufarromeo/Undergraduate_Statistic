@@ -1,0 +1,177 @@
+# Multivariate Multiple Regression
+
+## Theoretical Intuition
+
+Multivariate multiple regression is the generalization of multiple linear regression when there are $m \ge 2$ dependent variables instead of just one. Rather than treating each response independently, multivariate regression models all $m$ responses simultaneously. This allows us to account for the correlation between different response variables within the same observation, which is essential for joint statistical inference and hypothesis testing.
+
+---
+
+## Mathematical Foundation
+
+### 1. Model Formulation
+The multivariate multiple regression model is:
+$$ \mathbf{Y} = \mathbf{X}\mathbf{B} + \mathbf{E} $$
+where:
+- $\mathbf{Y}$ is an $n \times m$ matrix of responses.
+- $\mathbf{X}$ is an $n \times (p+1)$ design matrix of regressors (including a column of ones for the intercept).
+- $\mathbf{B}$ is a $(p+1) \times m$ matrix of regression coefficients.
+- $\mathbf{E}$ is an $n \times m$ matrix of error terms.
+
+Let $\mathbf{y}_j$ and $\boldsymbol{\beta}_j$ denote the $j$-th columns of $\mathbf{Y}$ and $\mathbf{B}$, respectively. The model can be written for each response variable as:
+$$ \mathbf{y}_j = \mathbf{X}\boldsymbol{\beta}_j + \boldsymbol{\epsilon}_j, \quad j=1,\dots,m $$
+
+**Assumptions on the Error Matrix $\mathbf{E}$**:
+1. $E[\mathbf{E}] = \mathbf{0}$.
+2. The rows of $\mathbf{E}$ are uncorrelated, but the columns within any row have covariance $\boldsymbol{\Sigma}$:
+   $$ Cov(\mathbf{e}_i, \mathbf{e}_k) = \begin{cases} \boldsymbol{\Sigma} & \text{if } i=k \\ \mathbf{0} & \text{if } i \neq k \end{cases} $$
+   where $\mathbf{e}_i^T$ is the $i$-th row of $\mathbf{E}$, and $\boldsymbol{\Sigma}$ is an $m \times m$ positive definite matrix.
+
+---
+
+### 2. Parameter Estimation & Covariance Matrix
+The least squares estimator for $\mathbf{B}$ minimizes the trace of the residual sum of squares and cross-products (SSCP) matrix:
+$$ \hat{\mathbf{B}} = (\mathbf{X}^T \mathbf{X})^{-1} \mathbf{X}^T \mathbf{Y} $$
+Each column of $\hat{\mathbf{B}}$ is estimated as $\hat{\boldsymbol{\beta}}_j = (\mathbf{X}^T \mathbf{X})^{-1} \mathbf{X}^T \mathbf{y}_j$, which is identical to the OLS estimator for the $j$-th response variable.
+
+**Residual SSCP and Covariance**:
+The residual matrix is $\hat{\mathbf{E}} = \mathbf{Y} - \mathbf{X}\hat{\mathbf{B}}$. The residual SSCP matrix is:
+$$ \hat{\mathbf{E}}^T \hat{\mathbf{E}} = (\mathbf{Y} - \mathbf{X}\hat{\mathbf{B}})^T (\mathbf{Y} - \mathbf{X}\hat{\mathbf{B}}) = \mathbf{Y}^T \mathbf{Y} - \hat{\mathbf{B}}^T \mathbf{X}^T \mathbf{X} \hat{\mathbf{B}} $$
+An unbiased estimator for $\boldsymbol{\Sigma}$ is:
+$$ \hat{\boldsymbol{\Sigma}} = \frac{1}{n - p - 1} \hat{\mathbf{E}}^T \hat{\mathbf{E}} $$
+
+**Covariance of Coefficients**:
+Let $\text{vec}(\hat{\mathbf{B}})$ be the column-vectorized version of $\hat{\mathbf{B}}$. Its covariance matrix is:
+$$ Cov(\text{vec}(\hat{\mathbf{B}})) = \boldsymbol{\Sigma} \otimes (\mathbf{X}^T \mathbf{X})^{-1} $$
+where $\otimes$ denotes the Kronecker product.
+
+---
+
+### 3. Multivariate Hypothesis Testing
+To test the null hypothesis that a subset of $q$ regressors has no effect on any of the $m$ responses, we partition the model:
+$$ \mathbf{Y} = \mathbf{X}_1 \mathbf{B}_1 + \mathbf{X}_2 \mathbf{B}_2 + \mathbf{E} $$
+where $\mathbf{X}_1$ is $n \times (p+1-q)$, and $\mathbf{X}_2$ is $n \times q$. We test:
+$$ H_0: \mathbf{B}_2 = \mathbf{0} $$
+
+Let $\mathbf{E}_{full} = \mathbf{Y}^T \mathbf{Y} - \hat{\mathbf{B}}^T \mathbf{X}^T \mathbf{X} \hat{\mathbf{B}}$ be the error SSCP matrix of the full model. Let $\mathbf{E}_{res} = \mathbf{Y}^T \mathbf{Y} - \hat{\mathbf{B}}_1^T \mathbf{X}_1^T \mathbf{X}_1 \hat{\mathbf{B}}_1$ be the error SSCP matrix of the restricted model (under $H_0$).
+The likelihood ratio statistic (Wilks' Lambda) is:
+$$ \Lambda^* = \frac{|\mathbf{E}_{full}|}{|\mathbf{E}_{res}|} $$
+Under $H_0$, $\Lambda^*$ is compared to the Wilks' Lambda distribution or converted to an approximate F-statistic.
+
+---
+
+## R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+# 1. Simulate data
+set.seed(42)
+n <- 120
+X1 <- rnorm(n)
+X2 <- rnorm(n)
+Y1 <- 2 + 1.5 * X1 - 0.5 * X2 + rnorm(n, 0, 0.8)
+Y2 <- -1 + 0.8 * X1 + 1.2 * X2 + rnorm(n, 0, 0.8)
+
+Y <- cbind(Y1, Y2)
+X <- cbind(1, X1, X2)
+
+# 2. Package-based multivariate regression
+fit_full <- lm(Y ~ X1 + X2)
+print("Package-based Multivariate Regression Summary:")
+print(summary(fit_full))
+
+# 3. Manual Calculations
+# Parameter estimates
+B_hat <- solve(t(X) %*% X) %*% t(X) %*% Y
+print("Manual Coefficient Estimates (B_hat):")
+print(B_hat)
+
+# Residuals and Sigma_hat
+E_hat <- Y - X %*% B_hat
+SSCP_error <- t(E_hat) %*% E_hat
+df_error <- n - ncol(X)
+Sigma_hat <- SSCP_error / df_error
+print("Manual Unbiased Covariance Estimate (Sigma_hat):")
+print(Sigma_hat)
+
+# Covariance matrix of coefficients using Kronecker product
+cov_B <- Sigma_hat %x% solve(t(X) %*% X)
+print("Manual Parameter Standard Errors:")
+print(sqrt(diag(cov_B)))
+
+# 4. Hypothesis Test: H0: beta_X1 = beta_X2 = 0
+fit_res <- lm(Y ~ 1) # Restricted model
+E_full <- t(residuals(fit_full)) %*% residuals(fit_full)
+E_res <- t(residuals(fit_res)) %*% residuals(fit_res)
+
+wilks_lambda <- det(E_full) / det(E_res)
+print(paste("Wilks Lambda for slopes:", round(wilks_lambda, 5)))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.multivariate.multivariate_ols import _MultivariateOLS
+
+# 1. Simulate data
+np.random.seed(42)
+n = 120
+X1 = np.random.randn(n)
+X2 = np.random.randn(n)
+Y1 = 2 + 1.5 * X1 - 0.5 * X2 + np.random.normal(0, 0.8, n)
+Y2 = -1 + 0.8 * X1 + 1.2 * X2 + np.random.normal(0, 0.8, n)
+
+Y = np.column_stack((Y1, Y2))
+X = sm.add_constant(np.column_stack((X1, X2)))
+
+# 2. Manual Calculations
+# Parameter estimates
+B_hat = np.linalg.inv(X.T.dot(X)).dot(X.T).dot(Y)
+print("Manual Coefficient Estimates (B_hat):")
+print(B_hat)
+
+# Residuals and Sigma_hat
+E_hat = Y - X.dot(B_hat)
+SSCP_error = E_hat.T.dot(E_hat)
+df_error = n - X.shape[1]
+Sigma_hat = SSCP_error / df_error
+print("\nManual Unbiased Covariance Estimate (Sigma_hat):")
+print(Sigma_hat)
+
+# Covariance matrix of coefficients using Kronecker product
+cov_B = np.kron(Sigma_hat, np.linalg.inv(X.T.dot(X)))
+print("\nManual Parameter Standard Errors:")
+print(np.sqrt(np.diag(cov_B)))
+
+# 3. Hypothesis Test via Wilks Lambda (Restricted vs Full)
+# Full Model residuals
+E_full = SSCP_error
+
+# Restricted Model (intercept only)
+X_res = X[:, [0]]
+B_res = np.linalg.inv(X_res.T.dot(X_res)).dot(X_res.T).dot(Y)
+E_res_mat = Y - X_res.dot(B_res)
+E_res = E_res_mat.T.dot(E_res_mat)
+
+wilks_lambda = np.linalg.det(E_full) / np.linalg.det(E_res)
+print(f"\nWilks Lambda for slopes: {wilks_lambda:.5f}")
+```
+:::
+
+---
+
+## References
+
+- Richard A. Johnson, Dean W. Wichern. *Applied Multivariate Statistical Analysis, Sixth Edition*.
+- Alvin C. Rencher, G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.
+- Alvin C. Rencher. *Methods of Multivariate Analysis (Second Edition)*.

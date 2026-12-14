@@ -1,0 +1,172 @@
+# Multivariate Time Series
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+When analyzing multiple time series that interact and exhibit dynamic feedback loops over time, univariate models (e.g., ARIMA) are insufficient. We turn to multivariate time series analysis, specifically **Vector Autoregression (VAR)** and **Vector Error Correction Models (VECM)**.
+
+---
+
+## Theoretical Foundations
+
+### 1. Vector Autoregressive (VAR) Models
+A VAR model of order $p$, denoted VAR($p$), describes the evolution of a set of $k$ endogenous variables as a linear function of their past values:
+$$ \mathbf{Y}_t = \mathbf{c} + \mathbf{A}_1 \mathbf{Y}_{t-1} + \mathbf{A}_2 \mathbf{Y}_{t-2} + \dots + \mathbf{A}_p \mathbf{Y}_{t-p} + \boldsymbol{\epsilon}_t $$
+where:
+- $\mathbf{Y}_t = (Y_{1,t}, Y_{2,t}, \dots, Y_{k,t})^T$ is a $k \times 1$ vector of time series variables.
+- $\mathbf{c}$ is a $k \times 1$ vector of constants.
+- $\mathbf{A}_i$ are $k \times k$ coefficient matrices.
+- $\boldsymbol{\epsilon}_t \sim \text{i.i.d. } \mathcal{N}(\mathbf{0}, \mathbf{\Sigma})$ is a $k \times 1$ vector of white noise error terms.
+
+### 2. Cointegration and Vector Error Correction Models (VECM)
+If variables in $\mathbf{Y}_t$ are non-stationary (e.g., $I(1)$) but a linear combination of them is stationary ($I(0)$), the variables are said to be **cointegrated**. 
+
+Any VAR($p$) model can be reparameterized into a VECM to distinguish between short-run dynamics and long-run equilibrium relationships:
+$$ \Delta \mathbf{Y}_t = \mathbf{c} + \mathbf{\Pi} \mathbf{Y}_{t-1} + \sum_{i=1}^{p-1} \mathbf{\Gamma}_i \Delta \mathbf{Y}_{t-i} + \boldsymbol{\epsilon}_t $$
+where:
+- $\Delta \mathbf{Y}_t = \mathbf{Y}_t - \mathbf{Y}_{t-1}$ is the first difference.
+- $\mathbf{\Pi} = \sum_{j=1}^p \mathbf{A}_j - \mathbf{I}_k$ represents the long-run impact (or error correction) matrix.
+- $\mathbf{\Gamma}_i = -\sum_{j=i+1}^p \mathbf{A}_j$ captures short-run transition dynamics.
+
+If cointegration exists, the rank $r$ of $\mathbf{\Pi}$ is such that $0 < r < k$. In this case, we factorize the matrix as:
+$$ \mathbf{\Pi} = \boldsymbol{\alpha} \boldsymbol{\beta}^T $$
+where:
+- $\boldsymbol{\beta}$ ($k \times r$) contains the $r$ linearly independent cointegrating vectors, such that $\boldsymbol{\beta}^T \mathbf{Y}_{t-1}$ is stationary.
+- $\boldsymbol{\alpha}$ ($k \times r$) represents the speed of adjustment coefficients showing how fast the variables return to the long-run equilibrium.
+
+#### Johansen Cointegration Test
+Johansen's methodology estimates $\mathbf{\Pi}$ and tests its rank using the trace statistic:
+$$ \lambda_{\text{trace}}(r) = -T \sum_{i=r+1}^k \ln(1 - \hat{\lambda}_i) $$
+where $\hat{\lambda}_i$ are the ordered eigenvalues of $\mathbf{\Pi}$. The null hypothesis is that there are at most $r$ cointegrating relationships.
+
+### 3. Granger Causality
+A variable $X_t$ Granger-causes $Y_t$ if incorporating past values of $X_t$ yields statistically superior forecasts of $Y_t$ compared to using only past values of $Y_t$. 
+
+In a bivariate VAR($p$) setup, we compare:
+- **Unrestricted Model:** $Y_t = c_1 + \sum_{i=1}^p \alpha_i Y_{t-i} + \sum_{i=1}^p \beta_i X_{t-i} + u_{t}$
+- **Restricted Model:** $Y_t = c_0 + \sum_{i=1}^p \alpha_i Y_{t-i} + v_t$
+
+The null hypothesis of no Granger causality is $H_0: \beta_1 = \beta_2 = \dots = \beta_p = 0$. We evaluate this via an $F$-test:
+$$ F = \frac{(SSR_{\text{restricted}} - SSR_{\text{unrestricted}}) / p}{SSR_{\text{unrestricted}} / (T - 2p - 1)} \sim F(p, T - 2p - 1) $$
+
+### 4. Impulse Response Functions (IRFs)
+IRFs trace the effect of a one-time shock in the innovations of one variable on the current and future values of all variables in the VAR system. By writing the VAR as an infinite Vector Moving Average (VMA) process:
+$$ \mathbf{Y}_t = \boldsymbol{\mu} + \sum_{j=0}^\infty \mathbf{\Psi}_j \boldsymbol{\epsilon}_{t-j} $$
+the coefficients $\mathbf{\Psi}_j$ represent the responses to raw shocks. To address contemporaneous correlation, we apply Cholesky decomposition to the covariance matrix $\mathbf{\Sigma} = \mathbf{P} \mathbf{P}^T$, generating orthogonalized shocks $\mathbf{u}_t = \mathbf{P}^{-1} \boldsymbol{\epsilon}_t$ and orthogonalized impulse responses:
+$$ \mathbf{\Theta}_j = \mathbf{\Psi}_j \mathbf{P} $$
+
+---
+
+## Step-by-Step VECM Factorization Example
+
+Suppose we have a bivariate VAR(1) system:
+$$ \mathbf{Y}_t = \mathbf{A}_1 \mathbf{Y}_{t-1} + \boldsymbol{\epsilon}_t \implies \begin{pmatrix} Y_{1,t} \\ Y_{2,t} \end{pmatrix} = \begin{pmatrix} 0.8 & 0.2 \\ 0.2 & 0.8 \end{pmatrix} \begin{pmatrix} Y_{1,t-1} \\ Y_{2,t-1} \end{pmatrix} + \begin{pmatrix} \epsilon_{1,t} \\ \epsilon_{2,t} \end{pmatrix} $$
+
+1.  **Calculate the Long-Run Impact Matrix $\mathbf{\Pi}$:**
+    $$ \mathbf{\Pi} = \mathbf{A}_1 - \mathbf{I} = \begin{pmatrix} 0.8 & 0.2 \\ 0.2 & 0.8 \end{pmatrix} - \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} -0.2 & 0.2 \\ 0.2 & -0.2 \end{pmatrix} $$
+
+2.  **Determine Rank and Factorize:**
+    The determinant of $\mathbf{\Pi}$ is:
+    $$ \det(\mathbf{\Pi}) = (-0.2)(-0.2) - (0.2)(0.2) = 0.04 - 0.04 = 0 $$
+    The matrix is singular, indicating a reduced rank $r = 1$. We can factorize $\mathbf{\Pi} = \boldsymbol{\alpha} \boldsymbol{\beta}^T$ as:
+    $$ \begin{pmatrix} -0.2 & 0.2 \\ 0.2 & -0.2 \end{pmatrix} = \begin{pmatrix} -0.2 \\ 0.2 \end{pmatrix} \begin{pmatrix} 1 & -1 \end{pmatrix} $$
+    - **Cointegrating Vector $\boldsymbol{\beta}$:** $\boldsymbol{\beta} = (1, -1)^T$. The long-run equilibrium relationship is $Y_{1,t-1} - Y_{2,t-1} = 0$, which is stationary.
+    - **Speed of Adjustment $\boldsymbol{\alpha}$:** $\boldsymbol{\alpha} = (-0.2, 0.2)^T$. If a positive shock pushes $Y_1$ above its long-run relation ($Y_{1,t-1} - Y_{2,t-1} > 0$), $Y_1$ adjusts downward ($\alpha_1 = -0.2$) and $Y_2$ adjusts upward ($\alpha_2 = 0.2$) in the next step to restore equilibrium.
+
+---
+
+## Practical Implementation
+
+Here we simulate a bivariate cointegrated process, perform Johansen cointegration tests, fit VECM, and plot IRFs.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(vars)
+library(urca)
+set.seed(123)
+
+n <- 200
+# Simulate cointegrated system: 
+# Y2 is random walk. Y1 is cointegrated with Y2
+Y2 <- cumsum(rnorm(n, 0, 1))
+Y1 <- Y2 + rnorm(n, 0, 0.5) # Stationary relationship: Y1 - Y2 = e ~ N(0, 0.25)
+data_mat <- cbind(Y1, Y2)
+
+# 1. Johansen Cointegration Test
+jo_test <- ca.jo(data_mat, type = "trace", ecdet = "none", K = 2)
+summary(jo_test)
+
+# 2. Fit Vector Error Correction Model (VECM) 
+# We use the cajorls function to fit VECM under 1 cointegrating relation
+vecm_fit <- cajorls(jo_test, r = 1)
+print(vecm_fit)
+
+# 3. Convert VECM back to VAR in levels for Granger Causality and IRFs
+var_fit <- vec2var(jo_test, r = 1)
+
+# Granger Causality Test (Does Y2 Granger-cause Y1?)
+causality_test <- causality(var_fit, cause = "Y2")
+print(causality_test)
+
+# 4. Orthogonalized Impulse Response Function (IRF)
+irf_res <- irf(var_fit, impulse = "Y2", response = "Y1", n.ahead = 10, ortho = TRUE)
+plot(irf_res)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from statsmodels.tsa.vector_ar.vecm import coint_johansen, VECM
+from statsmodels.tsa.vector_ar.var_model import VAR
+
+np.random.seed(123)
+n = 200
+
+# Simulate cointegrated system
+Y2 = np.cumsum(np.random.normal(0, 1, n))
+Y1 = Y2 + np.random.normal(0, 0.5, n)
+df = pd.DataFrame({'Y1': Y1, 'Y2': Y2})
+
+# 1. Johansen Cointegration Test
+# det_order = 0 (constant term), k_ar_diff = 1 (equivalent to VAR lag 2)
+jo_res = coint_johansen(df, det_order=0, k_ar_diff=1)
+print("Trace Statistic:")
+print(jo_res.lr1)
+print("Critical Values (90%, 95%, 99%):")
+print(jo_res.cvt)
+
+# 2. Fit Vector Error Correction Model (VECM)
+vecm_model = VECM(df, k_ar_diff=1, coint_rank=1, deterministic='c')
+vecm_fit = vecm_model.fit()
+print(vecm_fit.summary())
+
+# 3. Fit VAR in levels to test Granger Causality and plot IRF
+var_model = VAR(df)
+var_fit = var_model.fit(2)
+
+# Granger Causality Test (Does Y2 Granger-cause Y1?)
+granger_test = var_fit.test_causality(caused='Y1', causing='Y2', kind='f')
+print(granger_test.summary())
+
+# 4. Orthogonalized Impulse Response Function (IRF)
+irf_res = var_fit.irf(periods=10)
+irf_res.plot(orth=True, impulse='Y2', response='Y1')
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.
+- Johansen, S. (1995). *Likelihood-Based Inference in Cointegrated Vector Autoregressive Models*. Oxford University Press.
+- Lütkepohl, H. (2005). *New Introduction to Multiple Time Series Analysis*. Springer.

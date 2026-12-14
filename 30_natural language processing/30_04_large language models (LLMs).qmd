@@ -1,0 +1,132 @@
+# Large Language Models (LLMs)
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Intuition and Mathematical Foundations
+
+**Large Language Models (LLMs)** are deep neural networks—typically based on the Transformer architecture—trained on massive textual datasets. They are capable of understanding and generating human-like text by predicting subsequent tokens.
+
+### Causal Language Modeling (CLM) Loss
+
+Most modern LLMs (like the GPT series) are *autoregressive* models. Given a sequence of preceding tokens $x_1, x_2, \dots, x_{t-1}$, the model aims to maximize the probability of the next token $x_t$. The joint probability of a sequence of $T$ tokens is modeled by the chain rule of probability:
+$$ P(x_1, x_2, \dots, x_T) = \prod_{t=1}^T P(x_t | x_1, x_2, \dots, x_{t-1}; \theta) $$
+where $\theta$ represents the learned parameters of the network.
+
+During pre-training, the model is optimized using **Causal Language Modeling (CLM)**, where a unidirectional attention mask prevents the representation at position $t$ from attending to subsequent tokens $t' > t$. Given a dataset $D$ of sequences, the model parameters $\theta$ are trained to minimize the cross-entropy loss:
+$$ \mathcal{L}_{\text{CLM}}(\theta) = -\frac{1}{|D|} \sum_{x \in D} \frac{1}{T_x} \sum_{t=1}^{T_x} \log P(x_t | x_{<t}; \theta) $$
+At each position $t-1$, the probability of the next token $x_t$ being vocabulary token $v \in V$ is calculated via the softmax layer over the hidden state output $\mathbf{h}_{t-1} \in \mathbb{R}^{d_{\text{model}}}$:
+$$ P(x_t = v | x_{<t}; \theta) = \frac{\exp(\mathbf{u}_v^\top \mathbf{h}_{t-1})}{\sum_{v' \in V} \exp(\mathbf{u}_{v'}^\top \mathbf{h}_{t-1})} $$
+where $\mathbf{u}_v$ represents the vocabulary vector (embedding weight) of token $v$ in the language modeling head.
+
+### Alignment via Reinforcement Learning from Human Feedback (RLHF)
+
+Pre-trained models can generate fluent text but may output harmful, untruthful, or unhelpful content. To align models with human values, a three-step **RLHF** pipeline is used:
+
+1. **Supervised Fine-Tuning (SFT)**: The pre-trained model is fine-tuned on high-quality demonstration datasets (prompts and desired responses) to yield the policy $\pi^{\text{SFT}}(y|x)$.
+2. **Reward Model (RM) Training**: A reward model $r_\psi(x, y)$ is trained to score how well a completion $y$ fits prompt $x$. Humans rank multiple model completions, forming pairs of preferred response $y_w$ and dispreferred response $y_l$. The RM parameters $\psi$ are trained using a binary cross-entropy loss:
+   $$ \mathcal{L}_{\text{RM}}(\psi) = -\mathbb{E}_{(x, y_w, y_l) \sim D_{\text{pref}}} \left[ \log \sigma\left(r_\psi(x, y_w) - r_\psi(x, y_l)\right) \right] $$
+3. **Reinforcement Learning Fine-Tuning**: The SFT policy is copied to initialize the active policy $\pi_\theta(y|x)$. It is trained using Proximal Policy Optimization (PPO) to maximize the expected reward while keeping the policy close to the initial SFT policy via a Kullback-Leibler (KL) divergence penalty:
+   $$ \text{Objective}(\theta) = \mathbb{E}_{x \sim D, y \sim \pi_\theta(y|x)} \left[ r_\psi(x, y) - \beta D_{\text{KL}}\left(\pi_\theta(y|x) \parallel \pi^{\text{SFT}}(y|x)\right) \right] $$
+   where $D_{\text{KL}}(\pi_\theta(y|x) \parallel \pi^{\text{SFT}}(y|x)) = \log \frac{\pi_\theta(y|x)}{\pi^{\text{SFT}}(y|x)}$ is the token-level KL divergence, and $\beta > 0$ controls the strength of the constraint.
+
+**Manual Step-by-Step Penalty Calculation**:
+Let us calculate the KL-penalized reward for a single prompt $x$ and completion $y$.
+- Suppose the reward model scores the output as $r_\psi(x, y) = 1.8$.
+- Let the active policy probability be $\pi_\theta(y|x) = 0.8$, and the baseline SFT policy probability be $\pi^{\text{SFT}}(y|x) = 0.4$.
+- Let the penalty multiplier be $\beta = 0.5$.
+
+1. **Calculate the Policy Ratio**:
+   $$ \text{Ratio} = \frac{\pi_\theta(y|x)}{\pi^{\text{SFT}}(y|x)} = \frac{0.8}{0.4} = 2.0 $$
+2. **Calculate the KL Divergence Term**:
+   $$ \log \frac{\pi_\theta(y|x)}{\pi^{\text{SFT}}(y|x)} = \log(2.0) \approx 0.6931 $$
+3. **Calculate the Penalized Reward**:
+   $$ R_{\text{penalized}} = r_\psi(x, y) - \beta \log \frac{\pi_\theta(y|x)}{\pi^{\text{SFT}}(y|x)} = 1.8 - 0.5 \times 0.6931 = 1.8 - 0.3466 = 1.4534 $$
+   *Note*: Since the active policy has diverged from the baseline SFT policy by putting higher probability on $y$, a penalty of $0.3466$ is subtracted from the raw reward, resulting in a lower final objective score of $1.4534$. This restricts the policy from collapsing into high-reward but low-entropy non-fluent states.
+
+## Implementation: Text Generation Simulation
+
+Since training a full LLM is computationally unfeasible here, we will demonstrate the concept of autoregressive text generation using a simple Markov Chain model. A Markov Chain predicts the next state based entirely on the current state, acting as a rudimentary $N$-gram language model.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Simple Markov Chain text generator (Bigram model)
+
+corpus <- c("the cat sat on the mat", "the dog played in the garden", "the cat played with the dog")
+
+# Tokenize and create bigrams
+words <- unlist(strsplit(corpus, " "))
+bigrams <- list()
+
+for (i in 1:(length(words) - 1)) {
+  w1 <- words[i]
+  w2 <- words[i+1]
+  if (is.null(bigrams[[w1]])) {
+    bigrams[[w1]] <- c()
+  }
+  bigrams[[w1]] <- c(bigrams[[w1]], w2)
+}
+
+# Generate text
+set.seed(42)
+current_word <- "the"
+generated_text <- c(current_word)
+
+for (i in 1:6) {
+  next_words <- bigrams[[current_word]]
+  if (is.null(next_words)) break
+  current_word <- sample(next_words, 1)
+  generated_text <- c(generated_text, current_word)
+}
+
+print(paste("Generated Text:", paste(generated_text, collapse = " ")))
+```
+
+## Python
+
+```{python}
+import random
+from collections import defaultdict
+
+corpus = [
+    "the cat sat on the mat", 
+    "the dog played in the garden", 
+    "the cat played with the dog"
+]
+
+# Tokenize and create bigrams
+words = " ".join(corpus).split()
+bigrams = defaultdict(list)
+
+for i in range(len(words) - 1):
+    w1, w2 = words[i], words[i+1]
+    bigrams[w1].append(w2)
+
+# Generate text
+random.seed(42)
+current_word = "the"
+generated_text = [current_word]
+
+for _ in range(6):
+    next_words = bigrams.get(current_word)
+    if not next_words:
+        break
+    current_word = random.choice(next_words)
+    generated_text.append(current_word)
+
+print(f"Generated Text: {' '.join(generated_text)}")
+```
+
+:::
+
+## References
+
+- Daniel Jurafsky, James H. Martin. *Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition with Language Models (Third Edition draft)*.

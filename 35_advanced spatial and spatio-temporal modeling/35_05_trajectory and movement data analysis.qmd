@@ -1,0 +1,420 @@
+# Trajectory and Movement Data Analysis
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+With the widespread availability of GPS loggers, animal telemetry tags, and mobile location sensors, movement ecology and mobility analytics rely on **trajectory data**—chronologically ordered space–time paths traced by moving entities such as wildlife, vessels, vehicles, or storm systems. Analyzing trajectories turns raw coordinate–timestamp sequences into geometric movement descriptors (speed, heading, turning angle), path-level summary indices (net squared displacement, straightness), and mechanistic random-walk models that separate undirected diffusion from persistent or goal-directed travel.
+
+---
+
+## Mathematical Foundation
+
+### 1. Discrete Trajectory Representation
+
+A discrete trajectory $Tr$ observed at $N$ consecutive fixes is an ordered sequence of spatial coordinates paired with strictly increasing timestamps:
+
+$$
+Tr = \{(s_1, t_1), (s_2, t_2), \dots, (s_N, t_N)\}
+$$
+
+where $s_i = (x_i, y_i) \in \mathbb{R}^2$ denotes planar spatial coordinates (e.g., projected UTM meters) at time $t_i$, with $t_1 < t_2 < \dots < t_N$. The $N$ fixes define $N - 1$ discrete movement steps connecting $s_i$ to $s_{i+1}$ for $i = 1, \dots, N - 1$.
+
+### 2. Step-Level Movement Metrics
+
+Let the spatial displacement vector for step $i$ be $\Delta s_i = s_{i+1} - s_i = (\Delta x_i, \Delta y_i)$ where $\Delta x_i = x_{i+1} - x_i$ and $\Delta y_i = y_{i+1} - y_i$.
+
+1. **Step Length ($L_i$):** The Euclidean distance traversed between consecutive fixes:
+   $$
+   L_i = \|s_{i+1} - s_i\| = \sqrt{\Delta x_i^2 + \Delta y_i^2}, \qquad i = 1, \dots, N - 1
+   $$
+
+2. **Step Duration ($\Delta t_i$) and Speed ($v_i$):** The elapsed time and average linear speed along segment $i$:
+   $$
+   \Delta t_i = t_{i+1} - t_i, \qquad v_i = \frac{L_i}{\Delta t_i}
+   $$
+
+3. **Absolute Heading ($\theta_i$):** The directional bearing of step $i$ measured counterclockwise from the positive $x$-axis (East $= 0$), obtained via the two-argument arctangent so all four quadrants are uniquely resolved on $(-\pi, \pi]$:
+   $$
+   \theta_i = \operatorname{atan2}(\Delta y_i, \Delta x_i) \in (-\pi, \pi]
+   $$
+
+4. **Wrapped Turning Angle ($\phi_i$):** The directional change from step $i - 1$ to step $i$ ($i = 2, \dots, N - 1$). Taking a naive difference $\theta_i - \theta_{i-1}$ can fall outside $(-\pi, \pi]$ whenever headings cross the $\pm \pi$ Westward branch cut (e.g., turning from $+170^\circ$ to $-170^\circ$ is a $+20^\circ$ turn, not $-340^\circ$). Wrapping onto $(-\pi, \pi]$ guarantees shortest-arc signed angular deflection:
+   $$
+   \phi_i = \operatorname{atan2}\big(\sin(\theta_i - \theta_{i-1}),\; \cos(\theta_i - \theta_{i-1})\big) \in (-\pi, \pi]
+   $$
+   Here $\phi_i \approx 0$ indicates straight persistent movement, $\phi_i > 0$ denotes a counterclockwise (left) turn, $\phi_i < 0$ denotes a clockwise (right) turn, and $|\phi_i| \approx \pi$ reflects sharp reversal.
+
+### 3. Path-Level Displacement and Straightness Metrics
+
+1. **Net Squared Displacement ($\text{NSD}_i$):** The squared Euclidean distance from the initial release or origin location $s_1$ to fix $s_i$:
+   $$
+   \text{NSD}_i = \|s_i - s_1\|^2 = (x_i - x_1)^2 + (y_i - y_1)^2, \qquad i = 1, \dots, N
+   $$
+   Plotting $\text{NSD}_i$ against elapsed time $t_i - t_1$ provides a canonical diagnostic of space-use regimes: a saturating plateau indicates **home-range residency**, monotonic growth indicates **dispersal** or **nomadism**, and a bell-shaped rise-and-return curve characterizes **round-trip migration**.
+
+2. **Straightness / Sinuosity Index ($S$):** The ratio of net beeline displacement between the start and end points to the total cumulative path length (Batschelet, 1981):
+   $$
+   S = \frac{\|s_N - s_1\|}{\sum_{i=1}^{N-1} L_i} \in [0, 1]
+   $$
+   Values near $S = 1$ signify nearly linear, goal-oriented transit, whereas values near $S = 0$ signify highly tortuous foraging or return to the starting area. (Some ecological texts define **sinuosity** via a complementary index combining step length variability and turning concentration, where higher sinuosity corresponds to lower straightness $S$.)
+
+### 4. Correlated Random Walk (CRW) Expected Squared Displacement
+
+A foundational null model for animal and particle trajectories is the **Correlated Random Walk (CRW)**, in which consecutive steps exhibit directional persistence: step lengths $L_k$ are i.i.d. with mean $\mathbb{E}[L]$ and second moment $\mathbb{E}[L^2]$, and wrapped turning angles $\phi_k$ are drawn independently from a symmetric circular distribution centered at $0$ ($\mathbb{E}[\sin\phi] = 0$) with **mean cosine** $c = \mathbb{E}[\cos\phi] \in (-1, 1)$.
+
+After $n$ steps, the cumulative displacement vector is $\mathbf{R}_n = \sum_{k=1}^n L_k (\cos\theta_k, \sin\theta_k)^T$. Expanding $\|\mathbf{R}_n\|^2$ and noting that $\mathbb{E}[\cos(\theta_k - \theta_j)] = c^{|k - j|}$ yields the exact **Kareiva–Shigesada (1983) expected squared displacement**:
+
+$$
+\mathbb{E}[R_n^2] = n\,\mathbb{E}[L^2] + 2\,(\mathbb{E}[L])^2 \left[\frac{n c}{1 - c} - \frac{c(1 - c^n)}{(1 - c)^2}\right]
+$$
+
+This equation cleanly spans three physical movement regimes:
+- **Uncorrelated Simple Random Walk ($c = 0$):** Directional persistence vanishes, giving purely diffusive linear scaling $\mathbb{E}[R_n^2] = n\,\mathbb{E}[L^2]$.
+- **Persistent CRW ($0 < c < 1$):** Short-term super-diffusive curvature transitions for large $n$ into enhanced linear diffusion $\mathbb{E}[R_n^2] \approx n\left(\mathbb{E}[L^2] + 2(\mathbb{E}[L])^2 \frac{c}{1 - c}\right)$.
+- **Ballistic Motion ($c \to 1^-$):** Turning vanishes and $\mathbb{E}[R_n^2] \to n^2(\mathbb{E}[L])^2$.
+
+In behavioral state modeling (such as Hidden Markov Models), observed trajectories are segmented into latent states by fitting joint distributions to $(L_i, \phi_i)$—identifying **foraging/encamped** states (short steps, wide turning angles, $c \approx 0$) versus **traveling/transit** states (long steps, concentrated near-zero turning angles, $c \to 1$) and comparing empirical $\text{NSD}_i$ against the CRW expectation to detect directed navigation or home-range fidelity.
+
+---
+
+## Step-by-Step Manual Calculation
+
+Consider a $N = 4$-point trajectory with coordinates and timestamps $(x_i, y_i, t_i)$:
+
+$$
+Tr = \{(0, 0, 0),\; (3, 4, 2),\; (7, 7, 5),\; (12, 7, 6)\}
+$$
+
+We evaluate all step lengths $L_i$, durations $\Delta t_i$, speeds $v_i$, headings $\theta_i$, wrapped turning angles $\phi_i$, net squared displacements $\text{NSD}_i$, and the straightness index $S$ completely by hand.
+
+### Step 1: Compute Step Lengths, Durations, Speeds, and Absolute Headings
+
+1. **Step 1 ($s_1 = (0,0), t_1=0 \;\to\; s_2 = (3,4), t_2=2$):**
+   - $\Delta x_1 = 3 - 0 = 3$, $\quad \Delta y_1 = 4 - 0 = 4$
+   - $L_1 = \sqrt{3^2 + 4^2} = \sqrt{25} = 5$ *(3–4–5 Pythagorean triple)*
+   - $\Delta t_1 = 2 - 0 = 2$
+   - $v_1 = \frac{5}{2} = 2.5000$
+   - $\theta_1 = \operatorname{atan2}(4, 3) \approx 0.9273\text{ rad } (53.1301^\circ)$
+
+2. **Step 2 ($s_2 = (3,4), t_2=2 \;\to\; s_3 = (7,7), t_3=5$):**
+   - $\Delta x_2 = 7 - 3 = 4$, $\quad \Delta y_2 = 7 - 4 = 3$
+   - $L_2 = \sqrt{4^2 + 3^2} = \sqrt{25} = 5$ *(4–3–5 Pythagorean triple)*
+   - $\Delta t_2 = 5 - 2 = 3$
+   - $v_2 = \frac{5}{3} \approx 1.6667$
+   - $\theta_2 = \operatorname{atan2}(3, 4) \approx 0.6435\text{ rad } (36.8699^\circ)$
+
+3. **Step 3 ($s_3 = (7,7), t_3=5 \;\to\; s_4 = (12,7), t_4=6$):**
+   - $\Delta x_3 = 12 - 7 = 5$, $\quad \Delta y_3 = 7 - 7 = 0$
+   - $L_3 = \sqrt{5^2 + 0^2} = \sqrt{25} = 5$ *(5–0–5 segment)*
+   - $\Delta t_3 = 6 - 5 = 1$
+   - $v_3 = \frac{5}{1} = 5.0000$
+   - $\theta_3 = \operatorname{atan2}(0, 5) = 0.0000\text{ rad } (0.0000^\circ)$
+
+### Step 2: Compute Wrapped Turning Angles
+
+- **Step 1 ($\phi_1$):** Undefined (`NA`), as there is no prior step before $i = 1$.
+- **Step 2 ($\phi_2$, turn at $s_2$):**
+  $$
+  \Delta\theta_2 = \theta_2 - \theta_1 \approx 0.6435 - 0.9273 = -0.2838\text{ rad}
+  $$
+  Using exact rational sine and cosine from the unit step vectors $\left(\frac{3}{5}, \frac{4}{5}\right)$ and $\left(\frac{4}{5}, \frac{3}{5}\right)$:
+  $$
+  \sin(\theta_2 - \theta_1) = \frac{3 \cdot 3 - 4 \cdot 4}{5 \cdot 5} = -\frac{7}{25} = -0.28, \qquad
+  \cos(\theta_2 - \theta_1) = \frac{3 \cdot 4 + 4 \cdot 3}{5 \cdot 5} = \frac{24}{25} = 0.96
+  $$
+  $$
+  \phi_2 = \operatorname{atan2}(-0.28, 0.96) \approx -0.2838\text{ rad } (-16.2602^\circ)
+  $$
+  The negative value indicates a gentle clockwise (rightward) turn.
+- **Step 3 ($\phi_3$, turn at $s_3$):**
+  $$
+  \Delta\theta_3 = \theta_3 - \theta_2 = 0 - \operatorname{atan2}(3, 4) \approx -0.6435\text{ rad}
+  $$
+  With $\sin(-0.6435) = -0.6$ and $\cos(-0.6435) = 0.8$:
+  $$
+  \phi_3 = \operatorname{atan2}(-0.6, 0.8) \approx -0.6435\text{ rad } (-36.8699^\circ)
+  $$
+  Another clockwise turn aligning the trajectory directly East.
+
+### Step 3: Compute Net Squared Displacement ($\text{NSD}_i$) and Straightness Index ($S$)
+
+Evaluating $\text{NSD}_i = (x_i - 0)^2 + (y_i - 0)^2$ at each fix $i = 1, 2, 3, 4$:
+
+- $\text{NSD}_1 = (0 - 0)^2 + (0 - 0)^2 = 0$
+- $\text{NSD}_2 = (3 - 0)^2 + (4 - 0)^2 = 9 + 16 = 25$
+- $\text{NSD}_3 = (7 - 0)^2 + (7 - 0)^2 = 49 + 49 = 98$
+- $\text{NSD}_4 = (12 - 0)^2 + (7 - 0)^2 = 144 + 49 = 193$
+
+From these values, the total distance traveled, net displacement, and straightness index are:
+
+$$
+\sum_{i=1}^3 L_i = 5 + 5 + 5 = 15, \qquad \|s_4 - s_1\| = \sqrt{\text{NSD}_4} = \sqrt{193} \approx 13.8924
+$$
+
+$$
+S = \frac{\|s_4 - s_1\|}{\sum_{i=1}^3 L_i} = \frac{\sqrt{193}}{15} \approx 0.9262
+$$
+
+| Step $i$ | Segment | $L_i$ | $\Delta t_i$ | $v_i$ | $\theta_i$ (rad / deg) | $\phi_i$ (rad / deg) | End $\text{NSD}_{i+1}$ |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| $1$ | $(0,0) \to (3,4)$ | $5$ | $2$ | $2.5000$ | $0.9273$ ($53.1301^\circ$) | — | $25$ |
+| $2$ | $(3,4) \to (7,7)$ | $5$ | $3$ | $1.6667$ | $0.6435$ ($36.8699^\circ$) | $-0.2838$ ($-16.2602^\circ$) | $98$ |
+| $3$ | $(7,7) \to (12,7)$ | $5$ | $1$ | $5.0000$ | $0.0000$ ($0.0000^\circ$) | $-0.6435$ ($-36.8699^\circ$) | $193$ |
+
+Because $S \approx 0.9262$ is close to $1$, the trajectory represents highly directed, near-linear travel toward the East-Northeast.
+
+---
+
+## Practical Implementation
+
+The code tabs below reproduce every metric from the 4-point manual calculation and simulate a 1,000-replicate Correlated Random Walk (with Gamma step lengths and Wrapped Normal turning angles) to verify the Kareiva–Shigesada theoretical $\mathbb{E}[R_k^2]$ curve against an uncorrelated Simple Random Walk baseline.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+#| message: false
+#| warning: false
+#| fig-width: 10.5
+#| fig-height: 4.5
+set.seed(123)
+
+# --- 1. Manual 4-Point Trajectory Metrics ---
+tr <- data.frame(
+  Fix = 1:4,
+  x = c(0, 3, 7, 12),
+  y = c(0, 4, 7, 7),
+  t = c(0, 2, 5, 6)
+)
+tr$NSD <- (tr$x - tr$x[1])^2 + (tr$y - tr$y[1])^2
+
+dx <- diff(tr$x)
+dy <- diff(tr$y)
+dt <- diff(tr$t)
+L <- sqrt(dx^2 + dy^2)
+speed <- L / dt
+theta <- atan2(dy, dx)
+
+# Wrapped turning angle onto (-pi, pi]
+dtheta <- diff(theta)
+phi <- c(NA_real_, atan2(sin(dtheta), cos(dtheta)))
+
+step_df <- data.frame(
+  Step = seq_along(L),
+  Length = L,
+  Duration = dt,
+  Speed = round(speed, 4),
+  Heading_Rad = round(theta, 4),
+  Heading_Deg = round(theta * 180 / pi, 4),
+  Turn_Rad = round(phi, 4),
+  Turn_Deg = round(phi * 180 / pi, 4)
+) |>
+  transform(NSD_End = tr$NSD[-1])
+
+total_dist <- sum(L)
+net_disp <- sqrt(tr$NSD[nrow(tr)])
+straightness <- net_disp / total_dist
+
+print(tr)
+print(step_df)
+cat(sprintf(
+  "Total Distance = %.4f | Net Displacement = %.4f | Straightness Index S = %.4f\n\n",
+  total_dist, net_disp, straightness
+))
+
+# --- 2. Correlated Random Walk (CRW) vs. Kareiva-Shigesada Theory ---
+n_sim <- 1000
+n_steps <- 25
+shape_L <- 4
+rate_L <- 4
+sigma_phi <- 0.65
+
+E_L <- shape_L / rate_L
+E_L2 <- E_L^2 + shape_L / (rate_L^2)
+c_cos <- exp(-0.5 * sigma_phi^2) # Exact E[cos(phi)] for Wrapped Normal(0, sigma_phi^2)
+
+nsd_mat <- matrix(0, nrow = n_sim, ncol = n_steps)
+for (sim in seq_len(n_sim)) {
+  step_L <- rgamma(n_steps, shape = shape_L, rate = rate_L)
+  turns <- rnorm(n_steps, mean = 0, sd = sigma_phi)
+  headings <- cumsum(c(runif(1, -pi, pi), turns[-1]))
+  x_path <- cumsum(step_L * cos(headings))
+  y_path <- cumsum(step_L * sin(headings))
+  nsd_mat[sim, ] <- x_path^2 + y_path^2
+}
+
+k_seq <- seq_len(n_steps)
+emp_mean_nsd <- colMeans(nsd_mat)
+ks_theory_nsd <- k_seq * E_L2 +
+  2 * E_L^2 * ((k_seq * c_cos) / (1 - c_cos) - (c_cos * (1 - c_cos^k_seq)) / ((1 - c_cos)^2))
+srw_nsd <- k_seq * E_L2
+
+crw_summary <- data.frame(
+  Step = k_seq,
+  Empirical_CRW = round(emp_mean_nsd, 2),
+  Theory_KS = round(ks_theory_nsd, 2),
+  SRW_Baseline = round(srw_nsd, 2)
+)
+print(crw_summary[c(1, 5, 10, 15, 20, 25), ])
+
+# --- 3. Visualization ---
+op <- par(mfrow = c(1, 2), mar = c(4.2, 4.2, 3.0, 1.2))
+
+plot(tr$x, tr$y, type = "b", pch = 19, lwd = 2.5, col = "#1f6f8b",
+     xlim = c(-1.0, 13.5), ylim = c(-1.5, 9.5),
+     main = sprintf("4-Point Trajectory (S = %.4f)", straightness),
+     xlab = "x", ylab = "y")
+segments(tr$x[1], tr$y[1], tr$x[4], tr$y[4], lty = 2, lwd = 1.8, col = "#c81d25")
+text(tr$x, tr$y, labels = paste0("s", 1:4, " (t=", tr$t, ")"),
+     pos = c(4, 2, 3, 3), cex = 0.85)
+legend("topleft", legend = c("Observed Path (L=15)", "Net Displacement (13.89)"),
+       col = c("#1f6f8b", "#c81d25"), lty = c(1, 2), lwd = c(2.5, 1.8), bty = "n", cex = 0.85)
+
+plot(k_seq, ks_theory_nsd, type = "l", lwd = 2.5, col = "#c81d25",
+     ylim = c(0, max(emp_mean_nsd, ks_theory_nsd) * 1.08),
+     main = "CRW Mean Squared Displacement",
+     xlab = "Step (n)", ylab = expression(E * "[" * R[n]^2 * "] / Mean NSD"))
+points(k_seq, emp_mean_nsd, pch = 19, cex = 0.85, col = "#1f6f8b")
+lines(k_seq, srw_nsd, lty = 2, lwd = 2, col = "gray35")
+legend("topleft",
+       legend = c("Kareiva-Shigesada Theory", "Empirical CRW (n=1000)", "Uncorrelated SRW (c=0)"),
+       col = c("#c81d25", "#1f6f8b", "gray35"),
+       lty = c(1, NA, 2), pch = c(NA, 19, NA), lwd = c(2.5, NA, 2), bty = "n", cex = 0.85)
+
+par(op)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(123)
+
+# --- 1. Manual 4-Point Trajectory Metrics ---
+tr = pd.DataFrame({
+    "Fix": [1, 2, 3, 4],
+    "x": [0.0, 3.0, 7.0, 12.0],
+    "y": [0.0, 4.0, 7.0, 7.0],
+    "t": [0.0, 2.0, 5.0, 6.0],
+})
+tr["NSD"] = (tr["x"] - tr["x"].iloc[0]) ** 2 + (tr["y"] - tr["y"].iloc[0]) ** 2
+
+dx = np.diff(tr["x"])
+dy = np.diff(tr["y"])
+dt = np.diff(tr["t"])
+L = np.hypot(dx, dy)
+speed = L / dt
+theta = np.arctan2(dy, dx)
+
+# Wrapped turning angle onto (-pi, pi]
+dtheta = np.diff(theta)
+phi = np.concatenate([[np.nan], np.arctan2(np.sin(dtheta), np.cos(dtheta))])
+
+step_df = pd.DataFrame({
+    "Step": np.arange(1, len(tr)),
+    "Length": L,
+    "Duration": dt,
+    "Speed": np.round(speed, 4),
+    "Heading_Rad": np.round(theta, 4),
+    "Heading_Deg": np.round(np.degrees(theta), 4),
+    "Turn_Rad": np.round(phi, 4),
+    "Turn_Deg": np.round(np.degrees(phi), 4),
+    "NSD_End": tr["NSD"].iloc[1:].to_numpy(),
+})
+
+total_dist = float(np.sum(L))
+net_disp = float(np.sqrt(tr["NSD"].iloc[-1]))
+straightness = net_disp / total_dist
+
+print(tr.to_string(index=False))
+print()
+print(step_df.to_string(index=False))
+print(
+    f"\nTotal Distance = {total_dist:.4f} | "
+    f"Net Displacement = {net_disp:.4f} | "
+    f"Straightness Index S = {straightness:.4f}\n"
+)
+
+# --- 2. Correlated Random Walk (CRW) vs. Kareiva-Shigesada Theory ---
+n_sim = 1000
+n_steps = 25
+shape_L, scale_L = 4.0, 0.25
+sigma_phi = 0.65
+
+E_L = shape_L * scale_L
+E_L2 = E_L**2 + shape_L * (scale_L**2)
+c_cos = np.exp(-0.5 * sigma_phi**2)
+
+step_L = rng.gamma(shape=shape_L, scale=scale_L, size=(n_sim, n_steps))
+init_headings = rng.uniform(-np.pi, np.pi, size=(n_sim, 1))
+turns = rng.normal(0.0, sigma_phi, size=(n_sim, n_steps - 1))
+headings = np.cumsum(np.hstack([init_headings, turns]), axis=1)
+
+x_paths = np.cumsum(step_L * np.cos(headings), axis=1)
+y_paths = np.cumsum(step_L * np.sin(headings), axis=1)
+emp_mean_nsd = np.mean(x_paths**2 + y_paths**2, axis=0)
+
+k_seq = np.arange(1, n_steps + 1)
+ks_theory_nsd = k_seq * E_L2 + 2.0 * (E_L**2) * (
+    (k_seq * c_cos) / (1.0 - c_cos)
+    - (c_cos * (1.0 - c_cos**k_seq)) / ((1.0 - c_cos) ** 2)
+)
+srw_nsd = k_seq * E_L2
+
+crw_summary = pd.DataFrame({
+    "Step": k_seq,
+    "Empirical_CRW": np.round(emp_mean_nsd, 2),
+    "Theory_KS": np.round(ks_theory_nsd, 2),
+    "SRW_Baseline": np.round(srw_nsd, 2),
+})
+print(crw_summary.iloc[[0, 4, 9, 14, 19, 24]].to_string(index=False))
+
+# --- 3. Visualization ---
+fig, axes = plt.subplots(1, 2, figsize=(12.0, 4.6))
+
+axes[0].plot(tr["x"], tr["y"], "-o", color="#1f6f8b", lw=2.5, ms=7, label="Observed Path (L=15)")
+axes[0].plot([tr["x"].iloc[0], tr["x"].iloc[-1]],
+             [tr["y"].iloc[0], tr["y"].iloc[-1]],
+             "--", color="#c81d25", lw=1.8, label="Net Displacement (13.89)")
+for _, row in tr.iterrows():
+    axes[0].annotate(
+        f"s{int(row['Fix'])} (t={int(row['t'])})",
+        (row["x"], row["y"]),
+        textcoords="offset points",
+        xytext=(6, 6),
+        fontsize=9,
+    )
+axes[0].set_title(f"4-Point Trajectory (S = {straightness:.4f})")
+axes[0].set_xlabel("x")
+axes[0].set_ylabel("y")
+axes[0].set_xlim(-0.8, 13.5)
+axes[0].set_ylim(-0.8, 8.5)
+axes[0].set_aspect("equal")
+axes[0].legend(frameon=False, loc="upper left")
+
+axes[1].plot(k_seq, ks_theory_nsd, "-", color="#c81d25", lw=2.5, label="Kareiva-Shigesada Theory")
+axes[1].scatter(k_seq, emp_mean_nsd, color="#1f6f8b", s=32, zorder=3, label="Empirical CRW (n=1000)")
+axes[1].plot(k_seq, srw_nsd, "--", color="gray", lw=2.0, label="Uncorrelated SRW (c=0)")
+axes[1].set_title("CRW Mean Squared Displacement")
+axes[1].set_xlabel("Step (n)")
+axes[1].set_ylabel(r"$E[R_n^2]$ / Mean NSD")
+axes[1].legend(frameon=False, loc="upper left")
+
+plt.tight_layout()
+plt.show()
+```
+:::
+
+## References
+
+- Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns: Methodology and Applications with R*.
+- Robert Haining. *Spatial Data Analysis: Theory and Practice*.
+- A. Stewart Fotheringham, Chris Brunsdon, Martin Charlton. *Geographically Weighted Regression*.

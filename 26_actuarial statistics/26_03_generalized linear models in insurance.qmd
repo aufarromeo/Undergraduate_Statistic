@@ -1,0 +1,207 @@
+# Generalized Linear Models in Insurance
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+Traditional insurance pricing (ratemaking) historically relied on one-way or two-way actuarial tables to determine risk premiums. However, this approach ignores correlations between different risk factors (covariates) like driver age, vehicle type, and location. Generalized Linear Models (GLMs) revolutionized actuarial science by allowing simultaneous modeling of multiple covariates while accommodating the non-normal nature of insurance data.
+
+In insurance, ratemaking involves breaking the risk into two separate models using GLMs:
+1. **Frequency Model (Poisson GLM)**: Predicts the expected number of claims per exposure unit.
+2. **Severity Model (Gamma GLM)**: Predicts the expected average size of a claim, given a claim occurs.
+
+---
+
+### 1. The Exponential Dispersion Family (EDF)
+
+GLMs extend ordinary linear regression by assuming the response variable $Y$ belongs to the Exponential Dispersion Family. Its probability density (or mass) function can be written as:
+$$ f(y \mid \theta, \phi) = \exp\left( \frac{y\theta - b(\theta)}{a(\phi)} + c(y, \phi) \right) $$
+where $\theta$ is the natural (canonical) parameter, $\phi$ is the dispersion parameter, and $a(\cdot)$, $b(\cdot)$, and $c(\cdot, \cdot)$ are known functions.
+
+#### Mathematical Derivation of Mean and Variance of EDF
+We can derive the mean and variance of $Y$ using properties of the log-likelihood function $\ell(\theta, \phi) = \ln f(y \mid \theta, \phi)$. Under standard regularity conditions:
+$$ \mathbb{E}\left[ \frac{\partial \ell}{\partial \theta} \right] = 0 \quad \text{and} \quad \mathbb{E}\left[ \frac{\partial^2 \ell}{\partial \theta^2} \right] + \mathbb{E}\left[ \left(\frac{\partial \ell}{\partial \theta}\right)^2 \right] = 0 $$
+
+1. **Deriving the Mean ($\mathbb{E}[Y]$)**:
+   Differentiating the log-likelihood with respect to $\theta$:
+   $$ \frac{\partial \ell}{\partial \theta} = \frac{\partial}{\partial \theta} \left[ \frac{y\theta - b(\theta)}{a(\phi)} + c(y, \phi) \right] = \frac{y - b'(\theta)}{a(\phi)} $$
+   Taking expectations:
+   $$ \mathbb{E}\left[ \frac{Y - b'(\theta)}{a(\phi)} \right] = 0 \implies \frac{\mathbb{E}[Y] - b'(\theta)}{a(\phi)} = 0 $$
+   Thus, the expectation of $Y$ is:
+   $$ \mathbb{E}[Y] = \mu = b'(\theta) $$
+
+2. **Deriving the Variance ($\text{Var}(Y)$)**:
+   Differentiating a second time with respect to $\theta$:
+   $$ \frac{\partial^2 \ell}{\partial \theta^2} = -\frac{b''(\theta)}{a(\phi)} $$
+   Using the second regularity condition:
+   $$ \mathbb{E}\left[ -\frac{b''(\theta)}{a(\phi)} \right] + \mathbb{E}\left[ \left( \frac{Y - b'(\theta)}{a(\phi)} \right)^2 \right] = 0 $$
+   $$ -\frac{b''(\theta)}{a(\phi)} + \frac{\text{Var}(Y)}{[a(\phi)]^2} = 0 \implies \text{Var}(Y) = b''(\theta) a(\phi) $$
+   We define $V(\mu) = b''(\theta)$ as the **variance function**, which relates the variance to the mean. Thus:
+   $$ \text{Var}(Y) = V(\mu) a(\phi) $$
+
+---
+
+### 2. Frequency Modeling (Poisson GLM)
+
+For claim counts $N_i$ with exposure $e_i$ (e.g., policy duration in years), we assume $N_i \sim \text{Poisson}(\mu_i)$.
+The Poisson probability mass function is:
+$$ P(N_i = y_i) = \frac{\mu_i^{y_i} e^{-\mu_i}}{y_i!} = \exp\left( y_i \ln\mu_i - \mu_i - \ln(y_i!) \right) $$
+
+Comparing this to the EDF form:
+* $\theta_i = \ln\mu_i$ (canonical link)
+* $b(\theta_i) = e^{\theta_i} = \mu_i$
+* $a(\phi) = 1$ (dispersion is fixed at $\phi = 1$)
+* $c(y_i, \phi) = -\ln(y_i!)$
+
+The mean is $\mathbb{E}[N_i] = b'(\theta_i) = e^{\theta_i} = \mu_i$, and the variance function is $V(\mu_i) = b''(\theta_i) = \mu_i$, satisfying $\text{Var}(N_i) = \mu_i$.
+In regression, we model the rate per exposure $\lambda_i = \mu_i / e_i$ using a log link:
+$$ \ln\left( \frac{\mu_i}{e_i} \right) = X_i\beta \implies \mu_i = e_i \exp(X_i\beta) \implies \ln\mu_i = X_i\beta + \ln(e_i) $$
+where $\ln(e_i)$ acts as a fixed **offset**.
+
+---
+
+### 3. Severity Modeling (Gamma GLM)
+
+For average claim size $Z_i > 0$ given $N_i > 0$, we assume $Z_i \sim \text{Gamma}(\mu_i, \phi)$.
+The Gamma probability density function, parameterized by mean $\mu_i$ and shape parameter $\alpha = 1/\phi$ (with scale parameter $\theta_{\text{scale}} = \mu_i \phi$), is:
+$$ f(z_i \mid \mu_i, \phi) = \frac{1}{\Gamma(1/\phi) (z_i)^{\text{terms}}} \dots \propto \exp\left( \frac{-z_i/\mu_i - \ln\mu_i}{\phi} + c(z_i, \phi) \right) $$
+
+Comparing this to the EDF form:
+* $\theta_i = -1/\mu_i$
+* $b(\theta_i) = -\ln(-\theta_i) = \ln\mu_i$
+* $a(\phi) = \phi$
+* Mean: $\mathbb{E}[Z_i] = b'(\theta_i) = -\frac{1}{\theta_i} = \mu_i$
+* Variance function: $V(\mu_i) = b''(\theta_i) = \frac{1}{\theta_i^2} = \mu_i^2$, satisfying $\text{Var}(Z_i) = \mu_i^2 \phi$.
+
+Actuaries typically use the log link function to ensure positive severity estimates:
+$$ \ln(\mu_i) = X_i\gamma \implies \mu_i = \exp(X_i\gamma) $$
+
+---
+
+### 4. Pure Premium
+
+The **Pure Premium** (or burning cost) is the expected loss per unit of exposure. Under the frequency-severity independence assumption:
+$$ \text{Pure Premium}_i = \mathbb{E}\left[ \frac{N_i}{e_i} \right] \times \mathbb{E}[Z_i] = \hat{\lambda}_i \times \hat{\mu}_i $$
+
+## Implementation and Calculation
+
+We simulate an auto insurance dataset where frequency is driven by the driver's age and severity is driven by the vehicle class, fitting Poisson and Gamma GLMs.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Simulate Dataset
+set.seed(42)
+n_policies <- 5000
+
+# Covariates
+age_group <- sample(c("Young", "Adult", "Senior"), n_policies, replace = TRUE, prob = c(0.2, 0.6, 0.2))
+vehicle_class <- sample(c("Standard", "Luxury"), n_policies, replace = TRUE, prob = c(0.8, 0.2))
+exposure <- runif(n_policies, 0.5, 1.0) # Time on risk
+
+# True parameters for frequency (Log link)
+freq_base <- log(0.15)
+freq_young <- 0.5
+freq_senior <- 0.2
+lambda <- exp(freq_base + ifelse(age_group=="Young", freq_young, ifelse(age_group=="Senior", freq_senior, 0))) * exposure
+
+# Simulate claim counts
+claims <- rpois(n_policies, lambda)
+
+# True parameters for severity (Log link)
+sev_base <- log(5000)
+sev_luxury <- 0.8
+mu_sev <- exp(sev_base + ifelse(vehicle_class=="Luxury", sev_luxury, 0))
+
+# Simulate severity for policies with claims
+severity <- rep(NA, n_policies)
+for(i in 1:n_policies) {
+  if(claims[i] > 0) {
+    # Using shape = 2
+    severity[i] <- sum(rgamma(claims[i], shape = 2, rate = 2 / mu_sev[i])) / claims[i]
+  }
+}
+
+data <- data.frame(age_group, vehicle_class, exposure, claims, severity)
+
+# Fit Frequency Model (Poisson)
+freq_model <- glm(claims ~ age_group + offset(log(exposure)), data = data, family = poisson(link="log"))
+
+# Fit Severity Model (Gamma) - using native R pipe operator |>
+sev_data <- data |> subset(claims > 0)
+sev_model <- glm(severity ~ vehicle_class, data = sev_data, family = Gamma(link="log"))
+
+# Predict Pure Premium for a specific profile (e.g. Young, Standard)
+new_data <- data.frame(age_group="Young", vehicle_class="Standard", exposure=1)
+pred_freq <- predict(freq_model, newdata=new_data, type="response")
+pred_sev <- predict(sev_model, newdata=new_data, type="response")
+
+cat("Predicted Frequency per year:", pred_freq, "\n")
+cat("Predicted Average Severity:", pred_sev, "\n")
+cat("Expected Pure Premium:", pred_freq * pred_sev, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+
+np.random.seed(42)
+n_policies = 5000
+
+# Covariates
+age_group = np.random.choice(["Young", "Adult", "Senior"], n_policies, p=[0.2, 0.6, 0.2])
+vehicle_class = np.random.choice(["Standard", "Luxury"], n_policies, p=[0.8, 0.2])
+exposure = np.random.uniform(0.5, 1.0, n_policies)
+
+# True parameters for frequency
+freq_base = np.log(0.15)
+lambda_val = np.exp(freq_base + np.where(age_group=="Young", 0.5, np.where(age_group=="Senior", 0.2, 0))) * exposure
+claims = np.random.poisson(lambda_val)
+
+# True parameters for severity
+sev_base = np.log(5000)
+mu_sev = np.exp(sev_base + np.where(vehicle_class=="Luxury", 0.8, 0))
+
+severity = np.full(n_policies, np.nan)
+for i in range(n_policies):
+    if claims[i] > 0:
+        # shape=2, scale=mean/shape
+        sev_samples = np.random.gamma(shape=2, scale=mu_sev[i]/2, size=claims[i])
+        severity[i] = np.sum(sev_samples) / claims[i]
+        
+df = pd.DataFrame({'age_group': age_group, 'vehicle_class': vehicle_class, 'exposure': exposure, 'claims': claims, 'severity': severity})
+
+# Fit Frequency Model (Poisson)
+freq_model = smf.glm(formula='claims ~ age_group', data=df, offset=np.log(df['exposure']), family=sm.families.Poisson(link=sm.families.links.Log())).fit()
+
+# Fit Severity Model (Gamma)
+sev_data = df[df['claims'] > 0].copy()
+sev_model = smf.glm(formula='severity ~ vehicle_class', data=sev_data, family=sm.families.Gamma(link=sm.families.links.Log())).fit()
+
+# Predict Pure Premium
+new_data = pd.DataFrame({'age_group': ['Young'], 'vehicle_class': ['Standard'], 'exposure': [1]})
+pred_freq = freq_model.predict(new_data, offset=np.log(new_data['exposure']))[0]
+pred_sev = sev_model.predict(new_data)[0]
+
+print(f"Predicted Frequency per year: {pred_freq:.4f}")
+print(f"Predicted Average Severity: {pred_sev:.4f}")
+print(f"Expected Pure Premium: {pred_freq * pred_sev:.4f}")
+```
+:::
+
+## References
+
+- Mario V. Wüthrich, Michael Merz. *Statistical Foundations of Actuarial Learning and its Applications*.
+- Alan Agresti. *Categorical Data Analysis, Second Edition*.
+- Alvin C. Rencher, G. Bruce Schaalje. *Linear Models in Statistics, Second Edition*.

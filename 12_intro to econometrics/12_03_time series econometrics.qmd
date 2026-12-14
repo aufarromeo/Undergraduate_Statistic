@@ -1,0 +1,171 @@
+# Time Series Econometrics
+
+## Theoretical Intuition
+
+Time series econometrics deals with data collected over time. Unlike cross-sectional data, time series observations are often correlated with their own past values (autocorrelation). Key concepts include:
+1. **Stationarity**: A time series is covariance-stationary if its mean, variance, and autocovariance do not change over time.
+2. **Unit Roots (ADF Test)**: A non-stationary series that can be made stationary by differencing is said to have a unit root. The Augmented Dickey-Fuller (ADF) test is used to test for unit roots.
+3. **Cointegration (Engle-Granger)**: When two or more non-stationary time series (integrated of order 1, $I(1)$) move together such that a linear combination of them is stationary ($I(0)$), they are cointegrated. This represents a long-run equilibrium relationship.
+4. **Error Correction Model (ECM)**: Captures both the short-run dynamics (via differences) and the long-run adjustment back to equilibrium (via the lagged residual from the cointegrating equation).
+
+---
+
+## Mathematical Foundation
+
+### 1. Augmented Dickey-Fuller (ADF) Test
+Consider an $AR(p)$ process. The ADF test regression is formulated as:
+$$ \Delta y_t = \alpha + \beta t + \gamma y_{t-1} + \sum_{j=1}^{p-1} \delta_j \Delta y_{t-j} + \epsilon_t $$
+where:
+- $\Delta y_t = y_t - y_{t-1}$ is the first difference.
+- $\alpha$ is a constant (drift).
+- $\beta t$ is a linear time trend.
+- $\gamma = \rho - 1$, where $\rho$ is the coefficient on $y_{t-1}$ in the level autoregression.
+- $\sum_{j=1}^{p-1} \delta_j \Delta y_{t-j}$ are lagged differences included to eliminate serial correlation in the error term $\epsilon_t$.
+
+The hypotheses are:
+- $H_0: \gamma = 0$ (Unit root present, $y_t$ is non-stationary / $I(1)$).
+- $H_1: \gamma < 0$ (No unit root, $y_t$ is stationary / $I(0)$).
+
+The test statistic is the t-ratio:
+$$ t_{\gamma} = \frac{\hat{\gamma}}{SE(\hat{\gamma})} $$
+This does not follow a standard t-distribution; instead, it is compared against the Dickey-Fuller critical values.
+
+---
+
+### 2. Derivation of the Error Correction Model (ECM)
+We derive the ECM from an Autoregressive Distributed Lag model of order (1,1), denoted as $\text{ARDL}(1,1)$:
+$$ y_t = a_0 + a_1 y_{t-1} + b_0 x_t + b_1 x_{t-1} + \epsilon_t $$
+We subtract $y_{t-1}$ from both sides to form $\Delta y_t$:
+$$ y_t - y_{t-1} = a_0 + (a_1 - 1) y_{t-1} + b_0 x_t + b_1 x_{t-1} + \epsilon_t $$
+Next, add and subtract $b_0 x_{t-1}$ on the right-hand side:
+$$ \Delta y_t = a_0 + (a_1 - 1) y_{t-1} + b_0 (x_t - x_{t-1}) + (b_0 + b_1) x_{t-1} + \epsilon_t $$
+$$ \Delta y_t = b_0 \Delta x_t + a_0 + (a_1 - 1) y_{t-1} + (b_0 + b_1) x_{t-1} + \epsilon_t $$
+Now, collect terms containing the lagged levels $y_{t-1}$ and $x_{t-1}$:
+$$ \Delta y_t = b_0 \Delta x_t - (1 - a_1) \left[ y_{t-1} - \frac{a_0}{1 - a_1} - \frac{b_0 + b_1}{1 - a_1} x_{t-1} \right] + \epsilon_t $$
+
+Let us define:
+- $\lambda = -(1 - a_1)$ as the **speed of adjustment** parameter (stability requires $-1 < \lambda < 0$).
+- $\beta_0 = \frac{a_0}{1 - a_1}$ as the long-run intercept.
+- $\beta_1 = \frac{b_0 + b_1}{1 - a_1}$ as the long-run multiplier (equilibrium slope).
+- $e_{t-1} = y_{t-1} - \beta_0 - \beta_1 x_{t-1}$ as the **Error Correction Term (ECT)**.
+
+Substituting these parameters yields the standard ECM formulation:
+$$ \Delta y_t = b_0 \Delta x_t + \lambda e_{t-1} + \epsilon_t $$
+This clearly shows that:
+1. $b_0 \Delta x_t$ captures the **short-run effect** of changes in $x_t$ on $y_t$.
+2. $\lambda e_{t-1}$ represents the **long-run adjustment** back towards the equilibrium relationship, correcting the deviation (disequilibrium) from the previous period.
+
+---
+
+### 3. Engle-Granger Two-Step Cointegration Test
+1. **Step 1: Long-Run Regression**: Run OLS on $y_t = \beta_0 + \beta_1 x_t + e_t$ and obtain residuals $\hat{e}_t$.
+2. **Step 2: Residual Unit Root Test**: Perform an ADF test on $\hat{e}_t$ (without drift or trend):
+   $$ \Delta \hat{e}_t = \gamma \hat{e}_{t-1} + \sum_{j=1}^{p-1} \delta_j \Delta \hat{e}_{t-j} + u_t $$
+   Compare the test statistic with the Engle-Granger critical values. If $H_0: \gamma = 0$ is rejected, $\hat{e}_t$ is stationary $I(0)$, meaning $y_t$ and $x_t$ are cointegrated.
+
+---
+
+## R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+library(tseries)
+library(urca)
+
+set.seed(42)
+n <- 250
+
+# 1. Generate I(1) cointegrated variables
+v1 <- rnorm(n)
+v2 <- rnorm(n)
+x <- cumsum(v1)                  # Random Walk I(1)
+y <- 1.8 * x + cumsum(v2) * 0.2  # Cointegrated with x, residual is I(1)
+# Note: for perfect cointegration, let's make y have stationary error
+y_coint <- 1.8 * x + rnorm(n, 0, 1)
+
+# 2. Run ADF Unit Root Test
+print("ADF Test for x:")
+print(adf.test(x))
+print("ADF Test for y_coint:")
+print(adf.test(y_coint))
+
+# 3. Engle-Granger Cointegration Test
+# Step 1: Est. long-run relationship
+lr_model <- lm(y_coint ~ x)
+res <- residuals(lr_model)
+# Step 2: ADF test on residuals
+res_adf <- ur.df(res, type = "none", lags = 1)
+print("Engle-Granger Cointegration Test (ADF on Residuals):")
+print(summary(res_adf))
+
+# 4. Fit Error Correction Model (ECM)
+dy <- diff(y_coint)
+dx <- diff(x)
+ect_lag <- res[1:(n-1)]
+
+ecm_model <- lm(dy ~ dx + ect_lag - 1) # No constant if diffs are mean-zero
+print("Error Correction Model (ECM) Estimates:")
+print(summary(ecm_model))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.tsa.stattools import adfuller, coint
+
+set.seed_val = 42
+np.random.seed(set.seed_val)
+n = 250
+
+# 1. Generate I(1) cointegrated variables
+x = np.cumsum(np.random.normal(0, 1, n))
+y_coint = 1.8 * x + np.random.normal(0, 1, n)
+
+# 2. Run ADF Unit Root Test
+adf_x = adfuller(x)
+adf_y = adfuller(y_coint)
+print("ADF Test p-value for x:", adf_x[1])
+print("ADF Test p-value for y_coint:", adf_y[1])
+
+# 3. Engle-Granger Cointegration Test
+score, pvalue, crit_value = coint(y_coint, x)
+print(f"\nEngle-Granger Cointegration Test:")
+print(f"t-statistic: {score:.4f}")
+print(f"p-value: {pvalue:.4f}")
+print(f"Critical values (1%, 5%, 10%): {crit_value}")
+
+# 4. Fit Error Correction Model (ECM)
+# Step 1: Get residuals from long-run regression
+X_lr = sm.add_constant(x)
+lr_model = sm.OLS(y_coint, X_lr).fit()
+res = lr_model.resid
+
+# Step 2: Set up differences and lagged residuals
+dy = np.diff(y_coint)
+dx = np.diff(x)
+ect_lag = res[:-1]
+
+X_ecm = sm.add_constant(np.column_stack((dx, ect_lag)))
+ecm_model = sm.OLS(dy, X_ecm).fit()
+print("\nError Correction Model (ECM) Estimates:")
+print(ecm_model.summary())
+```
+:::
+
+---
+
+## References
+
+- William H. Greene. *Econometric Analysis (Fifth Edition)*.
+- Badi H. Baltagi. *Econometric Analysis of Panel Data (Third Edition)*.

@@ -1,0 +1,191 @@
+# Cluster Sampling
+
+While Stratified Sampling divides the population into groups and takes a random sample *from every group*, **Cluster Sampling** divides the population into groups (clusters), randomly selects a few clusters, and then samples *every element* within those selected clusters.
+
+This is highly cost-effective when the population is geographically dispersed, or when a complete sampling frame of individuals doesn't exist, but a frame of clusters (e.g., city blocks, schools) does.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(survey)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+```
+
+## Single-Stage Cluster Sampling (Equal Cluster Sizes)
+
+Let the population consist of $N$ clusters, each containing exactly $M$ elements. A simple random sample of $n$ clusters is selected. Every element in the selected clusters is measured, so the total sample size is $nM$ elements.
+
+### Estimation of the Mean per Element
+Let $y_{ij}$ be the observed value of the $j$-th element in the $i$-th cluster, and $y_i = \sum_{j=1}^M y_{ij}$ be the total of cluster $i$. The estimator for the population mean per element $\bar{Y}$ is:
+$$\bar{y}_{c} = \frac{1}{nM} \sum_{i \in \mathcal{S}} y_i = \frac{1}{n} \sum_{i \in \mathcal{S}} \bar{y}_i$$
+where $\bar{y}_i = y_i / M$ is the mean of cluster $i$.
+
+The true variance of $\bar{y}_c$ is:
+$$\text{Var}(\bar{y}_c) = \left(1 - f\right) \frac{S_b^2}{n M^2}$$
+where $S_b^2$ is the variance among cluster totals:
+$$S_b^2 = \frac{1}{N-1} \sum_{i=1}^N (y_i - \bar{Y}_{cl})^2$$
+and $\bar{Y}_{cl} = M \bar{Y}$ is the population mean per cluster.
+
+An unbiased variance estimator is:
+$$v(\bar{y}_c) = \left(1 - f\right) \frac{s_b^2}{n M^2}$$
+where $s_b^2$ is the sample variance of cluster totals:
+$$s_b^2 = \frac{1}{n-1} \sum_{i \in \mathcal{S}} (y_i - M \bar{y}_c)^2$$
+
+---
+
+## Variance in Terms of Intra-Class Correlation and the Design Effect
+
+To understand the loss of precision when elements within clusters are correlated, we express the variance using the **Intra-class Correlation Coefficient ($\rho$)**:
+$$\text{Var}(\bar{y}_c) = \frac{S^2}{nM} \left(\frac{NM - 1}{M(N-1)}\right) [1 + (M-1)\rho]$$
+For large $N$, this simplifies to:
+$$\text{Var}(\bar{y}_c) \approx \frac{S^2}{nM} [1 + (M-1)\rho]$$
+where $S^2$ is the variance among all elements in the population.
+
+The **Design Effect (Deff)** (Kish, 1965) represents the ratio of the variance under the cluster design to the variance under an SRS of the same number of elements ($nm$):
+$$Deff = \frac{\text{Var}(\bar{y}_c)}{\text{Var}_{ran}(\bar{y})} \approx 1 + (M-1)\rho$$
+* If $\rho > 0$, the elements within clusters are homogeneous. Cluster sampling is less precise than SRS ($Deff > 1$).
+* If $\rho = 0$, the clusters are as heterogeneous as the general population, and cluster sampling is equivalent to SRS ($Deff = 1$).
+
+---
+
+## Cluster Sampling with Unequal Sizes
+
+In practice, clusters (e.g., households, schools) vary in size. Let $M_i$ be the size of cluster $i$, and $M_0 = \sum_{i=1}^N M_i$ be the total population size.
+
+### 1. Ratio Estimator (Equal Probabilities)
+If we select $n$ clusters with equal probability, the estimator for the mean per element is the ratio:
+$$\bar{y}_{r} = \frac{\sum_{i \in \mathcal{S}} y_i}{\sum_{i \in \mathcal{S}} M_i}$$
+Its approximate variance (using Taylor linearization) is:
+$$\text{Var}(\bar{y}_r) \approx \frac{1 - f}{n \bar{M}^2 (N-1)} \sum_{i=1}^N (y_i - \bar{y}_r M_i)^2$$
+where $\bar{M} = M_0 / N$ is the average cluster size.
+
+### 2. Probability Proportional to Size (PPS) with Replacement
+To avoid the complexity of ratio estimation, we select clusters with probability proportional to their size $z_i = M_i / M_0$.
+The **Hansen-Hurwitz Estimator** for the population total $Y$ is:
+$$\hat{Y}_{pps} = \frac{1}{n} \sum_{i=1}^n \frac{y_i}{z_i}$$
+The estimator for the population mean per element is:
+$$\bar{y}_{pps} = \frac{\hat{Y}_{pps}}{M_0} = \frac{1}{n} \sum_{i=1}^n \bar{y}_i$$
+which is the unweighted mean of the selected cluster means.
+
+The variance and its unbiased sample estimator are:
+$$\text{Var}(\hat{Y}_{pps}) = \frac{1}{n} \sum_{i=1}^N z_i \left( \frac{y_i}{z_i} - Y \right)^2$$
+$$v(\hat{Y}_{pps}) = \frac{1}{n(n-1)} \sum_{i=1}^n \left( \frac{y_i}{z_i} - \hat{Y}_{pps} \right)^2$$
+
+---
+
+## Manual Step-by-Step Calculation
+
+Consider $N = 4$ clusters, each containing $M = 3$ elements. Total population $N M = 12$.
+Suppose we draw $n = 2$ clusters without replacement ($f = 2/4 = 0.5$).
+The sampled clusters and their values are:
+* **Cluster 1**: $\{2, 4, 6\}$ (Total $y_1 = 12$)
+* **Cluster 2**: $\{5, 7, 9\}$ (Total $y_2 = 21$)
+
+1. **Mean per Element**:
+   $$\bar{y}_c = \frac{y_1 + y_2}{n M} = \frac{12 + 21}{2 \times 3} = \frac{33}{6} = 5.5$$
+
+2. **Variance of Cluster Totals**:
+   $$\text{Mean of totals} = \bar{y}_{cl} = \frac{12 + 21}{2} = 16.5$$
+   $$s_b^2 = \frac{(12 - 16.5)^2 + (21 - 16.5)^2}{1} = 20.25 + 20.25 = 40.5$$
+
+3. **Estimated Variance of the Mean**:
+   $$v(\bar{y}_c) = (1 - f) \frac{s_b^2}{n M^2} = (1 - 0.5) \frac{40.5}{2 \times 3^2} = 0.5 \times \frac{40.5}{18} = 0.5 \times 2.25 = 1.125$$
+
+---
+
+## Interchangeable R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+library(survey)
+set.seed(99)
+
+# Define Population: 100 clusters of size 30
+N_clusters <- 100
+M_size <- 30
+
+# Simulate cluster-level effects and individual observations
+cluster_means <- rnorm(N_clusters, mean = 75, sd = 10)
+population <- do.call(rbind, lapply(1:N_clusters, function(id) {
+  data.frame(
+    cluster_id = id,
+    student_id = 1:M_size,
+    score = rnorm(M_size, mean = cluster_means[id], sd = 5)
+  )
+}))
+
+# Single-Stage Cluster Sample: select n = 5 clusters
+sampled_clusters <- sample(1:N_clusters, 5)
+sample_data <- population[population$cluster_id %in% sampled_clusters, ]
+sample_data$N_pop <- N_clusters # Population size for FPC
+
+# Define design object specifying cluster ID
+cluster_design <- svydesign(ids = ~cluster_id, data = sample_data, fpc = ~N_pop)
+
+# Estimate mean
+est_mean <- svymean(~score, cluster_design)
+
+cat("True Population Mean:", mean(population$score), "\n")
+cat("Cluster Sample Mean:", coef(est_mean), " (SE:", SE(est_mean), ")\n")
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+
+np.random.seed(99)
+N_clusters = 100
+M_size = 30
+
+# Simulate population
+cluster_means = np.random.normal(loc=75, scale=10, size=N_clusters)
+data = []
+for cid in range(N_clusters):
+    scores = np.random.normal(loc=cluster_means[cid], scale=5, size=M_size)
+    for sid in range(M_size):
+        data.append({'cluster_id': cid + 1, 'score': scores[sid]})
+df_pop = pd.DataFrame(data)
+
+# Draw cluster sample: n = 5 clusters
+n_sampled = 5
+sampled_cids = np.random.choice(np.arange(1, N_clusters + 1), size=n_sampled, replace=False)
+df_sample = df_pop[df_pop['cluster_id'].isin(sampled_cids)].copy()
+
+# Manual cluster variance calculation
+# Calculate cluster totals
+cluster_totals = df_sample.groupby('cluster_id')['score'].sum()
+mean_totals = cluster_totals.mean()
+s2_b = np.var(cluster_totals, ddof=1)
+
+# FPC terms
+fpc = 1.0 - (n_sampled / N_clusters)
+
+# Estimate Mean and Standard Error
+y_bar_c = df_sample['score'].mean()
+var_y_bar_c = fpc * s2_b / (n_sampled * (M_size**2))
+se_y_bar_c = np.sqrt(var_y_bar_c)
+
+print(f"True Population Mean: {df_pop['score'].mean():.4f}")
+print(f"Cluster Sample Mean: {y_bar_c:.4f} (SE: {se_y_bar_c:.4f})")
+```
+:::
+
+## References
+
+- Cochran, W. G. (1977). *Sampling Techniques* (3rd ed.). John Wiley & Sons.
+- Hansen, M. H., Hurwitz, W. N., & Madow, W. G. (1953). *Sample Survey Methods and Theory* (Vols. I & II). John Wiley & Sons.
+- Kish, L. (1965). *Survey Sampling*. John Wiley & Sons.
+- Latpate, R., Kshirsagar, J., Gupta, V. K., & Chandra, G. (2020). *Advanced Sampling Methods*. Springer.
+

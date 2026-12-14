@@ -1,14 +1,198 @@
-# Data Import 
+# Data Import
 
-## Basic Operation
+Before any analysis can begin, data must be brought into your programming environment. This process is called data import. Data can be stored in various formats, such as CSV (Comma Separated Values), Excel spreadsheets, or SQL databases. In this section, we will focus on reading data from common flat files like CSV and Excel.
 
-### vector
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(tidyverse)
+library(readxl)
+reticulate::use_condaenv('andat')
+```
 
-### ss
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import pandas as pd
+```
 
-## Importing Data
+## Reading CSV Files
 
-### CSV
-### Excel
-### Text
+CSV is the most common format for tabular data due to its simplicity and broad compatibility.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, the `read_csv()` function from the `readr` package (part of the `tidyverse`) is the standard way to read CSV files quickly and safely.
+
+```{r}
+#| eval: false
+# Read a CSV file
+df <- read_csv("path/to/your/data.csv")
+
+# Display the first few rows
+head(df)
+```
+
+## Python
+
+In Python, `pandas` provides the highly optimized `read_csv()` function.
+
+```{python}
+#| eval: false
+import pandas as pd
+
+# Read a CSV file
+df_py = pd.read_csv('path/to/your/data.csv')
+
+# Display the first few rows
+print(df_py.head())
+```
+:::
+
+## Reading Excel Files
+
+Excel files (.xls or .xlsx) are frequently used in business environments. They can contain multiple sheets, which requires specifying which sheet to read.
+
+::: {.panel-tabset group="language"}
+## R
+
+Use the `read_excel()` function from the `readxl` package.
+
+```{r}
+#| eval: false
+library(readxl)
+
+# Read the first sheet of an Excel file
+df_excel <- read_excel("path/to/your/data.xlsx")
+
+# Read a specific sheet by name
+df_sheet <- read_excel("path/to/your/data.xlsx", sheet = "Sheet2")
+```
+
+## Python
+
+In Python, use the `read_excel()` function from `pandas`. You will need to have `openpyxl` installed in your environment to read .xlsx files.
+
+```{python}
+#| eval: false
+# Read the first sheet of an Excel file
+df_excel_py = pd.read_excel('path/to/your/data.xlsx')
+
+# Read a specific sheet by name
+df_sheet_py = pd.read_excel('path/to/your/data.xlsx', sheet_name='Sheet2')
+```
+:::
+
+## Writing Data to Files
+
+After manipulating or cleaning your data, you will often want to save the results to a new file.
+
+::: {.panel-tabset group="language"}
+## R
+
+Use `write_csv()` to export data. It is faster than base R's `write.csv()` and does not write row names by default.
+
+```{r}
+#| eval: false
+# Export a data frame to a CSV file
+write_csv(df, "path/to/save/clean_data.csv")
+```
+
+## Python
+
+Use the `to_csv()` method on the DataFrame. We usually set `index=False` to prevent pandas from writing the row indices as an extra column.
+
+```{python}
+#| eval: false
+# Export a DataFrame to a CSV file
+df_py.to_csv('path/to/save/clean_data.csv', index=False)
+```
+:::
+
+## Handling Missing Values on Import
+
+Real-world datasets often represent missing observations with placeholders (e.g., `-`, `N/A`, `?`, or empty strings). When importing, you must specify these placeholders so the language can parse them as actual missing values (`NA` in R, `NaN` in Python).
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+#| eval: false
+# Treat empty strings, "NA", and "-" as missing values
+df_miss <- read_csv("path/to/data.csv", na = c("", "NA", "-"))
+```
+
+## Python
+
+```{python}
+#| eval: false
+# Treat empty strings, "NA", and "-" as missing values
+df_miss_py = pd.read_csv('path/to/data.csv', na_values=['', 'NA', '-'])
+```
+:::
+
+## Database Connections (SQL)
+
+For large-scale data, reading files directly into memory is not feasible. Data is typically stored in relational databases. We can connect to databases directly and pull query results into DataFrames.
+
+Below, we demonstrate connecting to an in-memory SQLite database, writing a sample table, and querying it.
+
+::: {.panel-tabset group="language"}
+## R
+
+Using the `DBI` and `RSQLite` packages:
+
+```{r}
+#| eval: false
+library(DBI)
+library(RSQLite)
+
+# Create an in-memory SQLite database
+con <- dbConnect(RSQLite::SQLite(), ":memory:")
+
+# Write a sample dataframe to the database
+dbWriteTable(con, "students", data.frame(ID = 1:3, Grade = c("A", "B", "A")))
+
+# Run a query and pull the result
+query_res <- dbGetQuery(con, "SELECT * FROM students WHERE Grade = 'A'")
+print(query_res)
+
+# Close the connection
+dbDisconnect(con)
+```
+
+## Python
+
+Using Python's built-in `sqlite3` module and `pandas`:
+
+```{python}
+#| eval: false
+import sqlite3
+import pandas as pd
+
+# Create an in-memory SQLite database
+conn = sqlite3.connect(':memory:')
+
+# Write a sample DataFrame to the database
+df_db = pd.DataFrame({'ID': [1, 2, 3], 'Grade': ['A', 'B', 'A']})
+df_db.to_sql('students', conn, index=False)
+
+# Run a query and pull the result
+query_res_py = pd.read_sql_query("SELECT * FROM students WHERE Grade = 'A'", conn)
+print(query_res_py)
+
+# Close the connection
+conn.close()
+```
+:::
+
+## References
+
+- Wickham, H., Averick, M., Bryan, J., et al. *Welcome to the Tidyverse*. Journal of Open Source Software, 4(43), 1686. URL: https://tidyverse.org.
+- McKinney, W. *Python for Data Analysis: Data Wrangling with pandas, NumPy, and Jupyter (3rd Edition)*. O'Reilly Media. URL: https://wesmckinney.com/book/.
+- Special Reference: *DBI: R Database Interface*. R Package. URL: https://dbi.r-dbi.org/.
 

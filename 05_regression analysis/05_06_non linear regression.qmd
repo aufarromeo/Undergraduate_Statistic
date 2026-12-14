@@ -1,0 +1,179 @@
+# Non-Linear Regression
+
+Not all relationships in nature are linear. While polynomial regression can model curves, it is still considered a "Linear Model" mathematically because it is linear *in its parameters* ($\beta$). Truly non-linear regression models are non-linear in the parameters (e.g., $Y = \theta_0 e^{\theta_1 X}$).
+
+## Mathematical Derivation of the Gauss-Newton Algorithm
+
+Consider a non-linear regression model of the form:
+$$Y_i = f(\mathbf{x}_i, \boldsymbol{\theta}) + \epsilon_i, \quad i = 1, \dots, n$$
+where $\mathbf{x}_i$ is the vector of predictors for observation $i$, $\boldsymbol{\theta} = (\theta_1, \dots, \theta_p)^T$ is a $p \times 1$ vector of unknown parameters, and $\epsilon_i \overset{iid}{\sim} (0, \sigma^2)$.
+
+We wish to find the estimate $\hat{\boldsymbol{\theta}}$ that minimizes the sum of squared residuals:
+$$S(\boldsymbol{\theta}) = \sum_{i=1}^n [Y_i - f(\mathbf{x}_i, \boldsymbol{\theta})]^2$$
+
+Since $f$ is non-linear in $\boldsymbol{\theta}$, we cannot solve for $\hat{\boldsymbol{\theta}}$ analytically. The Gauss-Newton algorithm is an iterative numerical method that linearizes the function at each step. Let $\boldsymbol{\theta}^{(k)}$ be the estimate of $\boldsymbol{\theta}$ at iteration $k$. We approximate $f(\mathbf{x}_i, \boldsymbol{\theta})$ around $\boldsymbol{\theta}^{(k)}$ using a first-order Taylor series expansion:
+$$f(\mathbf{x}_i, \boldsymbol{\theta}) \approx f(\mathbf{x}_i, \boldsymbol{\theta}^{(k)}) + \sum_{j=1}^p \left. \frac{\partial f(\mathbf{x}_i, \boldsymbol{\theta})}{\partial \theta_j} \right|_{\boldsymbol{\theta} = \boldsymbol{\theta}^{(k)}} (\theta_j - \theta_j^{(k)})$$
+
+In matrix notation, this is:
+$$\mathbf{f}(\boldsymbol{\theta}) \approx \mathbf{f}(\boldsymbol{\theta}^{(k)}) + \mathbf{J}^{(k)} \Delta\boldsymbol{\theta}$$
+where $\Delta\boldsymbol{\theta} = \boldsymbol{\theta} - \boldsymbol{\theta}^{(k)}$ is the parameter update vector, and $\mathbf{J}^{(k)}$ is the $n \times p$ Jacobian matrix evaluated at $\boldsymbol{\theta}^{(k)}$:
+$$J_{ij}^{(k)} = \left. \frac{\partial f(\mathbf{x}_i, \boldsymbol{\theta})}{\partial \theta_j} \right|_{\boldsymbol{\theta} = \boldsymbol{\theta}^{(k)}}$$
+
+The residual vector $\mathbf{r}(\boldsymbol{\theta}) = \mathbf{Y} - \mathbf{f}(\boldsymbol{\theta})$ is approximated by:
+$$\mathbf{r}(\boldsymbol{\theta}) \approx \mathbf{Y} - \mathbf{f}(\boldsymbol{\theta}^{(k)}) - \mathbf{J}^{(k)} \Delta\boldsymbol{\theta} = \mathbf{r}(\boldsymbol{\theta}^{(k)}) - \mathbf{J}^{(k)} \Delta\boldsymbol{\theta}$$
+
+To minimize the sum of squared residuals at iteration $k$, we solve the linear least squares problem for $\Delta\boldsymbol{\theta}$:
+$$\min_{\Delta\boldsymbol{\theta}} \| \mathbf{r}(\boldsymbol{\theta}^{(k)}) - \mathbf{J}^{(k)} \Delta\boldsymbol{\theta} \|^2$$
+
+This is a standard linear least-squares problem where the design matrix is the Jacobian $\mathbf{J}^{(k)}$ and the response is the residual vector $\mathbf{r}(\boldsymbol{\theta}^{(k)})$. The normal equations yield the solution:
+$$\Delta\boldsymbol{\theta} = \left( \mathbf{J}^{(k)T} \mathbf{J}^{(k)} \right)^{-1} \mathbf{J}^{(k)T} \mathbf{r}(\boldsymbol{\theta}^{(k)})$$
+
+Thus, the parameter update rule for the next iteration is:
+$$\boldsymbol{\theta}^{(k+1)} = \boldsymbol{\theta}^{(k)} + \left( \mathbf{J}^{(k)T} \mathbf{J}^{(k)} \right)^{-1} \mathbf{J}^{(k)T} \left[ \mathbf{Y} - \mathbf{f}(\boldsymbol{\theta}^{(k)}) \right]$$
+
+This step is repeated until the change in parameters is negligible ($\|\Delta\boldsymbol{\theta}\| < \text{tolerance}$) or the objective function converges.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+```
+
+## Linearizing Transformations
+
+
+Historically, the standard way to deal with non-linear relationships like exponential growth ($Y = \alpha e^{\beta X}$) was to apply a logarithm to both sides to "linearize" it:
+$$\ln(Y) = \ln(\alpha) + \beta X$$
+This can then be solved using standard OLS where the intercept is $\ln(\alpha)$ and the slope is $\beta$.
+
+## True Non-Linear Least Squares (NLS)
+
+Linearizing transformations distort the error term (making additive errors multiplicative). A more rigorous modern approach is **Non-Linear Least Squares (NLS)** optimization, which fits the non-linear equation directly by using iterative numerical algorithms (like Gauss-Newton) to minimize the sum of squared residuals.
+
+Let's model the exponential decay formula: $Y = a \cdot e^{-b \cdot X}$
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+set.seed(123)
+x <- seq(0, 5, by = 0.2)
+# True parameters: a = 10, b = 0.8
+y_true <- 10 * exp(-0.8 * x)
+y_obs <- y_true + rnorm(length(x), 0, 0.5)
+
+df_nl <- data.frame(X = x, Y = y_obs)
+
+# Fit NLS using built-in nls
+nls_model <- nls(Y ~ a * exp(-b * X), data = df_nl, start = list(a = 1, b = 1))
+summary(nls_model)
+
+# --- Manual Gauss-Newton Optimization ---
+theta <- c(a = 1.0, b = 1.0) # initial guess
+tol <- 1e-6
+max_iter <- 50
+
+cat("\n--- Manual Gauss-Newton Optimization Iterations ---\n")
+for (iter in 1:max_iter) {
+  a_k <- theta[1]
+  b_k <- theta[2]
+  
+  # Predictions and residuals
+  y_pred <- a_k * exp(-b_k * x)
+  r <- y_obs - y_pred
+  
+  # Jacobian matrix: columns are partial derivatives df/da and df/db
+  j_a <- exp(-b_k * x)
+  j_b <- -a_k * x * exp(-b_k * x)
+  J <- cbind(j_a, j_b)
+  
+  # Solve: delta = (J^T J)^-1 J^T r
+  delta_theta <- solve(t(J) %*% J) %*% t(J) %*% r
+  theta <- theta + delta_theta
+  
+  cat(sprintf("Iter %d: a = %.6f, b = %.6f, RSS = %.6f\n", 
+              iter, theta[1], theta[2], sum(r^2)))
+  
+  if (sqrt(sum(delta_theta^2)) < tol) {
+    cat("Converged in", iter, "iterations.\n")
+    break
+  }
+}
+
+# Plotting
+plot(x, y_obs, pch = 16, main = "Non-Linear Fit (Exponential Decay)")
+lines(x, predict(nls_model), col = "red", lwd = 2)
+```
+
+## Python
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+
+np.random.seed(123)
+x_py = np.arange(0, 5.2, 0.2)
+y_true_py = 10 * np.exp(-0.8 * x_py)
+y_obs_py = y_true_py + np.random.normal(0, 0.5, len(x_py))
+
+# Define the non-linear function
+def exp_decay(x, a, b):
+    return a * np.exp(-b * x)
+
+# Use curve_fit (uses Levenberg-Marquardt algorithm by default)
+popt, pcov = curve_fit(exp_decay, x_py, y_obs_py, p0=[1, 1])
+print(f"SciPy curve_fit parameters (a, b): {popt}")
+
+# --- Manual Gauss-Newton Optimization ---
+theta_py = np.array([1.0, 1.0]) # initial guess
+tol_py = 1e-6
+max_iter_py = 50
+
+print("\n--- Manual Gauss-Newton Optimization Iterations ---")
+for iter_idx in range(1, max_iter_py + 1):
+    a_k = theta_py[0]
+    b_k = theta_py[1]
+    
+    # Predictions and residuals
+    y_pred = a_k * np.exp(-b_k * x_py)
+    r = y_obs_py - y_pred
+    
+    # Jacobian matrix: columns are partial derivatives df/da and df/db
+    j_a = np.exp(-b_k * x_py)
+    j_b = -a_k * x_py * np.exp(-b_k * x_py)
+    J = np.column_stack((j_a, j_b))
+    
+    # Solve: delta = (J^T J)^-1 J^T r
+    delta_theta = np.linalg.inv(J.T @ J) @ J.T @ r
+    theta_py = theta_py + delta_theta
+    
+    print(f"Iter {iter_idx}: a = {theta_py[0]:.6f}, b = {theta_py[1]:.6f}, RSS = {np.sum(r**2):.6f}")
+    
+    if np.linalg.norm(delta_theta) < tol_py:
+        print(f"Converged in {iter_idx} iterations.")
+        break
+
+# Plotting
+plt.figure(figsize=(6, 4))
+plt.plot(x_py, y_obs_py, 'ko', label="Data")
+plt.plot(x_py, exp_decay(x_py, *popt), 'r-', lw=2, label="NLS Fit")
+plt.title("Non-Linear Fit (Exponential Decay)")
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Alvin C. Rencher and G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.

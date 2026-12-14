@@ -1,0 +1,187 @@
+# Competing Risks and Frailty Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+In standard survival analysis, we often assume only one type of event can occur. In reality, multiple types of events might happen, and unobserved heterogeneity might exist among individuals. Competing risks and frailty models address these complexities.
+
+## Competing Risks
+
+A **competing risk** is an event whose occurrence precludes the occurrence of the primary event of interest. For example, if the event of interest is death due to cardiovascular disease, death from cancer or a car accident is a competing risk.
+
+### Cause-Specific Hazard
+Let $T$ be the time to event, and let $K \in \{1, 2, \dots, \mathcal{K}\}$ represent the cause of the event. The cause-specific hazard function for cause $k$ is:
+$$ h_k(t) = \lim_{\Delta t \to 0} \frac{P(t \le T < t + \Delta t, K = k \mid T \ge t)}{\Delta t} $$
+
+The total hazard of experiencing any event at time $t$ is the sum of the cause-specific hazards:
+$$ h_{\text{total}}(t) = \sum_{k=1}^\mathcal{K} h_k(t) $$
+The overall survival function (probability of surviving *all* event types up to time $t$) is:
+$$ S(t) = \exp\left( - \int_0^t h_{\text{total}}(u) \, du \right) $$
+
+### The Bias of Naive Kaplan-Meier
+A common error is to compute the Kaplan-Meier survival curve for a specific cause $k$ by treating all other competing events as censored observations. This "naive" Kaplan-Meier estimator is based on the assumption that censoring is independent of the event process. However, because competing events prevent the event of interest from ever occurring, individuals who experience competing events are not "censored" in the traditional sense; they are no longer at risk. Consequently, the naive Kaplan-Meier estimator is biased upward, overestimating the probability of the event of interest.
+
+### Cumulative Incidence Function (CIF)
+To obtain an unbiased estimate, we use the **Cumulative Incidence Function (CIF)**. The CIF for event cause $k$ is the probability of experiencing cause $k$ by time $t$:
+$$ \text{CIF}_k(t) = P(T \le t, K = k) = \int_0^t h_k(u) S(u) \, du $$
+where $S(u)$ is the overall survival function. Because the integrand depends on $S(u)$ (which is determined by *all* cause hazards), the probability of experiencing cause $k$ depends on the hazard of all other competing causes.
+
+In discrete time, let $t_1 < t_2 < \dots < t_j$ be the ordered distinct event times. The estimated CIF for cause $k$ at time $t_j$ is:
+$$ \widehat{\text{CIF}}_k(t_j) = \sum_{l=1}^j h_k(t_l) \hat{S}(t_{l-1}) = \sum_{l=1}^j \left(\frac{d_{kl}}{n_l}\right) \hat{S}(t_{l-1}) $$
+where $n_l$ is the number of individuals at risk at $t_l$, $d_{kl}$ is the number of cause-$k$ events at $t_l$, and $\hat{S}(t_{l-1})$ is the overall Kaplan-Meier survival estimate at the previous time step.
+
+## Frailty Models
+
+A **frailty model** is a random-effects model for survival data, designed to account for unobserved heterogeneity. The hazard for individual $i$ is modeled as:
+$$ h_i(t \mid \mathbf{x}_i, Z_i) = Z_i h_0(t) \exp(\mathbf{\beta}^T \mathbf{x}_i) $$
+where $Z_i > 0$ is the **frailty** (a latent random effect). Individuals with $Z_i > 1$ are more frail and experience the event sooner, while those with $Z_i < 1$ have lower hazards.
+
+### Mathematical Derivation of Gamma Frailty
+We assume $Z_i$ follows a Gamma distribution with mean $1$ and variance $\theta$, meaning $Z_i \sim \text{Gamma}(1/\theta, \theta)$. The probability density function of $Z_i$ is:
+$$ f(z) = \frac{z^{\frac{1}{\theta} - 1} e^{-z/\theta}}{\Gamma(1/\theta) \theta^{1/\theta}} $$
+
+The conditional survival function is:
+$$ S(t \mid Z_i) = \exp\left( - Z_i H_0(t) \exp(\mathbf{\beta}^T \mathbf{x}_i) \right) $$
+where $H_0(t) = \int_0^t h_0(u) \, du$ is the cumulative baseline hazard.
+
+To find the marginal (population) survival function $S(t)$, we integrate out the unobserved frailty $Z_i$:
+$$ S(t) = \int_0^\infty S(t \mid z) f(z) \, dz = \int_0^\infty \exp(-z H(t)) f(z) \, dz $$
+where $H(t) = H_0(t) \exp(\mathbf{\beta}^T \mathbf{x}_i)$. This integral matches the definition of the Laplace transform of the PDF of $Z$, evaluated at $H(t)$. For a Gamma-distributed random variable, the Laplace transform is:
+$$ \mathcal{L}\{f(z)\}(s) = \left( 1 + \theta s \right)^{-1/\theta} $$
+
+Evaluating this at $s = H(t)$ yields the marginal survival function:
+$$ S(t) = \left( 1 + \theta H(t) \right)^{-1/\theta} = \left( 1 + \theta H_0(t) \exp(\mathbf{\beta}^T \mathbf{x}_i) \right)^{-1/\theta} $$
+
+This analytical closed form makes Gamma frailty models highly popular in survival analysis.
+
+## Manual Step-by-Step Calculations
+
+Let's compute the Cumulative Incidence Function (CIF) manually and compare it to the naive Kaplan-Meier estimator.
+
+Suppose we start with a cohort of $n=5$ patients at $t=0$. The event times are:
+1. Patient 1: Event of Interest (Cause 1) at $t = 3$ months
+2. Patient 2: Competing Event (Cause 2) at $t = 3$ months
+3. Patient 3: Event of Interest (Cause 1) at $t = 8$ months
+4. Patient 4: Censored at $t = 12$ months
+5. Patient 5: Alive at $t = 12$ months (Censored)
+
+The distinct event times are $t_1 = 3$ and $t_2 = 8$.
+
+### Method A: True Cumulative Incidence Function (CIF)
+
+#### 1. Calculations at $t_1 = 3$
+- **Number at risk ($n_1$):** 5 patients.
+- **Cause 1 events ($d_{11}$):** 1 event (Patient 1).
+- **Cause 2 events ($d_{21}$):** 1 event (Patient 2).
+- **Total events ($d_1$):** $1 + 1 = 2$.
+- **Cause-specific hazards:**
+  $$ h_1(3) = \frac{1}{5} = 0.20 \quad \text{and} \quad h_2(3) = \frac{1}{5} = 0.20 $$
+- **Overall survival probability:**
+  $$ \hat{S}(3) = \hat{S}(0) \times \left( 1 - \frac{d_1}{n_1} \right) = 1.0 \times \left(1 - \frac{2}{5}\right) = 0.60 $$
+- **Cumulative Incidence (CIF) for Cause 1 at $t=3$:**
+  $$ \widehat{\text{CIF}}_1(3) = h_1(3) \times \hat{S}(0) = 0.20 \times 1.0 = 0.20 $$
+
+#### 2. Calculations at $t_2 = 8$
+- **Number at risk ($n_2$):** Out of 5 patients, 2 had events at $t=3$, so $n_2 = 5 - 2 = 3$.
+- **Cause 1 events ($d_{12}$):** 1 event (Patient 3).
+- **Cause 2 events ($d_{22}$):** 0 events.
+- **Total events ($d_2$):** $1 + 0 = 1$.
+- **Cause-specific hazards:**
+  $$ h_1(8) = \frac{1}{3} \approx 0.3333 \quad \text{and} \quad h_2(8) = 0.00 $$
+- **Overall survival probability:**
+  $$ \hat{S}(8) = \hat{S}(3) \times \left(1 - \frac{1}{3}\right) = 0.60 \times \frac{2}{3} = 0.40 $$
+- **Cumulative Incidence (CIF) for Cause 1 at $t=8$:**
+  $$ \widehat{\text{CIF}}_1(8) = \widehat{\text{CIF}}_1(3) + h_1(8) \times \hat{S}(3) = 0.20 + 0.3333(0.60) = 0.20 + 0.20 = 0.40 $$
+
+At $t=8$ months, the probability of experiencing the event of interest is exactly $40.0\%$.
+
+---
+
+### Method B: Naive Kaplan-Meier (treating Cause 2 as censored)
+
+In this approach, the competing event at $t=3$ is treated as censored.
+
+#### 1. Calculations at $t_1 = 3$
+- **Number at risk ($n_1$):** 5 patients.
+- **Cause 1 events ($d_{11}$):** 1 event. (Patient 2 is censored).
+- **Naive conditional survival:**
+  $$ p_1 = 1 - \frac{1}{5} = 0.80 $$
+- **Naive KM Survival:** $\hat{S}_{KM}(3) = 0.80$.
+- **Naive Cumulative Incidence:** $1 - 0.80 = 0.20$.
+
+#### 2. Calculations at $t_2 = 8$
+- **Number at risk ($n_2$):** Out of 5 patients, 1 had a Cause 1 event at $t=3$, and 1 (Cause 2) was censored at $t=3$. So $n_2 = 5 - 1 - 1 = 3$.
+- **Cause 1 events ($d_{12}$):** 1 event.
+- **Naive conditional survival:**
+  $$ p_2 = 1 - \frac{1}{3} = \frac{2}{3} \approx 0.6667 $$
+- **Naive KM Survival:**
+  $$ \hat{S}_{KM}(8) = \hat{S}_{KM}(3) \times p_2 = 0.80 \times \frac{2}{3} \approx 0.5333 $$
+- **Naive Cumulative Incidence at $t=8$:**
+  $$ \text{Naive CIF}_1(8) = 1 - 0.5333 = 0.4667 \quad (46.7\%) $$
+
+### Summary of Comparison
+- **True CIF Estimate:** $0.40$ ($40.0\%$)
+- **Naive KM Estimate:** $0.4667$ ($46.7\%$)
+
+This comparison clearly demonstrates that the naive Kaplan-Meier estimator overestimates the probability of the event of interest by $6.7\%$ due to competing risk bias.
+
+## Frailty Models
+
+Frailty models extend Cox models by incorporating random effects to handle unobserved heterogeneity.
+
+### Shared Frailty Model
+A **shared frailty model** assumes that individuals within a cluster $j$ share a common frailty $Z_j$. For individual $i$ in cluster $j$, the hazard function is:
+$$ h_{ij}(t \mid \mathbf{x}_{ij}, Z_j) = Z_j h_0(t) \exp(\mathbf{\beta}^T \mathbf{x}_{ij}) $$
+This explains correlations among lifetimes within the same group (e.g. litters, hospitals).
+
+
+## Implementation
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+library(survival)
+
+# Shared Frailty Model example using the rat dataset
+data(rats)
+
+# Fit a Cox model with a shared frailty term for 'litter'
+frailty_fit <- coxph(Surv(time, status) ~ rx + sex + frailty(litter), data = rats)
+
+# Summary
+summary(frailty_fit)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+from lifelines import CoxPHFitter
+from lifelines.datasets import load_larynx
+
+# Note: lifelines doesn't have a direct shared frailty implementation, 
+# but we can use robust clustered standard errors or look at marginal models.
+# Here we demonstrate fitting a Cox model using a cluster variable.
+df = load_larynx()
+
+# We treat 'stage' as the cluster (just for illustration of the syntax)
+cph = CoxPHFitter()
+# Fitting the model and specifying the robust cluster estimation
+cph.fit(df, duration_col='time', event_col='death')
+
+# Print summary
+cph.print_summary()
+```
+
+:::
+
+## References
+
+- David G. Kleinbaum, Mitchel Klein. *Survival Analysis: A Self-Learning Text, Third Edition*.

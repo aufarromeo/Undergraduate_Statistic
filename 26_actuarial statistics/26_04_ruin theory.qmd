@@ -1,0 +1,217 @@
+# Ruin Theory
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+Ruin Theory is a foundational concept in the mathematical modeling of risk, particularly for determining capital adequacy. It examines the vulnerability of an insurance company to insolvency by studying the continuous interplay between incoming premiums and outgoing claim payments over time.
+
+### The Cramér-Lundberg Model
+The classic continuous-time risk model is the Cramér-Lundberg model. Let $U(t)$ denote the insurer's surplus (capital) at time $t$. The surplus process is given by:
+
+$$
+U(t) = u + ct - S(t)
+$$
+
+Where:
+- $u \ge 0$ is the initial capital.
+- $c > 0$ is the continuous premium rate collected per unit time.
+- $S(t) = \sum_{i=1}^{N(t)} X_i$ is the aggregate claim amount up to time $t$.
+- $N(t)$ is a Poisson process with rate $\lambda$, representing the number of claims.
+- $X_i$ are independent and identically distributed random variables representing claim severities.
+
+### Probability of Ruin
+The core objective is to calculate the probability of ruin in continuous time, denoted as $\psi(u)$. Ruin occurs if the surplus drops below zero at any point in the future:
+
+$$
+\psi(u) = P(\exists t > 0 : U(t) < 0 \mid U(0) = u)
+$$
+
+To ensure that ruin is not a certainty, the Net Profit Condition must hold: the premium rate must exceed the expected claim payout rate. Let $\theta > 0$ be the safety loading factor, then:
+$$
+c = (1 + \theta) \lambda E[X]
+$$
+
+### Lundberg's Inequality
+
+While finding an exact formula for the infinite-time ruin probability $\psi(u)$ is difficult for arbitrary claim distributions, Lundberg provided a famous exponential upper bound. 
+
+Suppose there exists a strictly positive constant $R > 0$ (called the **adjustment coefficient** or **Lundberg exponent**) that satisfies the Lundberg equation:
+$$ \lambda M_X(R) - \lambda - c R = 0 $$
+where $M_X(r) = \mathbb{E}[e^{r X}]$ is the Moment Generating Function (MGF) of the claim severity distribution.
+
+If such a coefficient $R$ exists, then the probability of ruin is bounded by:
+$$ \psi(u) \leq e^{-R u} $$
+This inequality shows that the probability of insolvency decays exponentially as the initial capital $u$ increases.
+
+---
+
+### 1. Derivation of the Adjustment Coefficient $R$ for Exponential Claims
+
+Let the claim severities $X_i$ be independent and identically distributed exponential random variables: $X_i \sim \text{Exp}(\beta)$, with PDF $f_X(x) = \beta e^{-\beta x}$ for $x \ge 0$ (so $\mathbb{E}[X] = 1/\beta$).
+The MGF of $X$ is:
+$$ M_X(r) = \frac{\beta}{\beta - r}, \quad \text{for } r < \beta $$
+
+Substituting $M_X(r)$ into the Lundberg equation:
+$$ \lambda \left( \frac{\beta}{\beta - R} \right) - \lambda - c R = 0 $$
+
+We can solve for $R$ algebraically:
+$$
+\begin{aligned}
+\lambda \left( \frac{\beta}{\beta - R} - 1 \right) - c R &= 0 \\
+\lambda \left( \frac{\beta - (\beta - R)}{\beta - R} \right) - c R &= 0 \\
+\frac{\lambda R}{\beta - R} - c R &= 0
+\end{aligned}
+$$
+
+Since $R > 0$, we can divide by $R$:
+$$
+\begin{aligned}
+\frac{\lambda}{\beta - R} - c &= 0 \\
+\beta - R &= \frac{\lambda}{c} \\
+R &= \beta - \frac{\lambda}{c}
+\end{aligned}
+$$
+
+Using the premium rate $c = (1 + \theta) \frac{\lambda}{\beta}$ (where $\theta > 0$ is the safety loading):
+$$ R = \beta - \frac{\lambda}{(1 + \theta) \frac{\lambda}{\beta}} = \beta - \frac{\beta}{1 + \theta} = \beta \left( 1 - \frac{1}{1 + \theta} \right) = \beta \frac{\theta}{1 + \theta} $$
+
+Thus, the adjustment coefficient $R$ has a simple closed-form representation under exponential claims:
+$$ R = \frac{\theta \beta}{1 + \theta} $$
+
+---
+
+### 2. Exact Ruin Probability for Exponential Claims
+
+For exponentially distributed claims, the infinite-time ruin probability can be solved exactly. Using integro-differential equation techniques (or martingale theory), the exact probability of ruin for any initial capital $u \ge 0$ is:
+$$ \psi(u) = \frac{1}{1+\theta} \exp\left( - R u \right) = \frac{1}{1+\theta} \exp\left( -\frac{\theta \beta}{1 + \theta} u \right) $$
+
+Notice that:
+* When $u = 0$, the probability of ruin is $\psi(0) = \frac{1}{1+\theta}$. Even with zero initial capital, the safety loading $\theta > 0$ keeps the probability of ruin below $1$.
+* The Lundberg inequality bound $\psi(u) \le e^{-Ru}$ holds, and in this case, the bound is conservative by exactly a factor of $\frac{1}{1+\theta}$.
+
+## Implementation and Calculation
+
+We simulate the Cramér-Lundberg process to estimate the finite-time ruin probability $\psi(u, T)$ for $T=10$ years and compare the result with the exact analytical infinite-time ruin probability $\psi(u)$ and the Lundberg upper bound.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Parameters
+set.seed(42)
+u_initial <- 100       # Initial capital
+lambda <- 10           # Expected number of claims per year
+theta <- 0.20          # Safety loading (20%)
+mean_severity <- 10    # Exponentially distributed claims
+beta <- 1 / mean_severity
+
+# Premium rate
+c <- (1 + theta) * lambda * mean_severity
+
+T_horizon <- 10        # Simulate for 10 years
+n_simulations <- 2000  # Number of paths
+
+ruin_count <- 0
+
+for (i in 1:n_simulations) {
+  # Simulate number of claims up to T
+  n_claims <- rpois(1, lambda * T_horizon)
+  
+  if (n_claims == 0) next
+  
+  # Simulate claim times uniformly across [0, T], then sort
+  claim_times <- sort(runif(n_claims, 0, T_horizon))
+  
+  # Simulate severities
+  severities <- rexp(n_claims, rate = beta)
+  
+  # Calculate aggregate claims over time
+  cumulative_claims <- cumsum(severities)
+  
+  # Calculate surplus at each claim jump
+  surplus_at_jumps <- u_initial + c * claim_times - cumulative_claims
+  
+  # Check if ruin occurred
+  if (any(surplus_at_jumps < 0)) {
+    ruin_count <- ruin_count + 1
+  }
+}
+
+# Calculated rates
+mle_R <- beta * theta / (1 + theta)
+exact_infinite_ruin <- (1 / (1 + theta)) * exp(-mle_R * u_initial)
+lundberg_bound <- exp(-mle_R * u_initial)
+prob_ruin_finite <- ruin_count / n_simulations
+
+cat("Simulated Finite-Time Ruin Prob (T=10):", round(prob_ruin_finite, 6), "\n")
+cat("Exact Infinite-Time Ruin Prob         :", round(exact_infinite_ruin, 6), "\n")
+cat("Lundberg Exponential Upper Bound      :", round(lundberg_bound, 6), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Parameters
+np.random.seed(42)
+u_initial = 100       # Initial capital
+lambda_rate = 10      # Expected number of claims per year
+theta = 0.20          # Safety loading
+mean_severity = 10    # Exponentially distributed claims
+beta = 1 / mean_severity
+
+# Premium rate
+c = (1 + theta) * lambda_rate * mean_severity
+
+T_horizon = 10        # Simulate for 10 years
+n_simulations = 2000  # Number of paths
+
+ruin_count = 0
+
+for i in range(n_simulations):
+    # Simulate number of claims
+    n_claims = np.random.poisson(lambda_rate * T_horizon)
+    
+    if n_claims == 0:
+        continue
+        
+    # Simulate claim times and sort
+    claim_times = np.sort(np.random.uniform(0, T_horizon, n_claims))
+    
+    # Simulate severities
+    severities = np.random.exponential(scale=mean_severity, size=n_claims)
+    
+    # Cumulative sum
+    cumulative_claims = np.cumsum(severities)
+    
+    # Calculate surplus immediately after each claim
+    surplus_at_jumps = u_initial + c * claim_times - cumulative_claims
+    
+    # Check if ruin occurred
+    if np.any(surplus_at_jumps < 0):
+        ruin_count += 1
+
+# Calculated rates
+mle_R = beta * theta / (1 + theta)
+exact_infinite_ruin = (1 / (1 + theta)) * np.exp(-mle_R * u_initial)
+lundberg_bound = np.exp(-mle_R * u_initial)
+prob_ruin_finite = ruin_count / n_simulations
+
+print(f"Simulated Finite-Time Ruin Prob (T=10): {prob_ruin_finite:.6f}")
+print(f"Exact Infinite-Time Ruin Prob         : {exact_infinite_ruin:.6f}")
+print(f"Lundberg Exponential Upper Bound      : {lundberg_bound:.6f}")
+```
+:::
+
+## References
+
+- Mario V. Wüthrich, Michael Merz. *Statistical Foundations of Actuarial Learning and its Applications*.
+- Pierre Del Moral, Spiridon Penev. *Stochastic Processes: From Applications to Theory*.

@@ -1,0 +1,223 @@
+# Geographically Weighted Regression
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematics
+
+Global regression models (e.g., OLS) assume that the relationship between a set of predictors and the dependent variable is stationary across space. Under this assumption, a single coefficient $\beta_k$ represents the rate of change for the entire study region. However, geographic processes often exhibit **spatial non-stationarity**, where the relationship varies significantly depending on the local context.
+
+Geographically Weighted Regression (GWR) addresses non-stationarity by allowing the parameters to be localized functions of spatial coordinates:
+$$
+y_i = \beta_0(u_i, v_i) + \sum_{k=1}^p \beta_k(u_i, v_i) x_{ik} + \epsilon_i
+$$
+where:
+- $(u_i, v_i)$ represents the geographical coordinates of the $i$-th observation in space.
+- $\beta_k(u_i, v_i)$ is the local regression coefficient for the $k$-th predictor at location $i$.
+- $\epsilon_i \sim \mathcal{N}(0, \sigma^2)$ is the local error term.
+
+---
+
+### Estimation via Local Weighted Least Squares
+
+To estimate the localized coefficients at a specific coordinate $(u_i, v_i)$, GWR uses weighted least squares, assigning greater influence to observations closer to the regression point. The local estimator is:
+$$
+\hat{\boldsymbol{\beta}}(u_i, v_i) = \left( \mathbf{X}^T \mathbf{W}(u_i, v_i) \mathbf{X} \right)^{-1} \mathbf{X}^T \mathbf{W}(u_i, v_i) \mathbf{y}
+$$
+where:
+- $\mathbf{y}$ is the $n \times 1$ vector of observations.
+- $\mathbf{X}$ is the $n \times (p+1)$ matrix of predictors (with a column of ones for the intercept).
+- $\mathbf{W}(u_i, v_i)$ is an $n \times n$ diagonal spatial weights matrix unique to location $i$:
+  $$
+  \mathbf{W}(u_i, v_i) = \text{diag}\left(w_{i1}, w_{i2}, \dots, w_{in}\right)
+  $$
+  where $w_{ij}$ is the weight assigned to observation $j$ when estimating the model at location $i$.
+
+---
+
+### Spatial Weighting Kernels
+
+The diagonal weights $w_{ij}$ are calculated using kernel functions that decay with distance $d_{ij}$ (the Euclidean distance between locations $i$ and $j$).
+
+#### 1. Gaussian Kernel
+The Gaussian kernel is continuous and assigns non-zero weights to all observations, decaying exponentially with distance:
+- **Fixed Bandwidth:**
+  $$
+  w_{ij} = \exp\left( -\frac{1}{2} \left(\frac{d_{ij}}{b}\right)^2 \right)
+  $$
+  where $b$ is a constant distance threshold (bandwidth).
+- **Adaptive Bandwidth:**
+  $$
+  w_{ij} = \exp\left( -\frac{1}{2} \left(\frac{d_{ij}}{b_i}\right)^2 \right)
+  $$
+  where the bandwidth $b_i$ is determined dynamically so that a fixed number $k$ of nearest neighbors fall within the kernel.
+
+#### 2. Bisquare Kernel
+The Bisquare kernel is a truncated function that forces the weight to zero for observations outside the bandwidth limit:
+- **Fixed Bandwidth:**
+  $$
+  w_{ij} = \begin{cases} 
+  \left(1 - \left(\frac{d_{ij}}{b}\right)^2\right)^2 & \text{if } d_{ij} < b \\ 
+  0 & \text{otherwise} 
+  \end{cases}
+  $$
+- **Adaptive Bandwidth:**
+  $$
+  w_{ij} = \begin{cases} 
+  \left(1 - \left(\frac{d_{ij}}{d_{i(k)}}\right)^2\right)^2 & \text{if } d_{ij} < d_{i(k)} \\ 
+  0 & \text{otherwise} 
+  \end{cases}
+  $$
+  where $d_{i(k)}$ is the Euclidean distance from location $i$ to its $k$-th nearest neighbor.
+
+---
+
+### Bandwidth Selection Criteria
+
+The selection of the bandwidth $b$ (or the number of neighbors $k$) controls the bias-variance tradeoff. Too small a bandwidth leads to high variance (noisy local coefficients), while too large a bandwidth approaches the global OLS model (high bias).
+
+#### 1. Cross-Validation (CV)
+The CV score selects the bandwidth by minimizing the sum of squared prediction errors, where each observation's prediction is made without using that observation:
+$$
+\text{CV}(b) = \sum_{i=1}^n \left( y_i - \hat{y}_{-(i)}(b) \right)^2
+$$
+where $\hat{y}_{-(i)}(b)$ is the GWR prediction at location $i$ obtained using the bandwidth $b$ with the $i$-th observation omitted from model calibration.
+
+#### 2. Corrected Akaike Information Criterion (AICc)
+AICc accounts for model complexity by penalizing the effective degrees of freedom:
+$$
+\text{AICc}(b) = n \ln(\hat{\sigma}^2) + n \ln(2\pi) + n \left( \frac{n + \text{tr}(\mathbf{S})}{n - 2 - \text{tr}(\mathbf{S})} \right)
+$$
+where:
+- $\hat{\sigma}^2 = \frac{\text{RSS}}{n - \text{tr}(\mathbf{S})}$ is the residual variance estimate.
+- $\mathbf{S}$ is the GWR hat matrix mapping observed values to predicted values ($\hat{\mathbf{y}} = \mathbf{S}\mathbf{y}$), where the $i$-th row of $\mathbf{S}$ is:
+  $$
+  \mathbf{s}_i = \mathbf{x}_i \left( \mathbf{X}^T \mathbf{W}(u_i, v_i) \mathbf{X} \right)^{-1} \mathbf{X}^T \mathbf{W}(u_i, v_i)
+  $$
+- $\text{tr}(\mathbf{S})$ is the trace of the hat matrix, representing the effective number of parameters.
+
+---
+
+### Step-by-Step Manual Calculation of Weights
+
+Assume the regression point $i$ is at the origin $(0,0)$. We have two sample points:
+- **Point $j=1$:** located at $(3,4)$, yielding distance $d_{i1} = \sqrt{3^2 + 4^2} = 5$.
+- **Point $j=2$:** located at $(0,1)$, yielding distance $d_{i2} = 1$.
+
+We use a fixed Gaussian kernel with bandwidth $b = 5$.
+
+1. **Weight for Point 1 ($w_{i1}$):**
+   $$
+   w_{i1} = \exp\left( -0.5 \cdot \left(\frac{5}{5}\right)^2 \right) = \exp(-0.5) \approx 0.6065
+   $$
+
+2. **Weight for Point 2 ($w_{i2}$):**
+   $$
+   w_{i2} = \exp\left( -0.5 \cdot \left(\frac{1}{5}\right)^2 \right) = \exp(-0.02) \approx 0.9802
+   $$
+
+Because Point 2 is much closer to $i$ than Point 1, it receives a higher weight ($0.9802$ vs. $0.6065$), exerting greater influence on the local parameter estimation at point $i$.
+
+---
+
+## Implementation
+
+Below is the implementation of bandwidth selection and GWR fitting using `GWmodel` in R and `mgwr` in Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(GWmodel)
+library(sp)
+
+# Set seed for reproducibility
+set.seed(42)
+n <- 100
+x_coord <- runif(n, 0, 10)
+y_coord <- runif(n, 0, 10)
+
+# Spatially varying coefficient: beta_1 increases with x_coord
+X_var <- rnorm(n, mean = 5, sd = 2)
+beta_0 <- 2.0
+beta_1 <- 0.5 + 0.1 * x_coord  
+eps <- rnorm(n, mean = 0, sd = 0.5)
+
+Y_var <- beta_0 + beta_1 * X_var + eps
+df <- data.frame(Y = Y_var, X = X_var, x_coord = x_coord, y_coord = y_coord)
+
+# Convert to SpatialPointsDataFrame
+coordinates(df) <- c("x_coord", "y_coord")
+
+# 1. Search for the optimal adaptive bandwidth using AICc
+bw_adaptive <- bw.gwr(
+  Y ~ X, 
+  data = df, 
+  approach = "AIC", 
+  kernel = "bisquare", 
+  adaptive = TRUE
+)
+
+# 2. Fit the Geographically Weighted Regression model
+gwr_model <- gwr.basic(
+  Y ~ X, 
+  data = df, 
+  bw = bw_adaptive, 
+  kernel = "bisquare", 
+  adaptive = TRUE
+)
+
+# 3. Print the GWR summary output
+print(gwr_model)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+from mgwr.gwr import GWR
+from mgwr.sel_bw import Sel_BW
+
+# Set seed for reproducibility
+np.random.seed(42)
+n = 100
+x_coord = np.random.uniform(0, 10, n)
+y_coord = np.random.uniform(0, 10, n)
+
+# Spatially varying coefficient: beta_1 increases with x_coord
+X_var = np.random.normal(5, 2, n)
+beta_0 = 2.0
+beta_1 = 0.5 + 0.1 * x_coord
+eps = np.random.normal(0, 0.5, n)
+
+Y_var = beta_0 + beta_1 * X_var + eps
+
+coords = np.column_stack((x_coord, y_coord))
+X_mat = X_var.reshape(-1, 1)
+Y_mat = Y_var.reshape(-1, 1)
+
+# 1. Select the optimal adaptive bandwidth
+selector = Sel_BW(coords, Y_mat, X_mat, kernel='bisquare', fixed=False)
+bw_adaptive = selector.search()
+print(f"Optimal Adaptive Bandwidth (Number of Neighbors): {bw_adaptive}")
+
+# 2. Fit the GWR model
+model = GWR(coords, Y_mat, X_mat, bw=bw_adaptive, kernel='bisquare', fixed=False)
+results = model.fit()
+
+# 3. Print the summary results
+print(results.summary())
+```
+:::
+
+## References
+
+- A. Stewart Fotheringham, Chris Brunsdon, Martin Charlton. *Geographically Weighted Regression: The Analysis of Spatially Varying Relationships*.
+- Robert Haining. *Spatial Data Analysis: Theory and Practice*.
+- Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns: Methodology and Applications with R*.

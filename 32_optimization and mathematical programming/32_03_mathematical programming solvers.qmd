@@ -1,0 +1,249 @@
+# Mathematical Programming Solvers
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Foundation
+
+Mathematical Programming refers to optimization problems formulated with linear, integer, or nonlinear constraints. This section covers classical Linear Programming (LP), Mixed-Integer Linear Programming (MILP), and modern algorithms for constrained and structured optimization: Interior Point Methods, ADMM, and Proximal Gradient methods.
+
+### 1. Linear Programming (LP) and MILP
+As introduced previously, a standard LP has a linear objective function and linear inequality/equality constraints:
+$$ \min_x c^T x \quad \text{s.t.} \quad Ax \leq b, \quad x \geq 0 $$
+In Mixed-Integer Linear Programming (MILP), some variables are further constrained to be integers: $x_i \in \mathbb{Z}$ for $i \in \mathcal{I}$.
+
+---
+
+### 2. Interior Point Methods (IPM)
+Interior Point methods solve inequality-constrained optimization problems by traversing the *interior* of the feasible region rather than its boundary (as the Simplex algorithm does).
+
+Consider the inequality-constrained problem:
+$$ \min_x f_0(x) \quad \text{s.t.} \quad f_i(x) \leq 0, \quad i = 1, \dots, m $$
+
+Using the **Log-Barrier Function**, we approximate this as an unconstrained problem:
+$$ \min_x f_0(x) - \mu \sum_{i=1}^m \log(-f_i(x)) $$
+where $\mu > 0$ is the barrier parameter. The term $-\log(-f_i(x))$ goes to $+\infty$ as $f_i(x) \to 0^-$ (the boundary of the feasible set), preventing the solver from leaving the feasible region. 
+
+As $\mu \to 0$, the solution to the barrier problem converges to the optimal solution of the original problem. The algorithm traces the **central path** $x^*(\mu)$ by solving the barrier problem for decreasing values of $\mu$ using Newton's method.
+
+---
+
+### 3. Alternating Direction Method of Multipliers (ADMM)
+ADMM is an algorithm designed to solve convex optimization problems with split objectives and linear constraints:
+$$ \min_{x, z} f(x) + g(z) \quad \text{s.t.} \quad Ax + Bz = c $$
+
+The **Augmented Lagrangian** for this problem is:
+$$ L_\rho(x, z, y) = f(x) + g(z) + y^T(Ax + Bz - c) + \frac{\rho}{2}\|Ax + Bz - c\|_2^2 $$
+where $y$ is the Lagrange multiplier vector and $\rho > 0$ is a penalty parameter. Let $u = y/\rho$ be the scaled dual variable. The Augmented Lagrangian can be written in scaled form:
+$$ L_\rho(x, z, u) = f(x) + g(z) + \frac{\rho}{2}\|Ax + Bz - c + u\|_2^2 - \frac{\rho}{2}\|u\|_2^2 $$
+
+The ADMM updates consist of three steps:
+1.  **x-minimization step:**
+    $$ x_{k+1} = \arg\min_x \left( f(x) + \frac{\rho}{2}\|Ax + B z_k - c + u_k\|_2^2 \right) $$
+2.  **z-minimization step:**
+    $$ z_{k+1} = \arg\min_z \left( g(z) + \frac{\rho}{2}\|A x_{k+1} + Bz - c + u_k\|_2^2 \right) $$
+3.  **Dual variable update:**
+    $$ u_{k+1} = u_k + A x_{k+1} + B z_{k+1} - c $$
+
+ADMM is highly popular in large-scale machine learning and statistics because it allows the functions $f$ and $g$ to be optimized separately. For instance, if $f(x)$ is a data-fitting loss and $g(z)$ is a regularizer (like $\ell_1$-norm), the $z$-step often has a closed-form solution.
+
+---
+
+### 4. Proximal Gradient Method
+The proximal gradient method is designed to solve optimization problems of the form:
+$$ \min_x F(x) = f(x) + g(x) $$
+where $f(x)$ is convex and differentiable, and $g(x)$ is convex but potentially non-differentiable.
+
+#### The Proximal Operator
+The **proximal operator** of a convex function $g$ scaled by $\alpha > 0$ is:
+$$ \text{prox}_{\alpha g}(v) = \arg\min_x \left( g(x) + \frac{1}{2\alpha} \|x - v\|_2^2 \right) $$
+
+#### The Algorithm
+The Proximal Gradient update is:
+$$ x_{k+1} = \text{prox}_{\alpha g} \left( x_k - \alpha \nabla f(x_k) \right) $$
+This consists of taking a gradient step with respect to the differentiable part $f$, and then applying the proximal operator of $g$ to the result.
+
+#### Derivation of the Soft-Thresholding Operator (Lasso Proximal Step)
+When $g(x) = \lambda \|x\|_1 = \lambda \sum_j |x_j|$, the proximal operator can be computed element-wise. For a scalar variable $x$, we solve:
+$$ \min_x \left( \lambda |x| + \frac{1}{2\alpha} (x - v)^2 \right) $$
+
+We analyze this problem by looking at the subdifferential of the objective function:
+1.  **Case 1: $x > 0$.**
+    The objective is differentiable, and setting its derivative to zero gives:
+    $$ \lambda + \frac{1}{\alpha}(x - v) = 0 \implies x = v - \lambda \alpha $$
+    For this solution to satisfy the assumption $x > 0$, we must have $v > \lambda \alpha$.
+2.  **Case 2: $x < 0$.**
+    Setting the derivative to zero gives:
+    $$ -\lambda + \frac{1}{\alpha}(x - v) = 0 \implies x = v + \lambda \alpha $$
+    For this to satisfy $x < 0$, we must have $v < -\lambda \alpha$.
+3.  **Case 3: $x = 0$.**
+    The subdifferential of $|x|$ at $0$ is $[-1, 1]$. The optimality condition is:
+    $$ 0 \in \lambda [-1, 1] + \frac{1}{\alpha}(0 - v) \implies \frac{v}{\alpha} \in [-\lambda, \lambda] \implies v \in [-\lambda \alpha, \lambda \alpha] $$
+
+Combining these three cases yields the **Soft-Thresholding Operator** $S_{\lambda \alpha}(v)$:
+$$ S_{\lambda \alpha}(v) = \text{sign}(v) \max(|v| - \lambda \alpha, 0) $$
+Thus, the proximal gradient update for $\ell_1$-regularized problems (Lasso) is given by:
+$$ x_{k+1} = S_{\lambda \alpha}\left( x_k - \alpha \nabla f(x_k) \right) $$
+This algorithm is known as the **Iterative Shrinkage-Thresholding Algorithm (ISTA)**.
+
+---
+
+## Implementation
+
+We will implement:
+1.  A standard Linear Programming optimization using `lpSolve` in R and `scipy.optimize` in Python.
+2.  The Proximal Gradient Method (ISTA) to solve the Lasso regression problem.
+
+### 1. Linear Programming
+
+Objective: Maximize $Z = 3x_1 + 2x_2$
+Subject to:
+$$
+\begin{aligned}
+x_1 + x_2 &\leq 4 \\
+2x_1 + x_2 &\leq 5 \\
+x_1, x_2 &\geq 0
+\end{aligned}
+$$
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(lpSolve)
+
+# Objective function coefficients (negated if minimizing, but lp supports maximizing)
+obj <- c(3, 2)
+
+# Constraint matrix
+con <- matrix(c(1, 1,
+                2, 1), nrow = 2, byrow = TRUE)
+
+# Constraint directions and RHS
+dir <- c("<=", "<=")
+rhs <- c(4, 5)
+
+# Solve LP
+result_lp <- lp("max", obj, con, dir, rhs)
+
+cat("Optimal values of x1 and x2:", result_lp$solution, "\n")
+cat("Maximum Profit:", result_lp$objval, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+from scipy.optimize import linprog
+
+# linprog minimizes by default, so we negate the objective coefficients
+obj = [-3, -2]
+
+# Left-hand side inequality matrix
+lhs_ineq = [[1, 1],
+            [2, 1]]
+
+# Right-hand side vector
+rhs_ineq = [4, 5]
+
+# Bounds for variables (x1 >= 0, x2 >= 0)
+bnd = [(0, float("inf")), (0, float("inf"))]
+
+# Solve LP
+result_lp = linprog(c=obj, A_ub=lhs_ineq, b_ub=rhs_ineq, bounds=bnd, method="highs")
+
+print(f"Optimal values of x1 and x2: {np.round(result_lp.x, 4)}")
+print(f"Maximum Profit: {-result_lp.fun}")
+```
+:::
+
+### 2. Proximal Gradient Descent (ISTA) for Lasso Regression
+
+We solve the Lasso problem:
+$$ \min_w \frac{1}{2N} \|y - X w\|_2^2 + \lambda \|w\|_1 $$
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Soft-thresholding operator
+soft_threshold <- function(v, threshold) {
+  sign(v) * pmax(abs(v) - threshold, 0)
+}
+
+# ISTA solver
+ista_lasso <- function(X, y, lambda, lr, max_iter = 100) {
+  N <- length(y)
+  w <- rep(0, ncol(X))
+  for (step in 1:max_iter) {
+    # Gradient of the differentiable part: 1/N * X^T (Xw - y)
+    grad <- (1/N) * t(X) %*% (X %*% w - y)
+    # Gradient step followed by proximal step
+    w <- soft_threshold(w - lr * grad, lambda * lr)
+  }
+  return(as.vector(w))
+}
+
+# Simple test dataset
+set.seed(42)
+N <- 100
+P <- 5
+X <- matrix(rnorm(N * P), N, P)
+# Only first two coefficients are non-zero
+true_w <- c(2, -1.5, 0, 0, 0)
+y <- X %*% true_w + rnorm(N, sd = 0.2)
+
+# Run ISTA Lasso
+lambda <- 0.1
+lr <- 0.1 # Should be < 2 / L_max where L_max is spectral norm of (1/N)*X^T*X
+w_opt <- ista_lasso(X, y, lambda, lr, max_iter = 200)
+
+cat("Estimated weights:", round(w_opt, 4), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Soft-thresholding operator
+def soft_threshold(v, threshold):
+    return np.sign(v) * np.maximum(np.abs(v) - threshold, 0)
+
+# ISTA solver
+def ista_lasso(X, y, lambda_val, lr, max_iter=100):
+    N, P = X.shape
+    w = np.zeros(P)
+    for step in range(max_iter):
+        # Gradient of the differentiable part: 1/N * X^T (Xw - y)
+        grad = (1.0 / N) * X.T.dot(X.dot(w) - y)
+        # Gradient step followed by proximal step
+        w = soft_threshold(w - lr * grad, lambda_val * lr)
+    return w
+
+# Simple test dataset
+np.random.seed(42)
+N = 100
+P = 5
+X = np.random.normal(size=(N, P))
+true_w = np.array([2.0, -1.5, 0.0, 0.0, 0.0])
+y = X.dot(true_w) + np.random.normal(scale=0.2, size=N)
+
+# Run ISTA Lasso
+lambda_val = 0.1
+lr = 0.1
+w_opt = ista_lasso(X, y, lambda_val, lr, max_iter=200)
+
+print(f"Estimated weights: {np.round(w_opt, 4)}")
+```
+:::
+
+## References
+
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.
+- Kevin P. Murphy. *Probabilistic Machine Learning: Advanced Topics*.

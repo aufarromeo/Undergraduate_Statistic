@@ -1,0 +1,156 @@
+# Random Forest
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematics
+
+Random forests are an ensemble learning method that operates by constructing a multitude of decision trees at training time. For classification tasks, the output of the random forest is the class selected by most trees. For regression tasks, the mean or average prediction of the individual trees is returned.
+
+Random forests build upon the idea of **bagging** (bootstrap aggregating) but add an important twist: **feature randomness** (or random subspace method). This helps decorrelate the trees, making the ensemble more robust to variance and less prone to overfitting than individual decision trees or standard bagging.
+
+### The Algorithm
+
+Given a training set $X = x_1, \dots, x_n$ with responses $Y = y_1, \dots, y_n$, bagging repeatedly ($B$ times) selects a random sample with replacement of the training set and fits trees to these samples:
+
+For $b = 1, \dots, B$:
+1. Sample, with replacement, $n$ training examples from $X, Y$; call these $X_b, Y_b$.
+2. Train a classification or regression tree $f_b$ on $X_b, Y_b$. 
+   *Crucial twist:* During tree construction, instead of searching over all $p$ features for the best split, only a random subset of $m$ features is considered at each split.
+   - For classification: $m \approx \sqrt{p}$
+   - For regression: $m \approx p/3$
+
+After training, predictions for unseen samples $x'$ can be made by averaging the predictions from all the individual regression trees on $x'$:
+$$ \hat{f} = \frac{1}{B} \sum_{b=1}^{B} f_b(x') $$
+or by taking the majority vote in the case of classification trees.
+
+### Why Decorrelate Trees?
+
+Suppose there is one very strong predictor in the data set, along with a number of other moderately strong predictors. In standard bagging, most or all of the trees will use this strong predictor in the top split. Consequently, all of the bagged trees will look quite similar to each other. Hence the predictions from the bagged trees will be highly correlated. Averaging many highly correlated quantities does not lead to as large of a reduction in variance as averaging many uncorrelated quantities. 
+
+By randomly restricting the features available at each split, Random Forests force the trees to consider different predictors, effectively decorrelating them.
+
+### Out-of-Bag (OOB) Error
+
+Since each tree is built on a bootstrap sample of the data, about $1/e \approx 36.8\%$ of the training observations are left out (out-of-bag) for each tree. We can use these OOB observations to estimate the model's test error without needing cross-validation or a separate validation dataset.
+
+Let $T_b$ denote the $b$-th bootstrap sample used to train tree $h_b(x)$ for $b = 1, \dots, B$. For each training observation $x_i$, let $\mathcal{B}_i = \{b \mid (x_i, y_i) \notin T_b\}$ be the set of indices of bootstrap samples that do not contain observation $i$. The OOB prediction for $x_i$ is:
+- **Regression:**
+  $$ \hat{y}_i^{\text{OOB}} = \frac{1}{|\mathcal{B}_i|} \sum_{b \in \mathcal{B}_i} h_b(x_i) $$
+- **Classification:**
+  $$ \hat{y}_i^{\text{OOB}} = \arg\max_{c \in \{1,\dots,K\}} \sum_{b \in \mathcal{B}_i} I(h_b(x_i) = c) $$
+
+The overall OOB error metric is computed as:
+- **OOB Mean Squared Error (Regression):**
+  $$ \text{OOB MSE} = \frac{1}{n} \sum_{i=1}^n \left(y_i - \hat{y}_i^{\text{OOB}}\right)^2 $$
+- **OOB Misclassification Error Rate (Classification):**
+  $$ \text{OOB Classification Error} = \frac{1}{n} \sum_{i=1}^n I\left(y_i \neq \hat{y}_i^{\text{OOB}}\right) $$
+
+As $B \to \infty$, the OOB error provides an unbiased estimate of the test set error.
+
+### Variable Importance Measures
+
+Random Forests provide two primary metrics to quantify the importance of each predictor $X_j$:
+
+#### 1. Mean Decrease in Impurity (MDI / Gini Importance)
+At each node split in a decision tree, the chosen split variable decreases the impurity index of the node. The Gini importance (or Mean Decrease in Impurity) of variable $X_j$ is the sum of all impurity decreases due to splits on $X_j$ in all $B$ trees, normalized by the number of trees.
+
+For a single split node $v$ splitting on $X_j$, let:
+$$ \Delta i(v) = N(v) \cdot i(v) - N(v_L) \cdot i(v_L) - N(v_R) \cdot i(v_R) $$
+where $N(v)$ is the proportion of training samples reaching node $v$, $i(v)$ is the node impurity (e.g., Gini index or RSS), and $v_L, v_R$ are the child nodes.
+The MDI is then:
+$$ \text{MDI}(X_j) = \frac{1}{B} \sum_{b=1}^B \sum_{v \in h_b \text{ split on } X_j} \Delta i(v) $$
+
+#### 2. Mean Decrease in Accuracy (MDA / Permutation Importance)
+MDA measures the drop in model accuracy on the OOB samples when the values of the variable $X_j$ are randomly shuffled. If a variable is crucial, shuffling its values destroys its relationship with the target, leading to a large drop in accuracy.
+
+Let $\mathcal{D}_b^{\text{OOB}}$ be the out-of-bag dataset for tree $h_b$. Let $R(h_b, \mathcal{D}_b^{\text{OOB}})$ be the classification error (or MSE) of $h_b$ on this dataset. Let $\mathcal{D}_b^{\text{OOB}, \pi_j}$ be the same dataset with the values of variable $X_j$ randomly permuted.
+The MDA is:
+$$ \text{MDA}(X_j) = \frac{1}{B} \sum_{b=1}^B \left( R\left(h_b, \mathcal{D}_b^{\text{OOB}, \pi_j}\right) - R\left(h_b, \mathcal{D}_b^{\text{OOB}}\right) \right) $$
+
+## Manual Step-by-step Example
+
+Imagine we have 4 features ($X_1, X_2, X_3, X_4$) and we want to predict $Y$. We set $B=3$ and $m=2$.
+
+1. **Bootstrap Sample 1:** We draw a random sample with replacement from the data. We begin the first split for Tree 1. We randomly select $m=2$ features, say $X_2$ and $X_4$. We find the best split among these two features and split the node. We continue this process, randomly selecting 2 features for every split until the tree is fully grown.
+2. **Bootstrap Sample 2:** We draw another random sample. For the root split, we select $X_1$ and $X_2$. We find the best split and continue.
+3. **Bootstrap Sample 3:** We draw a third sample. We select $X_3$ and $X_4$ for the root split, find the best split, and continue.
+
+To predict a new observation, we pass it through Tree 1, Tree 2, and Tree 3. If it's a regression problem and the trees predict 10, 12, and 14, the Random Forest prediction is $(10 + 12 + 14) / 3 = 12$.
+
+For OOB estimation, if observation $i$ was not selected in bootstrap samples 1 and 3, its OOB prediction is the average of predictions from Tree 1 and Tree 3. Variable importance is tracked by measuring the Gini drop or permuted accuracy drop across the trees.
+
+## Implementation
+
+Let's implement Random Forest on the `iris` dataset for a classification task.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Load necessary libraries
+library(randomForest)
+library(caret)
+
+# Load data
+data(iris)
+set.seed(42)
+
+# Split data into training and testing sets
+trainIndex <- createDataPartition(iris$Species, p = .8, list = FALSE)
+train_data <- iris[trainIndex, ]
+test_data  <- iris[-trainIndex, ]
+
+# Fit Random Forest model
+rf_model <- randomForest(Species ~ ., data = train_data, ntree = 100, mtry = 2, importance = TRUE)
+
+# View model summary
+print(rf_model)
+
+# Make predictions
+predictions <- predict(rf_model, test_data)
+
+# Evaluate model
+confusionMatrix(predictions, test_data$Species)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import classification_report, accuracy_score
+from sklearn.datasets import load_iris
+
+# Load data
+iris = load_iris()
+X = pd.DataFrame(iris.data, columns=iris.feature_names)
+y = iris.target
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+
+# Fit Random Forest model
+rf_model = RandomForestClassifier(n_estimators=100, max_features=2, random_state=42)
+rf_model.fit(X_train, y_train)
+
+# Make predictions
+predictions = rf_model.predict(X_test)
+
+# Evaluate model
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("\nClassification Report:\n", classification_report(y_test, predictions, target_names=iris.target_names))
+```
+
+:::
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

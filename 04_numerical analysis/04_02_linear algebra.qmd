@@ -1,0 +1,308 @@
+# Numerical Linear Algebra
+
+Numerical linear algebra is crucial for solving systems of linear equations $Ax = b$, finding eigenvalues, and performing matrix decompositions.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import scipy.linalg as la
+```
+
+## Solving Systems of Linear Equations
+
+While Cramer's rule can solve linear systems exactly, it is computationally expensive ($O(n!)$). In practice, direct numerical methods like Gaussian Elimination and LU Decomposition ($O(n^3)$) or iterative methods are used.
+
+Let's solve the system:
+$$ 3x_1 - 0.1x_2 - 0.2x_3 = 7.85 $$
+$$ 0.1x_1 + 7x_2 - 0.3x_3 = -19.3 $$
+$$ 0.3x_1 - 0.2x_2 + 10x_3 = 71.4 $$
+
+## Gaussian Elimination
+
+Gaussian Elimination is a systematic method to solve linear systems by transforming the augmented matrix $[A | b]$ into an upper triangular form, followed by back-substitution.
+
+### Mathematical Derivation
+For an $n \times n$ system $Ax = b$:
+1. **Forward Elimination:** For each column $k = 1, \dots, n-1$, eliminate the elements below the diagonal $a_{kk}$ in rows $i = k+1, \dots, n$ by computing the multiplier:
+   $$m_{ik} = \frac{a_{ik}}{a_{kk}}$$
+   and subtracting $m_{ik}$ times row $k$ from row $i$:
+   $$a_{ij} \leftarrow a_{ij} - m_{ik} a_{kj}, \quad j = k, \dots, n$$
+   $$b_i \leftarrow b_i - m_{ik} b_k$$
+2. **Back-Substitution:** Solve for the unknowns starting from the bottom:
+   $$x_n = \frac{b_n}{a_{nn}}$$
+   $$x_i = \frac{b_i - \sum_{j=i+1}^n a_{ij} x_j}{a_{ii}}, \quad i = n-1, n-2, \dots, 1$$
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Manual Gaussian Elimination
+gaussian_elimination <- function(A, b) {
+  n <- length(b)
+  Ab <- cbind(A, b) # Augmented matrix
+  
+  # Forward Elimination
+  for (k in 1:(n-1)) {
+    for (i in (k+1):n) {
+      factor <- Ab[i, k] / Ab[k, k]
+      Ab[i, k:n] <- Ab[i, k:n] - factor * Ab[k, k:n]
+      Ab[i, n+1] <- Ab[i, n+1] - factor * Ab[k, n+1]
+    }
+  }
+  
+  # Back-Substitution
+  x <- numeric(n)
+  x[n] <- Ab[n, n+1] / Ab[n, n]
+  for (i in (n-1):1) {
+    x[i] <- (Ab[i, n+1] - sum(Ab[i, (i+1):n] * x[(i+1):n])) / Ab[i, i]
+  }
+  return(x)
+}
+
+A <- matrix(c(3, -0.1, -0.2, 
+              0.1, 7, -0.3, 
+              0.3, -0.2, 10), nrow=3, byrow=TRUE)
+b <- c(7.85, -19.3, 71.4)
+
+print("Solution via Manual Gaussian Elimination:")
+print(gaussian_elimination(A, b))
+```
+
+## Python
+```{python}
+# Manual Gaussian Elimination
+def gaussian_elimination(A, b):
+    n = len(b)
+    Ab = np.hstack([A.astype(float), b.reshape(-1, 1).astype(float)])
+    
+    # Forward Elimination
+    for k in range(n - 1):
+        for i in range(k + 1, n):
+            factor = Ab[i, k] / Ab[k, k]
+            Ab[i, k:] = Ab[i, k:] - factor * Ab[k, k:]
+            
+    # Back-Substitution
+    x = np.zeros(n)
+    x[n - 1] = Ab[n - 1, -1] / Ab[n - 1, n - 1]
+    for i in range(n - 2, -1, -1):
+        x[i] = (Ab[i, -1] - np.dot(Ab[i, i + 1:n], x[i + 1:n])) / Ab[i, i]
+    return x
+
+A = np.array([[3.0, -0.1, -0.2],
+              [0.1, 7.0, -0.3],
+              [0.3, -0.2, 10.0]])
+b = np.array([7.85, -19.3, 71.4])
+
+print("Solution via Manual Gaussian Elimination:")
+print(gaussian_elimination(A, b))
+```
+:::
+
+## LU Decomposition
+
+LU Decomposition factors a matrix $A$ into a lower triangular matrix $L$ and an upper triangular matrix $U$, such that $A = LU$.
+
+### Mathematical Derivation
+Under Doolittle's algorithm, the diagonal elements of $L$ are set to 1 ($l_{ii} = 1$). The decomposition equations are:
+$$u_{ij} = a_{ij} - \sum_{k=1}^{i-1} l_{ik} u_{kj}, \quad j \ge i$$
+$$l_{ij} = \frac{1}{u_{jj}} \left( a_{ij} - \sum_{k=1}^{j-1} l_{ik} u_{kj} \right), \quad i > j$$
+
+Once $A = LU$ is obtained, the system $Ax = b$ is solved in two steps:
+1. **Forward Substitution:** Solve $Ly = b$ for $y$:
+   $$y_1 = b_1, \quad y_i = b_i - \sum_{j=1}^{i-1} l_{ij} y_j, \quad i = 2, \dots, n$$
+2. **Back-Substitution:** Solve $Ux = y$ for $x$:
+   $$x_n = \frac{y_n}{u_{nn}}, \quad x_i = \frac{y_i - \sum_{j=i+1}^n u_{ij} x_j}{u_{ii}}, \quad i = n-1, \dots, 1$$
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Manual LU Decomposition and Solver
+lu_solve <- function(A, b) {
+  n <- length(b)
+  L <- diag(n)
+  U <- matrix(0, n, n)
+  
+  # Doolittle Algorithm
+  for (i in 1:n) {
+    for (j in i:n) {
+      if (i == 1) {
+        U[i, j] <- A[i, j]
+      } else {
+        U[i, j] <- A[i, j] - sum(L[i, 1:(i-1)] * U[1:(i-1), j])
+      }
+    }
+    if (i < n) {
+      for (j in (i+1):n) {
+        if (i == 1) {
+          L[j, i] <- A[j, i] / U[i, i]
+        } else {
+          L[j, i] <- (A[j, i] - sum(L[j, 1:(i-1)] * U[1:(i-1), i])) / U[i, i]
+        }
+      }
+    }
+  }
+  
+  # Solve Ly = b
+  y <- numeric(n)
+  y[1] <- b[1]
+  if (n > 1) {
+    for (i in 2:n) {
+      y[i] <- b[i] - sum(L[i, 1:(i-1)] * y[1:(i-1)])
+    }
+  }
+  
+  # Solve Ux = y
+  x <- numeric(n)
+  x[n] <- y[n] / U[n, n]
+  if (n > 1) {
+    for (i in (n-1):1) {
+      x[i] <- (y[i] - sum(U[i, (i+1):n] * x[(i+1):n])) / U[i, i]
+    }
+  }
+  
+  return(list(x = x, L = L, U = U))
+}
+
+res_lu <- lu_solve(A, b)
+print("LU Solution x:")
+print(res_lu$x)
+```
+
+## Python
+```{python}
+# Manual LU Decomposition and Solver
+def lu_solve(A, b):
+    n = len(b)
+    L = np.eye(n)
+    U = np.zeros((n, n))
+    
+    # Doolittle Algorithm
+    for i in range(n):
+        for j in range(i, n):
+            U[i, j] = A[i, j] - np.dot(L[i, :i], U[:i, j])
+        for j in range(i + 1, n):
+            L[j, i] = (A[j, i] - np.dot(L[j, :i], U[:i, i])) / U[i, i]
+            
+    # Solve Ly = b
+    y = np.zeros(n)
+    y[0] = b[0]
+    for i in range(1, n):
+        y[i] = b[i] - np.dot(L[i, :i], y[:i])
+        
+    # Solve Ux = y
+    x = np.zeros(n)
+    x[n - 1] = y[n - 1] / U[n - 1, n - 1]
+    for i in range(n - 2, -1, -1):
+        x[i] = (y[i] - np.dot(U[i, i + 1:], x[i + 1:])) / U[i, i]
+        
+    return x, L, U
+
+x_lu, L_matrix, U_matrix = lu_solve(A, b)
+print("LU Solution x:")
+print(x_lu)
+```
+:::
+
+## Eigenvalues and Eigenvectors
+
+The eigenvalues of a square matrix $A$ represent the scaling factors of linear transformations, where the direction of vectors (eigenvectors) remains unchanged.
+
+### Mathematical Derivation
+For an $n \times n$ matrix $A$, a scalar $\lambda$ is an **eigenvalue** and $v \ne 0$ is the corresponding **eigenvector** if:
+$$Av = \lambda v \implies (A - \lambda I)v = 0$$
+
+For a non-trivial solution ($v \ne 0$), the matrix $(A - \lambda I)$ must be singular, meaning its determinant is zero:
+$$\det(A - \lambda I) = 0$$
+
+Expanding the determinant yields the **characteristic polynomial** of $A$ of degree $n$, whose roots are the eigenvalues $\lambda_1, \dots, \lambda_n$.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Compute eigenvalues and eigenvectors using built-in function
+eigen_res <- eigen(A)
+
+print("Eigenvalues:")
+print(eigen_res$values)
+
+print("Eigenvectors (Columns):")
+print(eigen_res$vectors)
+```
+
+## Python
+```{python}
+# Compute eigenvalues and eigenvectors using scipy
+eig_vals, eig_vecs = np.linalg.eig(A)
+
+print("Eigenvalues:")
+print(eig_vals)
+
+print("Eigenvectors (Columns):")
+print(eig_vecs)
+```
+:::
+
+## Iterative Methods: Gauss-Seidel
+
+For very large, sparse matrices, direct methods (like LU) consume too much memory. Iterative methods start with an initial guess and refine it. The Gauss-Seidel method updates values as soon as they are calculated.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+# Manual Gauss-Seidel Implementation
+gauss_seidel <- function(A, b, max_iter=100, tol=1e-6) {
+  n <- length(b)
+  x <- rep(0, n) # Initial guess zeros
+  
+  for (k in 1:max_iter) {
+    x_old <- x
+    for (i in 1:n) {
+      s1 <- if(i > 1) sum(A[i, 1:(i-1)] * x[1:(i-1)]) else 0
+      s2 <- if(i < n) sum(A[i, (i+1):n] * x_old[(i+1):n]) else 0
+      x[i] <- (b[i] - s1 - s2) / A[i, i]
+    }
+    if (max(abs(x - x_old)) < tol) return(x)
+  }
+  return(x)
+}
+
+print("Solution via Manual Gauss-Seidel:")
+print(gauss_seidel(A, b))
+```
+
+## Python
+```{python}
+# Manual Gauss-Seidel Implementation
+def gauss_seidel(A, b, max_iter=100, tol=1e-6):
+    n = len(b)
+    x = np.zeros(n)
+    
+    for _ in range(max_iter):
+        x_old = x.copy()
+        for i in range(n):
+            s1 = np.dot(A[i, :i], x[:i])
+            s2 = np.dot(A[i, i+1:], x_old[i+1:])
+            x[i] = (b[i] - s1 - s2) / A[i, i]
+            
+        if np.max(np.abs(x - x_old)) < tol:
+            return x
+    return x
+
+print("Solution via Manual Gauss-Seidel:")
+print(gauss_seidel(A, b))
+```
+:::
+
+## References
+
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.
+

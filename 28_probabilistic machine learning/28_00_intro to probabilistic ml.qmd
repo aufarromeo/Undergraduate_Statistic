@@ -1,0 +1,100 @@
+# Intro to Probabilistic ML
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Probabilistic Machine Learning is a framework for machine learning that treats all quantities as random variables and uses the rules of probability to perform inference and learning. 
+
+## Theoretical Intuition and Mathematics
+Unlike traditional machine learning which often provides a single point estimate for parameters, the probabilistic approach provides a full probability distribution over the parameters. This allows us to quantify uncertainty in our predictions.
+
+Given data $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$, we want to learn a model with parameters $\boldsymbol{\theta}$. The foundational theorem for probabilistic ML is Bayes' Theorem:
+
+$$ p(\boldsymbol{\theta} \mid \mathcal{D}) = \frac{p(\mathcal{D} \mid \boldsymbol{\theta}) p(\boldsymbol{\theta})}{p(\mathcal{D})} $$
+
+- $p(\boldsymbol{\theta})$ is the **prior** distribution, our belief before seeing data.
+- $p(\mathcal{D} \mid \boldsymbol{\theta})$ is the **likelihood**, how probable the data is given the parameters.
+- $p(\boldsymbol{\theta} \mid \mathcal{D})$ is the **posterior** distribution, our updated belief.
+- $p(\mathcal{D}) = \int p(\mathcal{D} \mid \boldsymbol{\theta}) p(\boldsymbol{\theta}) d\boldsymbol{\theta}$ is the **marginal likelihood** or evidence.
+
+Once the posterior is found, the **predictive distribution** for a new input $\mathbf{x}^*$ is:
+
+$$ p(y^* \mid \mathbf{x}^*, \mathcal{D}) = \int p(y^* \mid \mathbf{x}^*, \boldsymbol{\theta}) p(\boldsymbol{\theta} \mid \mathcal{D}) d\boldsymbol{\theta} $$
+
+This integration marginalizes out the parameters, capturing the uncertainty.
+
+## Example: Bayesian Coin Toss (Beta-Binomial Model)
+
+Let's illustrate the probabilistic approach with a coin toss example. We want to estimate the probability of heads, $\theta$.
+
+1. **Prior**: We choose a Beta distribution, $\theta \sim \text{Beta}(\alpha, \beta)$.
+2. **Likelihood**: We observe $N$ tosses with $k$ heads. The likelihood is Binomial, $\mathcal{D} \mid \theta \sim \text{Binomial}(N, \theta)$.
+3. **Posterior**: The posterior is also a Beta distribution (conjugate prior): $\theta \mid \mathcal{D} \sim \text{Beta}(\alpha + k, \beta + N - k)$.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# R implementation for Bayesian Coin Toss
+alpha_prior <- 2
+beta_prior <- 2
+
+N <- 10 # Total tosses
+k <- 7  # Observed heads
+
+alpha_post <- alpha_prior + k
+beta_post <- beta_prior + N - k
+
+theta <- seq(0, 1, length.out = 100)
+prior_pdf <- dbeta(theta, alpha_prior, beta_prior)
+post_pdf <- dbeta(theta, alpha_post, beta_post)
+
+plot(theta, post_pdf, type = "l", col = "blue", lwd = 2, 
+     ylab = "Density", xlab = expression(theta), main = "Beta-Binomial Update")
+lines(theta, prior_pdf, col = "red", lty = 2, lwd = 2)
+legend("topleft", legend = c("Prior", "Posterior"), col = c("red", "blue"), lty = c(2, 1), lwd = 2)
+```
+
+## Python
+
+```{python}
+# Python implementation for Bayesian Coin Toss
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import beta
+
+alpha_prior = 2
+beta_prior = 2
+
+N = 10 # Total tosses
+k = 7  # Observed heads
+
+alpha_post = alpha_prior + k
+beta_post = beta_prior + N - k
+
+theta = np.linspace(0, 1, 100)
+prior_pdf = beta.pdf(theta, alpha_prior, beta_prior)
+post_pdf = beta.pdf(theta, alpha_post, beta_post)
+
+plt.plot(theta, post_pdf, 'b-', lw=2, label='Posterior')
+plt.plot(theta, prior_pdf, 'r--', lw=2, label='Prior')
+plt.xlabel(r'$\theta$')
+plt.ylabel('Density')
+plt.title('Beta-Binomial Update')
+plt.legend()
+plt.show()
+```
+
+:::
+
+## References
+
+- Kevin P. Murphy. *Machine Learning: A Probabilistic Perspective*.
+- Kevin P. Murphy. *Probabilistic Machine Learning: An Introduction*.
+- Kevin P. Murphy. *Probabilistic Machine Learning: Advanced Topics*.

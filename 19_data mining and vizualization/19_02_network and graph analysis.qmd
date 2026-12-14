@@ -1,0 +1,174 @@
+# Network and Graph Analysis
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Network analysis (or graph analysis) is the study of structures formed by nodes (vertices) and the connections (edges) between them. It is used to analyze social networks, biological systems, communication systems, and transportation networks.
+
+## Theoretical Intuition and Mathematics
+
+A graph $G = (V, E)$ consists of a set of vertices $V = \{v_1, v_2, \dots, v_n\}$ and a set of edges $E \subseteq V \times V$. The connectivity can be represented by the adjacency matrix $\mathbf{A} \in \mathbb{R}^{n \times n}$, where:
+$$A_{ij} = \begin{cases} 1 & \text{if there is an edge between node } i \text{ and node } j \\ 0 & \text{otherwise} \end{cases}$$
+
+### Centrality Metrics
+
+Centrality measures identify the structural importance of a node within the network topology.
+
+#### 1. Degree Centrality
+Degree centrality measures the direct connectivity of a node. For an undirected graph, the degree of node $i$ is $k_i = \sum_{j=1}^n A_{ij}$. The normalized degree centrality is:
+$$C_D(i) = \frac{k_i}{n-1}$$
+
+#### 2. Closeness Centrality
+Closeness centrality measures how close a node is to all other nodes in the network, based on the average shortest path distance $d(i, j)$ between node $i$ and node $j$:
+$$C_C(i) = \frac{n-1}{\sum_{j \neq i} d(i, j)}$$
+Nodes with high closeness centrality can disseminate information quickly throughout the network.
+
+#### 3. Betweenness Centrality
+Betweenness centrality quantifies the extent to which a node lies on the shortest paths between other node pairs. Let $\sigma_{st}$ be the total number of shortest paths from node $s$ to node $t$, and let $\sigma_{st}(i)$ be the number of those paths that pass through node $i$.
+$$C_B(i) = \sum_{s \neq i \neq t} \frac{\sigma_{st}(i)}{\sigma_{st}}$$
+For an undirected graph, betweenness is typically normalized by dividing by the number of pairs $(n-1)(n-2)/2$.
+
+#### 4. Eigenvector Centrality
+Eigenvector centrality assigns relative scores to nodes based on the principle that connections to highly central nodes contribute more to a node's score. The centrality $x_i$ of node $i$ is proportional to the sum of the centralities of its neighbors:
+$$x_i = \frac{1}{\lambda} \sum_{j=1}^n A_{ij} x_j \implies \mathbf{A}\mathbf{x} = \lambda \mathbf{x}$$
+By the **Perron-Frobenius Theorem**, if the graph is connected, the adjacency matrix $\mathbf{A}$ has a unique largest real eigenvalue $\lambda_{\max} > 0$, and the corresponding eigenvector $\mathbf{x}$ has strictly positive entries. Thus, eigenvector centrality is defined as the eigenvector corresponding to $\lambda_{\max}$.
+
+#### 5. PageRank
+PageRank is a variant of eigenvector centrality that models a random surfer. It introduces a damping factor $d$ (usually $d = 0.85$) to represent the probability that a user continues clicking links rather than jumping to a random node.
+$$PR(i) = \frac{1-d}{n} + d \sum_{j \in M(i)} \frac{PR(j)}{L(j)}$$
+where $M(i)$ is the set of nodes that link to $i$, and $L(j)$ is the out-degree of node $j$.
+
+---
+
+### Step-by-Step Manual Calculation
+
+Consider a path graph $P_4$ consisting of $n = 4$ nodes connected in a line:
+$$1 \longleftrightarrow 2 \longleftrightarrow 3 \longleftrightarrow 4$$
+
+The adjacency matrix $\mathbf{A}$ is:
+$$\mathbf{A} = \begin{pmatrix} 0 & 1 & 0 & 0 \\ 1 & 0 & 1 & 0 \\ 0 & 1 & 0 & 1 \\ 0 & 0 & 1 & 0 \end{pmatrix}$$
+
+#### 1. Degree Centrality
+The degree vector is $\mathbf{k} = (1, 2, 2, 1)'$. Normalizing by $n - 1 = 3$:
+*   $C_D(1) = 1/3 \approx 0.333$
+*   $C_D(2) = 2/3 \approx 0.667$
+*   $C_D(3) = 2/3 \approx 0.667$
+*   $C_D(4) = 1/3 \approx 0.333$
+
+#### 2. Closeness Centrality
+First, compute the shortest path distances $d(i, j)$:
+*   For node 1: $d(1, 2) = 1$, $d(1, 3) = 2$, $d(1, 4) = 3$. Sum = 6.
+*   For node 2: $d(2, 1) = 1$, $d(2, 3) = 1$, $d(2, 4) = 2$. Sum = 4.
+*   For node 3: $d(3, 1) = 2$, $d(3, 2) = 1$, $d(3, 4) = 1$. Sum = 4.
+*   For node 4: $d(4, 1) = 3$, $d(4, 2) = 2$, $d(4, 3) = 1$. Sum = 6.
+
+Closeness $C_C(i) = \frac{3}{\sum d(i, j)}$:
+*   $C_C(1) = 3/6 = 0.50$
+*   $C_C(2) = 3/4 = 0.75$
+*   $C_C(3) = 3/4 = 0.75$
+*   $C_C(4) = 3/6 = 0.50$
+
+#### 3. Betweenness Centrality
+We identify the shortest paths between all non-adjacent node pairs:
+*   Pair $(1, 3)$: Only shortest path is $1-2-3$, which passes through node 2.
+*   Pair $(1, 4)$: Only shortest path is $1-2-3-4$, which passes through nodes 2 and 3.
+*   Pair $(2, 4)$: Only shortest path is $2-3-4$, which passes through node 3.
+
+Sum the path fractions $\sigma_{st}(i)/\sigma_{st}$ passing through each node:
+*   Node 1: $C_B(1) = 0$ (end node)
+*   Node 2: $C_B(2) = \frac{\sigma_{13}(2)}{\sigma_{13}} + \frac{\sigma_{14}(2)}{\sigma_{14}} = 1 + 1 = 2$
+*   Node 3: $C_B(3) = \frac{\sigma_{14}(3)}{\sigma_{14}} + \frac{\sigma_{24}(3)}{\sigma_{24}} = 1 + 1 = 2$
+*   Node 4: $C_B(4) = 0$ (end node)
+
+Normalize by dividing by $(n-1)(n-2)/2 = (3 \times 2)/2 = 3$:
+*   $C_B(1) = C_B(4) = 0.0$
+*   $C_B(2) = C_B(3) = 2/3 \approx 0.667$
+
+#### 4. Eigenvector Centrality
+We solve the eigenvalue problem $\mathbf{A}\mathbf{x} = \lambda\mathbf{x}$. The characteristic equation is:
+$$\det(\mathbf{A} - \lambda\mathbf{I}) = \det\begin{pmatrix} -\lambda & 1 & 0 & 0 \\ 1 & -\lambda & 1 & 0 \\ 0 & 1 & -\lambda & 1 \\ 0 & 0 & 1 & -\lambda \end{pmatrix} = 0 \implies \lambda^4 - 3\lambda^2 + 1 = 0$$
+
+Let $y = \lambda^2$. The quadratic equation is $y^2 - 3y + 1 = 0$, giving roots:
+$$y = \frac{3 \pm \sqrt{5}}{2}$$
+The largest eigenvalue is $\lambda_{\max} = \sqrt{\frac{3 + \sqrt{5}}{2}} \approx 1.618$ (the Golden Ratio).
+
+Substitute $\lambda \approx 1.618$ into $\mathbf{A}\mathbf{x} = \lambda\mathbf{x}$:
+1.  $x_2 = \lambda x_1 \implies x_2 = 1.618 x_1$
+2.  $x_1 + x_3 = \lambda x_2 \implies x_1 + x_3 = 1.618(1.618 x_1) = 2.618 x_1 \implies x_3 = 1.618 x_1$
+3.  $x_2 + x_4 = \lambda x_3 \implies x_4 = 1.618(1.618 x_1) - 1.618 x_1 = x_1$
+
+So the eigenvector is $\mathbf{x} = (1, 1.618, 1.618, 1)'$. Normalizing such that $\sum x_i^2 = 1$:
+$$\sum x_i^2 = 1^2 + (1.618)^2 + (1.618)^2 + 1^2 = 2 + 2(2.618) = 7.236 \implies \sqrt{7.236} \approx 2.690$$
+*   $x_1 = x_4 = 1 / 2.690 \approx 0.372$
+*   $x_2 = x_3 = 1.618 / 2.690 \approx 0.602$
+
+---
+
+## Implementations
+
+We will create a simple undirected graph, compute degree and betweenness centrality, and plot the network.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+# Load library
+library(igraph)
+
+# Create a simple graph
+edges <- c(1,2, 1,3, 2,3, 3,4, 4,5, 4,6, 5,6)
+g <- make_graph(edges, directed = FALSE)
+
+# Compute centralities
+deg <- degree(g)
+betw <- betweenness(g)
+
+cat("Degree Centrality:\n")
+print(deg)
+cat("\nBetweenness Centrality:\n")
+print(betw)
+
+# Plot the graph
+plot(g, vertex.size=30, vertex.label.color="black", main="Simple Network")
+```
+
+## Python
+
+```{python}
+import networkx as nx
+import matplotlib.pyplot as plt
+
+# Create a simple graph
+G = nx.Graph()
+edges = [(1,2), (1,3), (2,3), (3,4), (4,5), (4,6), (5,6)]
+G.add_edges_from(edges)
+
+# Compute centralities
+deg = nx.degree_centrality(G)
+betw = nx.betweenness_centrality(G)
+
+print("Degree Centrality:")
+for k, v in deg.items():
+    print(f"Node {k}: {v:.2f}")
+
+print("\nBetweenness Centrality:")
+for k, v in betw.items():
+    print(f"Node {k}: {v:.2f}")
+
+# Plot the graph
+nx.draw(G, with_labels=True, node_color='lightblue', node_size=800, edge_color='gray')
+plt.title("Simple Network")
+plt.show()
+```
+
+:::
+
+## References
+
+- Max Kuhn, Kjell Johnson. *Applied Predictive Modeling*.

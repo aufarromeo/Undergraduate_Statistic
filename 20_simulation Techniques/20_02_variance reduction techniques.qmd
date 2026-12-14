@@ -1,0 +1,212 @@
+# Variance Reduction Techniques
+
+The standard Monte Carlo estimator $\hat{I}$ converges to the true value at a rate of $1/\sqrt{n}$. To achieve higher precision without increasing the computational burden (the number of samples $n$), we can employ Variance Reduction Techniques. These techniques manipulate the sampling process to produce estimators with the same expected value but a smaller variance.
+
+## Theoretical Intuition and Mathematics
+
+We discuss three primary variance reduction techniques: Importance Sampling, Antithetic Variates, and Control Variates.
+
+### 1. Antithetic Variates (AV)
+The method of antithetic variates introduces a negative correlation between pairs of simulated variables. Suppose we wish to estimate $I = \mathbb{E}[g(U)]$ where $U \sim \text{Uniform}(0, 1)$. We generate pairs of observations $(g(U_i), g(1-U_i))$.
+
+The antithetic estimator is:
+$$\hat{I}_{\text{AV}} = \frac{1}{n} \sum_{i=1}^{n/2} \left[ g(U_i) + g(1 - U_i) \right] = \frac{1}{n/2} \sum_{i=1}^{n/2} Y_i \quad \text{where} \quad Y_i = \frac{g(U_i) + g(1 - U_i)}{2}$$
+
+#### Mathematical Derivation of Variance Reduction:
+The variance of $Y_i$ is:
+$$\text{Var}(Y_i) = \text{Var}\left( \frac{g(U_i) + g(1 - U_i)}{2} \right) = \frac{1}{4} \left[ \text{Var}(g(U_i)) + \text{Var}(g(1 - U_i)) + 2\text{Cov}(g(U_i), g(1 - U_i)) \right]$$
+Since $U_i$ and $1 - U_i$ are both uniformly distributed, the marginal distributions of $g(U_i)$ and $g(1-U_i)$ are identical. Let $\sigma^2 = \text{Var}(g(U_i))$. Then:
+$$\text{Var}(Y_i) = \frac{1}{4} \left[ 2\sigma^2 + 2\text{Cov}(g(U_i), g(1 - U_i)) \right] = \frac{\sigma^2}{2} + \frac{1}{2}\text{Cov}(g(U_i), g(1 - U_i))$$
+The variance of the AV estimator based on $n$ total evaluations is:
+$$\text{Var}(\hat{I}_{\text{AV}}) = \frac{\text{Var}(Y_i)}{n/2} = \frac{\sigma^2}{n} + \frac{\text{Cov}(g(U_i), g(1 - U_i))}{n}$$
+For $n$ independent samples, the standard Monte Carlo variance is $\text{Var}(\hat{I}_{\text{MC}}) = \frac{\sigma^2}{n}$. Therefore, the AV estimator achieves variance reduction if and only if:
+$$\text{Cov}(g(U_i), g(1 - U_i)) < 0$$
+This condition is guaranteed if $g(x)$ is a monotonic function.
+
+---
+
+### 2. Control Variates (CV)
+Suppose we wish to estimate $I = \mathbb{E}[g(X)]$. We introduce a control variate $h(X)$ whose expectation $\mu_h = \mathbb{E}[h(X)]$ is known analytically. The controlled estimator is:
+$$Z_c = g(X) + c \left( h(X) - \mu_h \right)$$
+where $c$ is a constant.
+
+#### Mathematical Derivation of Optimal Coefficient ($c^*$):
+The expected value of $Z_c$ is:
+$$\mathbb{E}[Z_c] = \mathbb{E}[g(X)] + c(\mathbb{E}[h(X)] - \mu_h) = I + 0 = I$$
+Thus, $Z_c$ is unbiased for any choice of $c$. The variance of $Z_c$ is:
+$$\text{Var}(Z_c) = \text{Var}(g(X)) + c^2 \text{Var}(h(X)) + 2c\text{Cov}(g(X), h(X))$$
+To find the variance-minimizing coefficient $c^*$, we differentiate with respect to $c$ and set the derivative to zero:
+$$\frac{d}{dc}\text{Var}(Z_c) = 2c\text{Var}(h(X)) + 2\text{Cov}(g(X), h(X)) = 0 \implies c^* = -\frac{\text{Cov}(g(X), h(X))}{\text{Var}(h(X))}$$
+Substituting $c^*$ back into the variance formula yields:
+$$\text{Var}(Z_{c^*}) = \text{Var}(g(X)) - \frac{\text{Cov}(g(X), h(X))^2}{\text{Var}(h(X))} = \text{Var}(g(X)) (1 - \rho_{gh}^2)$$
+where $\rho_{gh}$ is the correlation coefficient between $g(X)$ and $h(X)$. The variance is reduced by a factor of $1 - \rho_{gh}^2$.
+
+---
+
+### 3. Importance Sampling (IS)
+Importance sampling reduces variance by sampling from an *importance density* $f(x)$ that is concentrated in regions where the integrand $g(x)$ is large.
+$$I = \int \frac{g(x)}{f(x)} f(x) dx = \mathbb{E}_f\left[ \frac{g(X)}{f(X)} \right]$$
+The estimator is:
+$$\hat{I}_{\text{IS}} = \frac{1}{n} \sum_{i=1}^n \frac{g(X_i)}{f(X_i)} \quad \text{where} \quad X_i \sim f(x)$$
+
+#### Mathematical Derivation of Optimal Density ($f^*(x)$):
+The variance of a single sample is:
+$$\text{Var}_f\left(\frac{g(X)}{f(X)}\right) = \mathbb{E}_f\left[ \left(\frac{g(X)}{f(X)}\right)^2 \right] - I^2 = \int \frac{g(x)^2}{f(x)} dx - I^2$$
+To minimize this variance, we minimize $\int \frac{g(x)^2}{f(x)} dx$ subject to $\int f(x) dx = 1$. Using the Lagrange multiplier method:
+$$\mathcal{L}(f, \mu) = \int \frac{g(x)^2}{f(x)} dx + \mu \left( \int f(x) dx - 1 \right)$$
+Taking the functional derivative with respect to $f(x)$ and setting it to zero:
+$$-\frac{g(x)^2}{f(x)^2} + \mu = 0 \implies f^*(x) = \frac{|g(x)|}{\sqrt{\mu}}$$
+Since $\int f^*(x) dx = 1$, the normalizing constant must be $\int |g(x)| dx$, yielding:
+$$f^*(x) = \frac{|g(x)|}{\int |g(t)| dt}$$
+If $g(x) \ge 0$, then $f^*(x) = g(x) / I$, which results in a zero-variance estimator. While $I$ is unknown, we select an $f(x)$ that closely approximates the shape of $g(x)$.
+
+---
+
+### Step-by-Step Manual Calculations
+
+We will estimate the integral $I = \int_0^1 e^x dx$ (analytical value $I = e - 1 \approx 1.71828$) using $2$ uniform random numbers:
+$$u_1 = 0.30, \quad u_2 = 0.80$$
+
+#### 1. Antithetic Variates
+*   **Subgroup 1 ($u_1 = 0.30$):**
+    $$g(u_1) = e^{0.30} \approx 1.34986, \quad g(1 - u_1) = e^{0.70} \approx 2.01375 \implies Y_1 = \frac{1.34986 + 2.01375}{2} = 1.68181$$
+*   **Subgroup 2 ($u_2 = 0.80$):**
+    $$g(u_2) = e^{0.80} \approx 2.22554, \quad g(1 - u_2) = e^{0.20} \approx 1.22140 \implies Y_2 = \frac{2.22554 + 1.22140}{2} = 1.72347$$
+*   **AV Estimate:**
+    $$\hat{I}_{\text{AV}} = \frac{Y_1 + Y_2}{2} = \frac{1.68181 + 1.72347}{2} = 1.70264$$
+
+#### 2. Control Variates
+Let $g(x) = e^x$, and choose $h(x) = x$ as the control variate.
+*   **Known Parameters:**
+    $$\mu_h = \mathbb{E}[X] = 0.50, \quad \text{Var}(X) = 1/12 \approx 0.08333$$
+    $$\text{Cov}(e^X, X) = \mathbb{E}[X e^X] - \mathbb{E}[e^X]\mathbb{E}[X] = 1 - (e - 1) \times 0.50 \approx 1 - 0.85914 = 0.14086$$
+    $$c^* = -\frac{\text{Cov}(e^X, X)}{\text{Var}(X)} = -\frac{0.14086}{0.08333} \approx -1.6903$$
+*   **Estimator Values:**
+    $$Z_c(x) = e^x - 1.6903(x - 0.50)$$
+    $$Z_c(u_1) = e^{0.30} - 1.6903(0.30 - 0.50) = 1.34986 + 0.33806 = 1.68792$$
+    $$Z_c(u_2) = e^{0.80} - 1.6903(0.80 - 0.50) = 2.22554 - 0.50709 = 1.71845$$
+*   **CV Estimate:**
+    $$\hat{I}_{\text{CV}} = \frac{Z_c(u_1) + Z_c(u_2)}{2} = \frac{1.68792 + 1.71845}{2} = 1.70319$$
+
+#### 3. Importance Sampling
+Choose the importance density $f(x) = \frac{2}{3}(1 + x)$ on $[0, 1]$.
+*   **Sampling via Inverse Transform:**
+    $$F(x) = \frac{2x + x^2}{3} \implies x = -1 + \sqrt{1 + 3U}$$
+    $$y_1 = -1 + \sqrt{1 + 3(0.30)} \approx 0.37840$$
+    $$y_2 = -1 + \sqrt{1 + 3(0.80)} \approx 0.84391$$
+*   **Calculate Weights $w(y_i) = g(y_i) / f(y_i)$:**
+    $$f(y_1) = \frac{2}{3}(1.37840) = 0.91893 \implies w(y_1) = \frac{e^{0.37840}}{0.91893} = \frac{1.45995}{0.91893} = 1.58875$$
+    $$f(y_2) = \frac{2}{3}(1.84391) = 1.22927 \implies w(y_2) = \frac{e^{0.84391}}{1.22927} = \frac{2.32544}{1.22927} = 1.89172$$
+*   **IS Estimate:**
+    $$\hat{I}_{\text{IS}} = \frac{w(y_1) + w(y_2)}{2} = \frac{1.58875 + 1.89172}{2} = 1.74024$$
+
+---
+
+## Numerical Comparison of Variance Reduction Techniques
+
+Let's estimate the integral of $g(x) = e^x$ from $0$ to $1$. The exact value is $e - 1 \approx 1.71828$. We compare Standard Monte Carlo, Antithetic Variates, Control Variates, and Importance Sampling.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+set.seed(123)
+n <- 100000
+g <- function(x) { exp(x) }
+
+# 1. Standard Monte Carlo
+u_mc <- runif(n)
+mc_estimates <- g(u_mc)
+mc_mean <- mean(mc_estimates)
+mc_var <- var(mc_estimates) / n
+
+# 2. Antithetic Variates (AV)
+u_av <- runif(n / 2)
+av_estimates <- (g(u_av) + g(1 - u_av)) / 2
+av_mean <- mean(av_estimates)
+av_var <- var(av_estimates) / (n / 2)
+
+# 3. Control Variates (CV)
+# h(x) = x, E[h(x)] = 0.5
+h_cv <- u_mc
+cov_gh <- cov(mc_estimates, h_cv)
+var_h <- var(h_cv)
+c_star <- -cov_gh / var_h
+cv_estimates <- mc_estimates + c_star * (h_cv - 0.5)
+cv_mean <- mean(cv_estimates)
+cv_var <- var(cv_estimates) / n
+
+# 4. Importance Sampling (IS)
+# f(x) = 2/3 * (1 + x) on [0,1]
+u_is <- runif(n)
+x_is <- -1 + sqrt(1 + 3 * u_is)
+f_is <- (2/3) * (1 + x_is)
+is_estimates <- g(x_is) / f_is
+is_mean <- mean(is_estimates)
+is_var <- var(is_estimates) / n
+
+cat(sprintf("Standard MC Mean: %.6f | Variance: %.10f\n", mc_mean, mc_var))
+cat(sprintf("Antithetic Mean:  %.6f | Variance: %.10f\n", av_mean, av_var))
+cat(sprintf("Control Var Mean: %.6f | Variance: %.10f\n", cv_mean, cv_var))
+cat(sprintf("Importance Mean:  %.6f | Variance: %.10f\n", is_mean, is_var))
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(123)
+n = 100000
+def g(x): return np.exp(x)
+
+# 1. Standard Monte Carlo
+u_mc = np.random.uniform(0, 1, n)
+mc_estimates = g(u_mc)
+mc_mean = np.mean(mc_estimates)
+mc_var = np.var(mc_estimates, ddof=1) / n
+
+# 2. Antithetic Variates (AV)
+u_av = np.random.uniform(0, 1, n // 2)
+av_estimates = (g(u_av) + g(1 - u_av)) / 2
+av_mean = np.mean(av_estimates)
+av_var = np.var(av_estimates, ddof=1) / (n // 2)
+
+# 3. Control Variates (CV)
+# h(x) = x, E[h(x)] = 0.5
+h_cv = u_mc
+cov_matrix = np.cov(mc_estimates, h_cv)
+cov_gh = cov_matrix[0, 1]
+var_h = cov_matrix[1, 1]
+c_star = -cov_gh / var_h
+cv_estimates = mc_estimates + c_star * (h_cv - 0.5)
+cv_mean = np.mean(cv_estimates)
+cv_var = np.var(cv_estimates, ddof=1) / n
+
+# 4. Importance Sampling (IS)
+# f(x) = 2/3 * (1 + x) on [0,1]
+u_is = np.random.uniform(0, 1, n)
+x_is = -1 + np.sqrt(1 + 3 * u_is)
+f_is = (2.0 / 3.0) * (1.0 + x_is)
+is_estimates = g(x_is) / f_is
+is_mean = np.mean(is_estimates)
+is_var = np.var(is_estimates, ddof=1) / n
+
+print(f"Standard MC Mean: {mc_mean:.6f} | Variance: {mc_var:.10f}")
+print(f"Antithetic Mean:  {av_mean:.6f} | Variance: {av_var:.10f}")
+print(f"Control Var Mean: {cv_mean:.6f} | Variance: {cv_var:.10f}")
+print(f"Importance Mean:  {is_mean:.6f} | Variance: {is_var:.10f}")
+```
+:::
+
+The variance is significantly reduced across all three techniques compared to standard Monte Carlo, with the control variate and importance sampling methods showing the highest efficiency gains for this function.
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

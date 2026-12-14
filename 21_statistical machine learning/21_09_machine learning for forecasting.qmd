@@ -1,0 +1,280 @@
+# Machine Learning for Forecasting
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+While classical time-series models such as ARIMA specify explicit parametric autocorrelation structures, supervised machine learning models recast forecasting as tabular regression via **lag embedding** and causal temporal feature engineering.
+
+## Lag-Embedding Design Matrix Formulation
+
+Given a univariate time series $\{y_1, y_2, \dots, y_T\}$, predicting $y_t$ from its $k$ most recent observations and causal summary statistics transforms the sequence into supervised input–target pairs $\{(\mathbf{x}_t, y_t)\}_{t=k+1}^T$:
+$$
+\mathbf{x}_t = \bigl[y_{t-1}, \, y_{t-2}, \, \dots, \, y_{t-k}, \; \text{rolling features}_t\bigr]^T \in \mathbb{R}^d, \qquad Y_t = y_t.
+$$
+Crucially, every rolling feature at time $t$ must be strictly **causal** (computed using indices $\le t - 1$) to prevent look-ahead leakage; for example, a trailing $w$-period rolling mean and standard deviation are defined as:
+$$
+\bar{y}_{t-1}^{(w)} = \frac{1}{w} \sum_{j=1}^w y_{t-j}, \qquad s_{t-1}^{(w)} = \sqrt{\frac{1}{w-1} \sum_{j=1}^w \left(y_{t-j} - \bar{y}_{t-1}^{(w)}\right)^2}.
+$$
+Stacking rows for $t = k+1, \dots, T$ yields the design matrix $\mathbf{X} \in \mathbb{R}^{(T-k) \times d}$ and target vector $\mathbf{y} \in \mathbb{R}^{T-k}$:
+$$
+\mathbf{X} = \begin{bmatrix}
+y_k & y_{k-1} & \cdots & y_1 & \text{rolling}_{k+1} \\
+y_{k+1} & y_k & \cdots & y_2 & \text{rolling}_{k+2} \\
+\vdots & \vdots & \ddots & \vdots & \vdots \\
+y_{T-1} & y_{T-2} & \cdots & y_{T-k} & \text{rolling}_T
+\end{bmatrix}, \qquad
+\mathbf{y} = \begin{bmatrix} y_{k+1} \\ y_{k+2} \\ \vdots \\ y_T \end{bmatrix}.
+$$
+Seasonal dynamics can also be incorporated through seasonal lags ($y_{t-m}$ for period $m$) or deterministic Fourier terms $\sin(2\pi t / m), \cos(2\pi t / m)$.
+
+## Direct vs. Recursive $h$-Step Forecasting
+
+When forecasting $H > 1$ periods beyond the origin $T$, two distinct multi-step architectures arise:
+
+1. **Recursive (Iterated) Strategy:**
+   Fit a single one-step-ahead model $\hat{f}$ predicting $y_t$ from $\mathbf{x}_t$, then iterate predictions sequentially for $h = 1, \dots, H$:
+   $$
+   \hat{y}_{T+1 \mid T} = \hat{f}\bigl(y_T, y_{T-1}, \dots, y_{T-k+1}, \text{rolling}_{T+1}\bigr),
+   $$
+   $$
+   \hat{y}_{T+h \mid T} = \hat{f}\bigl(\tilde{y}_{T+h-1}, \tilde{y}_{T+h-2}, \dots, \tilde{y}_{T+h-k}, \widetilde{\text{rolling}}_{T+h}\bigr),
+   $$
+   where $\tilde{y}_\tau = y_\tau$ for $\tau \le T$ and $\tilde{y}_\tau = \hat{y}_{\tau \mid T}$ for $\tau > T$. Recursive forecasting requires only one fitted model and naturally accommodates arbitrary horizons $H$, but forecast errors propagate and accumulate as predicted values replace true lags.
+
+2. **Direct Strategy:**
+   Train $H$ horizon-specific models $\hat{f}_1, \dots, \hat{f}_H$, where each $\hat{f}_h$ predicts $y_{T+h}$ directly from observed lags available at origin $T$:
+   $$
+   \hat{y}_{T+h \mid T} = \hat{f}_h\bigl(y_T, y_{T-1}, \dots, y_{T-k+1}, \text{rolling}_{T+1}\bigr), \qquad h = 1, \dots, H.
+   $$
+   Direct forecasting avoids feeding noisy predictions back as predictors, reducing multi-step error accumulation at the cost of fitting $H$ separate models, reduced sample size ($T - k - h + 1$) at long horizons, and potential lack of smoothness across adjacent horizons.
+
+## Tree Extrapolation Limits and First-Differencing
+
+Tree-based ensembles (Decision Trees, Random Forests, and Gradient Boosted Trees) partition feature space $\mathbb{R}^d$ into $J$ disjoint hyperrectangular leaves $R_1, \dots, R_J$ and assign each leaf a constant equal to the training sample average in that region:
+$$
+\hat{f}_{\text{tree}}(\mathbf{x}) = \sum_{j=1}^J \bar{y}_{R_j} \, \mathbb{I}(\mathbf{x} \in R_j), \qquad \bar{y}_{R_j} = \frac{1}{|R_j|} \sum_{i \in R_j} y_i.
+$$
+Because every leaf mean is a convex combination of training targets, **every tree and every Random Forest average** $\hat{f}_{\text{RF}}(\mathbf{x}) = \frac{1}{B}\sum_{b=1}^B \hat{f}_b(\mathbf{x})$ is strictly bounded by the training target range for **any** input $\mathbf{x} \in \mathbb{R}^d$:
+$$
+\min_{i \in \mathcal{D}_{\text{train}}} y_i \le \hat{f}_{\text{RF}}(\mathbf{x}) \le \max_{i \in \mathcal{D}_{\text{train}}} y_i.
+$$
+Consequently, if a series exhibits an upward or downward trend such that future observations $y_{T+h}$ exceed $\max y_{\text{train}}$ (or fall below $\min y_{\text{train}}$), a raw-level tree ensemble cannot extrapolate beyond the training envelope and flattens out artificially.
+
+**First-Differencing Remedy:** Applying the difference operator $\Delta y_t = y_t - y_{t-1}$ removes linear/stochastic trend levels so the model learns stationary period-to-period changes $\widehat{\Delta y}_t = \hat{f}(\Delta y_{t-1}, \dots, \Delta y_{t-k})$ whose values stay well inside $[\min \Delta y_{\text{train}}, \max \Delta y_{\text{train}}]$. Level forecasts are reconstructed cumulatively from the last observed training level $y_T$:
+$$
+\hat{y}_{T+h \mid T} = y_T + \sum_{j=1}^h \widehat{\Delta y}_{T+j \mid T},
+$$
+allowing the reconstructed trajectory to extrapolate smoothly beyond $\max y_{\text{train}}$.
+
+## Expanding-Window Time-Series Cross-Validation
+
+Standard randomized $K$-fold cross-validation violates temporal ordering: future observations appear in training folds while past observations appear in validation folds, causing severe **look-ahead leakage** and overly optimistic error estimates.
+
+Instead, evaluate forecasting models using **expanding-window (rolling-origin) cross-validation** across $M$ chronologically ordered origins $t_1 < t_2 < \dots < t_M$ with forecast horizon $H$:
+- For split $m \in \{1, \dots, M\}$, train only on history $\{1, \dots, t_m\}$ (including any differencing or scaling transformations fitted strictly on $\{1, \dots, t_m\}$) and forecast the future block $\{t_m + 1, \dots, t_m + H\}$.
+- Aggregate out-of-sample forecast error across all origins and horizons:
+  $$
+  \text{CV}_{\text{TS}} = \frac{1}{M H} \sum_{m=1}^M \sum_{h=1}^H \bigl( y_{t_m + h} - \hat{y}_{t_m + h \mid t_m}^{(m)} \bigr)^2.
+  $$
+
+## Step-by-Step Manual Calculation
+
+Consider the observed series $y = [10, 12, 15, 19, 24]$ ($T = 5$).
+
+**Step 1: Construct the Lag-2 Design Matrix and First Differences**
+
+For $t = 3, 4, 5$, the raw lag-2 feature matrix $\mathbf{X}_{\text{raw}}$ (columns $y_{t-1}, y_{t-2}$) and target vector $\mathbf{y}$ are:
+$$
+\mathbf{X}_{\text{raw}} = \begin{bmatrix}
+y_2 & y_1 \\
+y_3 & y_2 \\
+y_4 & y_3
+\end{bmatrix}
+= \begin{bmatrix}
+12 & 10 \\
+15 & 12 \\
+19 & 15
+\end{bmatrix}, \qquad
+\mathbf{y} = \begin{bmatrix} y_3 \\ y_4 \\ y_5 \end{bmatrix} = \begin{bmatrix} 15 \\ 19 \\ 24 \end{bmatrix}.
+$$
+Notice that any un-differenced regression tree trained on $\mathbf{y}$ can never output a forecast exceeding $\max(\mathbf{y}) = 24$. Meanwhile, the first-differenced series $\Delta y_t = y_t - y_{t-1}$ for $t = 2, 3, 4, 5$ is:
+$$
+\Delta y_2 = 12 - 10 = 2, \quad \Delta y_3 = 15 - 12 = 3, \quad \Delta y_4 = 19 - 15 = 4, \quad \Delta y_5 = 24 - 19 = 5.
+$$
+
+**Step 2: Fit an Exact Linear / AR(2) Rule**
+
+Consider the linear AR(2) model with intercept:
+$$
+y_t = \beta_0 + \phi_1 y_{t-1} + \phi_2 y_{t-2}.
+$$
+Augmenting $\mathbf{X}_{\text{raw}}$ with a leading column of ones gives the $3 \times 3$ design matrix:
+$$
+\tilde{\mathbf{X}} = \begin{bmatrix}
+1 & 12 & 10 \\
+1 & 15 & 12 \\
+1 & 19 & 15
+\end{bmatrix}.
+$$
+Checking invertibility via row reductions (subtracting row 1 from rows 2 and 3), $\det(\tilde{\mathbf{X}}) = \det\begin{pmatrix} 3 & 2 \\ 7 & 5 \end{pmatrix} = 15 - 14 = 1 \neq 0$, so the OLS system $\tilde{\mathbf{X}} \hat{\boldsymbol{\beta}} = \mathbf{y}$ has a unique exact solution. Solving the linear system:
+1. Row 2 minus Row 1: $3\hat{\phi}_1 + 2\hat{\phi}_2 = 19 - 15 = 4$.
+2. Row 3 minus Row 2: $4\hat{\phi}_1 + 3\hat{\phi}_2 = 24 - 19 = 5$.
+3. Multiply (1) by $3$ and (2) by $2$, then subtract: $(9 - 8)\hat{\phi}_1 = 12 - 10 \implies \hat{\phi}_1 = 2$.
+4. Back-substitute: $3(2) + 2\hat{\phi}_2 = 4 \implies \hat{\phi}_2 = -1$, and from Row 1: $\hat{\beta}_0 = 15 - 2(12) + 10 = 1$.
+
+Thus the fitted AR(2) rule is:
+$$
+\hat{y}_t = 1 + 2 y_{t-1} - y_{t-2},
+$$
+which is algebraically equivalent to the first-difference progression $\Delta y_t = 1 + \Delta y_{t-1}$.
+
+**Step 3: Compute the 2-Step Recursive Forecast ($\hat{y}_6, \hat{y}_7$)**
+
+Using $y_5 = 24$ and $y_4 = 19$:
+- **Step $h = 1$ ($t = 6$):**
+  $$
+  \hat{y}_6 = 1 + 2(24) - 19 = 1 + 48 - 19 = 30 \qquad (\text{equivalently, } \widehat{\Delta y}_6 = 1 + 5 = 6, \; \hat{y}_6 = 24 + 6 = 30).
+  $$
+- **Step $h = 2$ ($t = 7$):** Feed $\hat{y}_6 = 30$ back as lag 1 alongside $y_5 = 24$ as lag 2:
+  $$
+  \hat{y}_7 = 1 + 2(30) - 24 = 1 + 60 - 24 = 37 \qquad (\text{equivalently, } \widehat{\Delta y}_7 = 1 + 6 = 7, \; \hat{y}_7 = 30 + 7 = 37).
+  $$
+
+Notice how both the linear AR(2) model and differenced modeling extrapolate smoothly past $\max(y_{\text{train}}) = 24$ to $30$ and $37$, whereas a raw-level tree ensemble remains capped at $\le 24$.
+
+## Implementation Example: Raw vs. Differenced Random Forest Forecasting
+
+We simulate $T = 150$ observations from a trended seasonal process $y_t = 0.35 t + 2.5 \sin(2\pi t / 12) + \varepsilon_t$ ($\varepsilon_t \sim \mathcal{N}(0, 0.3^2)$), train on $t = 1, \dots, 120$, and perform recursive 30-step forecasting over $t = 121, \dots, 150$ using lags $1, \dots, 12$ plus a causal 3-period rolling mean.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| warning: false
+#| message: false
+library(randomForest)
+
+set.seed(42)
+n_total <- 150
+n_train <- 120
+t_idx <- seq_len(n_total)
+y <- 0.35 * t_idx + 2.5 * sin(2 * pi * t_idx / 12) + rnorm(n_total, sd = 0.3)
+
+y_train <- y[seq_len(n_train)]
+y_test <- y[(n_train + 1):n_total]
+
+# Shared helper: build lag-k + causal 3-period rolling mean design matrix
+make_lag_df <- function(series, max_lag = 12) {
+  n <- length(series)
+  rows <- (max_lag + 1):n
+  lag_mat <- sapply(seq_len(max_lag), function(k) series[rows - k])
+  colnames(lag_mat) <- paste0("Lag", seq_len(max_lag))
+  roll_mean3 <- rowMeans(lag_mat[, 1:3, drop = FALSE])
+  data.frame(Target = series[rows], lag_mat, RollMean3 = roll_mean3)
+}
+
+# Shared helper: recursive h-step forecast
+recursive_forecast <- function(model, history, horizon, max_lag = 12) {
+  hist_vec <- history
+  preds <- numeric(horizon)
+  col_names <- c(paste0("Lag", seq_len(max_lag)), "RollMean3")
+  for (h in seq_len(horizon)) {
+    lags <- rev(tail(hist_vec, max_lag))
+    feat_vec <- c(lags, mean(lags[1:3]))
+    newdata <- as.data.frame(as.list(setNames(feat_vec, col_names)))
+    next_val <- as.numeric(predict(model, newdata = newdata))
+    preds[h] <- next_val
+    hist_vec <- c(hist_vec, next_val)
+  }
+  preds
+}
+
+# 1. Raw-level Random Forest (cannot extrapolate above max(y_train))
+df_raw <- make_lag_df(y_train, max_lag = 12)
+rf_raw <- randomForest(Target ~ ., data = df_raw, ntree = 200)
+preds_raw <- recursive_forecast(rf_raw, y_train, horizon = length(y_test), max_lag = 12)
+
+# 2. First-differenced Random Forest + cumulative level reconstruction
+dy_train <- diff(y_train)
+df_diff <- make_lag_df(dy_train, max_lag = 12)
+rf_diff <- randomForest(Target ~ ., data = df_diff, ntree = 200)
+preds_dy <- recursive_forecast(rf_diff, dy_train, horizon = length(y_test), max_lag = 12)
+preds_diff <- y_train[length(y_train)] + cumsum(preds_dy)
+
+mse_raw <- mean((y_test - preds_raw)^2)
+rmse_raw <- sqrt(mse_raw)
+mse_diff <- mean((y_test - preds_diff)^2)
+rmse_diff <- sqrt(mse_diff)
+
+cat(sprintf("Train Max: %.2f | Test Range: [%.2f, %.2f]\n",
+            max(y_train), min(y_test), max(y_test)))
+cat(sprintf("Raw RF        -> Test MSE: %.4f | Test RMSE: %.4f\n", mse_raw, rmse_raw))
+cat(sprintf("Differenced RF -> Test MSE: %.4f | Test RMSE: %.4f\n", mse_diff, rmse_diff))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_squared_error
+
+np.random.seed(42)
+n_total, n_train = 150, 120
+t_idx = np.arange(1, n_total + 1)
+y = 0.35 * t_idx + 2.5 * np.sin(2 * np.pi * t_idx / 12) + np.random.normal(0, 0.3, n_total)
+
+y_train = y[:n_train]
+y_test = y[n_train:]
+feature_cols = [f"Lag{k}" for k in range(1, 13)] + ["RollMean3"]
+
+def make_lag_df(series, max_lag=12):
+    df = pd.DataFrame({"Target": series})
+    for k in range(1, max_lag + 1):
+        df[f"Lag{k}"] = df["Target"].shift(k)
+    df["RollMean3"] = df[["Lag1", "Lag2", "Lag3"]].mean(axis=1)
+    return df.dropna().reset_index(drop=True)
+
+def recursive_forecast(model, history, horizon, max_lag=12):
+    hist_vec = list(history)
+    preds = []
+    for _ in range(horizon):
+        lags = hist_vec[-max_lag:][::-1]
+        feat_row = pd.DataFrame([lags + [np.mean(lags[:3])]], columns=feature_cols)
+        next_val = float(model.predict(feat_row)[0])
+        preds.append(next_val)
+        hist_vec.append(next_val)
+    return np.array(preds)
+
+# 1. Raw-level Random Forest (bounded by max(y_train))
+df_raw = make_lag_df(y_train, max_lag=12)
+rf_raw = RandomForestRegressor(n_estimators=200, random_state=42)
+rf_raw.fit(df_raw[feature_cols], df_raw["Target"])
+preds_raw = recursive_forecast(rf_raw, y_train, horizon=len(y_test), max_lag=12)
+
+# 2. First-differenced Random Forest + cumulative level reconstruction
+dy_train = np.diff(y_train)
+df_diff = make_lag_df(dy_train, max_lag=12)
+rf_diff = RandomForestRegressor(n_estimators=200, random_state=42)
+rf_diff.fit(df_diff[feature_cols], df_diff["Target"])
+preds_dy = recursive_forecast(rf_diff, dy_train, horizon=len(y_test), max_lag=12)
+preds_diff = y_train[-1] + np.cumsum(preds_dy)
+
+mse_raw = mean_squared_error(y_test, preds_raw)
+rmse_raw = np.sqrt(mse_raw)
+mse_diff = mean_squared_error(y_test, preds_diff)
+rmse_diff = np.sqrt(mse_diff)
+
+print(f"Train Max: {y_train.max():.2f} | Test Range: [{y_test.min():.2f}, {y_test.max():.2f}]")
+print(f"Raw RF         -> Test MSE: {mse_raw:.4f} | Test RMSE: {rmse_raw:.4f}")
+print(f"Differenced RF -> Test MSE: {mse_diff:.4f} | Test RMSE: {rmse_diff:.4f}")
+```
+:::
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

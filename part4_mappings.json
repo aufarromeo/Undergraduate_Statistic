@@ -1,0 +1,253 @@
+{
+  "28": {
+    "title": "Probabilistic Machine Learning",
+    "subchapters": {
+      "28_00_intro to probabilistic ml": {
+        "book": "probabilistic machine learning intro.pdf",
+        "pages": [
+          1,
+          25
+        ],
+        "topics": [
+          "probabilistic perspective",
+          "bayes rule in ML"
+        ]
+      },
+      "28_01_gaussian processes": {
+        "book": "probabilistic machine learning intro.pdf",
+        "pages": [
+          550,
+          580
+        ],
+        "topics": [
+          "gaussian process regression GPR",
+          "kernel functions",
+          "covariance function",
+          "marginal likelihood optimization"
+        ]
+      },
+      "28_02_variational inference": {
+        "book": "probabilistic machine learning advance topic.pdf",
+        "pages": [
+          310,
+          345
+        ],
+        "topics": [
+          "kullback-leibler divergence",
+          "evidence lower bound ELBO",
+          "mean-field approximation",
+          "coordinate ascent variational inference CAVI"
+        ]
+      },
+      "28_03_latent variable models": {
+        "book": "probabilistic machine learning intro.pdf",
+        "pages": [
+          710,
+          745
+        ],
+        "topics": [
+          "expectation-maximization EM algorithm",
+          "gaussian mixture models GMM",
+          "latent dirichlet allocation LDA"
+        ]
+      }
+    }
+  },
+  "29": {
+    "title": "Deep Learning",
+    "subchapters": {
+      "29_00_intro to deep learning": {
+        "book": "Deep Learning Ian Goodfellow, Yoshua Bengio, Aaron Courville (2017, MIT).pdf",
+        "pages": [
+          1,
+          25
+        ],
+        "topics": [
+          "deep learning history",
+          "representation learning",
+          "computational graphs"
+        ]
+      },
+      "29_01_backpropagation and optimization": {
+        "book": "Deep Learning Ian Goodfellow, Yoshua Bengio, Aaron Courville (2017, MIT).pdf",
+        "pages": [
+          196,
+          224
+        ],
+        "topics": [
+          "chain rule of calculus",
+          "sgd",
+          "adam optimizer",
+          "vanishing and exploding gradients"
+        ]
+      },
+      "29_02_regularization in deep networks": {
+        "book": "Deep Learning Ian Goodfellow, Yoshua Bengio, Aaron Courville (2017, MIT).pdf",
+        "pages": [
+          225,
+          260
+        ],
+        "topics": [
+          "dropout",
+          "l2 weight decay",
+          "early stopping",
+          "batch normalization"
+        ]
+      },
+      "29_03_generative models": {
+        "book": "Deep Learning Ian Goodfellow, Yoshua Bengio, Aaron Courville (2017, MIT).pdf",
+        "pages": [
+          645,
+          680
+        ],
+        "topics": [
+          "generative adversarial networks GAN",
+          "variational autoencoders VAE",
+          "reparameterization trick",
+          "adversarial training"
+        ]
+      }
+    }
+  },
+  "30": {
+    "title": "Natural Language Processing",
+    "subchapters": {
+      "30_00_intro to natural language processing": {
+        "book": "NLP book.pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "tokenization",
+          "regular expressions",
+          "bag of words",
+          "tf-idf"
+        ]
+      },
+      "30_01_word embeddings": {
+        "book": "NLP book.pdf",
+        "pages": [
+          110,
+          135
+        ],
+        "topics": [
+          "word2vec",
+          "continuous bag of words CBOW",
+          "skip-gram model",
+          "negative sampling",
+          "glove"
+        ]
+      },
+      "30_02_recurrent neural networks": {
+        "book": "NLP book.pdf",
+        "pages": [
+          180,
+          204
+        ],
+        "topics": [
+          "rnn architecture",
+          "long short-term memory LSTM",
+          "gated recurrent unit GRU"
+        ]
+      },
+      "30_03_transformers and attention": {
+        "book": "NLP book.pdf",
+        "pages": [
+          205,
+          229
+        ],
+        "topics": [
+          "self-attention mechanism",
+          "multi-head attention",
+          "encoder-decoder architecture",
+          "positional encoding"
+        ]
+      },
+      "30_04_large language models (LLMs)": {
+        "book": "NLP book.pdf",
+        "pages": [
+          230,
+          265
+        ],
+        "topics": [
+          "pre-training",
+          "instruction tuning",
+          "rlhf",
+          "gpt models",
+          "decoder-only architecture"
+        ]
+      }
+    }
+  },
+  "31": {
+    "title": "Computer Vision",
+    "subchapters": {
+      "31_00_intro to computer vision": {
+        "book": "Computer vision book.pdf",
+        "pages": [
+          1,
+          20
+        ],
+        "topics": [
+          "image representation",
+          "digital filters",
+          "edge detection"
+        ]
+      },
+      "31_01_convolutional neural networks": {
+        "book": "Computer vision book.pdf",
+        "pages": [
+          310,
+          339
+        ],
+        "topics": [
+          "convolutional layers",
+          "pooling layers",
+          "receptive field",
+          "stride and padding"
+        ]
+      },
+      "31_02_advanced architectures": {
+        "book": "Computer vision book.pdf",
+        "pages": [
+          340,
+          369
+        ],
+        "topics": [
+          "alexnet",
+          "vgg",
+          "resnet",
+          "residual connections",
+          "efficientnet"
+        ]
+      },
+      "31_03_object detection": {
+        "book": "Computer vision book.pdf",
+        "pages": [
+          370,
+          399
+        ],
+        "topics": [
+          "bounding boxes",
+          "intersection over union IoU",
+          "yolo algorithm",
+          "r-cnn models"
+        ]
+      },
+      "31_04_image segmentation and generative vision": {
+        "book": "Computer vision book.pdf",
+        "pages": [
+          400,
+          435
+        ],
+        "topics": [
+          "semantic segmentation",
+          "u-net",
+          "diffusion models",
+          "text-to-image synthesis"
+        ]
+      }
+    }
+  }
+}

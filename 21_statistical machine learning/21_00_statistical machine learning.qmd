@@ -1,0 +1,153 @@
+# Statistical Machine Learning
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Statistical Machine Learning unifies mathematical statistics, probability theory, and algorithmic optimization to construct models that learn generalizable patterns from empirical data. Whereas classical parametric statistics emphasizes parameter estimation, hypothesis testing, and asymptotic inference under tightly specified distributional assumptions, statistical machine learning prioritizes out-of-sample predictive accuracy, function approximation over flexible hypothesis classes, and explicit control of model complexity in finite samples.
+
+## Statistical Learning Theory
+
+Suppose we observe an independent and identically distributed (i.i.d.) training sample
+$$
+\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^n \sim P(\mathbf{X}, Y)^n,
+$$
+where $\mathbf{x}_i \in \mathcal{X} \subseteq \mathbb{R}^p$ is a $p$-dimensional vector of predictors (features) and $y_i \in \mathcal{Y}$ is the response (target).
+
+In the standard regression formulation ($\mathcal{Y} = \mathbb{R}$), we model the data-generating process as a signal-plus-noise relationship:
+$$
+Y = f(\mathbf{X}) + \varepsilon,
+$$
+where $f: \mathcal{X} \to \mathbb{R}$ is the unknown true regression function and $\varepsilon$ is a random error term satisfying:
+$$
+\mathbb{E}[\varepsilon \mid \mathbf{X}] = 0, \qquad \operatorname{Var}(\varepsilon \mid \mathbf{X}) = \sigma_\varepsilon^2 < \infty.
+$$
+Under squared error loss, the conditional expectation $f(\mathbf{x}) = \mathbb{E}[Y \mid \mathbf{X} = \mathbf{x}]$ is the Bayes-optimal predictor over all measurable functions—no estimator can achieve a lower expected squared prediction error than the irreducible noise floor $\sigma_\varepsilon^2$.
+
+### Risk Minimization and Empirical Risk Minimization
+
+Let $\mathcal{H} = \{h: \mathcal{X} \to \mathcal{Y}\}$ denote a chosen **hypothesis space** (e.g., linear functions, single-hidden-layer neural networks, kernel machines, or ensembles of decision trees), and let $L: \mathcal{Y} \times \mathcal{Y} \to \mathbb{R}_{\ge 0}$ be a non-negative **loss function** quantifying the discrepancy between target $y$ and prediction $h(\mathbf{x})$:
+
+- **Squared Error Loss (Regression):** $L(y, \hat{y}) = (y - \hat{y})^2$.
+- **Zero–One Loss (Classification):** $L(y, \hat{y}) = \mathbb{I}(y \neq \hat{y})$.
+- **Cross-Entropy / Log-Loss (Probabilistic Classification):** $L(y, \hat{\mathbf{p}}) = -\sum_{c=1}^C y_c \log \hat{p}_c$.
+
+The ultimate objective of statistical learning is to minimize the **expected (population) risk**:
+$$
+R(h) = \mathbb{E}_{(\mathbf{X}, Y) \sim P}\bigl[L(Y, h(\mathbf{X}))\bigr] = \int_{\mathcal{X} \times \mathcal{Y}} L(y, h(\mathbf{x})) \, dP(\mathbf{x}, y).
+$$
+Because the true joint distribution $P(\mathbf{X}, Y)$ is unknown, we cannot evaluate $R(h)$ directly. Instead, the **Empirical Risk Minimization (ERM)** principle replaces the population expectation with the sample average over $\mathcal{D}$:
+$$
+\widehat{R}_n(h) = \frac{1}{n} \sum_{i=1}^n L(y_i, h(\mathbf{x}_i)),
+$$
+and selects the hypothesis minimizing empirical risk:
+$$
+\hat{f} = \arg\min_{f \in \mathcal{H}} \frac{1}{n} \sum_{i=1}^n L(y_i, f(\mathbf{x}_i)).
+$$
+
+Unconstrained ERM over an overly expressive hypothesis space $\mathcal{H}$ risks **overfitting**: $\hat{f}$ can drive $\widehat{R}_n(\hat{f})$ near zero by memorizing idiosyncratic noise $\varepsilon_i$ while suffering high population risk $R(\hat{f})$. Letting $f^* = \arg\min_f R(f)$ be the unconstrained Bayes-optimal function and $f_{\mathcal{H}}^* = \arg\min_{f \in \mathcal{H}} R(f)$ be the best-in-class function, the excess risk decomposes into two competing sources:
+$$
+R(\hat{f}) - R(f^*) = \underbrace{\bigl(R(f_{\mathcal{H}}^*) - R(f^*)\bigr)}_{\text{Approximation Error}} + \underbrace{\bigl(R(\hat{f}) - R(f_{\mathcal{H}}^*)\bigr)}_{\text{Estimation Error}}.
+$$
+Rich hypothesis spaces shrink approximation error at the cost of higher estimation error (variance), motivating **Structural Risk Minimization (SRM)** / regularized ERM:
+$$
+\hat{f}_\lambda = \arg\min_{f \in \mathcal{H}} \left\{ \frac{1}{n} \sum_{i=1}^n L(y_i, f(\mathbf{x}_i)) + \lambda \, \Omega(f) \right\},
+$$
+where $\Omega(f)$ penalizes model capacity (such as $L_2$ weight decay $\|\mathbf{w}\|_2^2$, RKHS norm $\|f\|_{\mathcal{H}_K}^2$, or number of tree leaves $|T|$) and $\lambda \ge 0$ governs the complexity–fit trade-off.
+
+## Bias–Variance Decomposition
+
+To formalize why overly simple models underfit and overly flexible models overfit, consider squared error loss at a fixed test query point $x_0$, where $Y = f(x_0) + \varepsilon$ with $\mathbb{E}[\varepsilon] = 0$, $\operatorname{Var}(\varepsilon) = \sigma_\varepsilon^2$, and $\varepsilon$ independent of the random training set $\mathcal{D}$ used to fit $\hat{f}$.
+
+Because $\hat{f}(x_0)$ depends on the random realization $\mathcal{D}$, $\hat{f}(x_0)$ is itself a random variable with mean $\mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]$. We decompose the expected squared prediction error $\mathbb{E}_{\mathcal{D}, \varepsilon}[(Y - \hat{f}(x_0))^2]$ step by step:
+
+1. **Separate the irreducible observation noise $\varepsilon$:**
+   Substitute $Y = f(x_0) + \varepsilon$ and expand the square:
+   $$
+   \begin{aligned}
+   \mathbb{E}\bigl[(Y - \hat{f}(x_0))^2\bigr]
+   &= \mathbb{E}_{\mathcal{D}, \varepsilon}\Bigl[\bigl((f(x_0) - \hat{f}(x_0)) + \varepsilon\bigr)^2\Bigr] \\
+   &= \mathbb{E}_{\mathcal{D}}\bigl[(f(x_0) - \hat{f}(x_0))^2\bigr] + 2\,\mathbb{E}_{\mathcal{D}, \varepsilon}\bigl[\varepsilon\,(f(x_0) - \hat{f}(x_0))\bigr] + \mathbb{E}_{\varepsilon}[\varepsilon^2].
+   \end{aligned}
+   $$
+   Because $\varepsilon$ is independent of $\mathcal{D}$ (and hence of $\hat{f}(x_0)$) with $\mathbb{E}_\varepsilon[\varepsilon] = 0$, the cross-term vanishes:
+   $$
+   \mathbb{E}_{\mathcal{D}, \varepsilon}\bigl[\varepsilon\,(f(x_0) - \hat{f}(x_0))\bigr] = \mathbb{E}_{\varepsilon}[\varepsilon] \cdot \mathbb{E}_{\mathcal{D}}\bigl[f(x_0) - \hat{f}(x_0)\bigr] = 0,
+   $$
+   and $\mathbb{E}_{\varepsilon}[\varepsilon^2] = \operatorname{Var}(\varepsilon) = \sigma_\varepsilon^2$. Thus:
+   $$
+   \mathbb{E}\bigl[(Y - \hat{f}(x_0))^2\bigr] = \mathbb{E}_{\mathcal{D}}\bigl[(f(x_0) - \hat{f}(x_0))^2\bigr] + \sigma_\varepsilon^2.
+   $$
+
+2. **Center around the expected estimator $\mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]$:**
+   Add and subtract $\mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]$ inside the squared reducible error:
+   $$
+   f(x_0) - \hat{f}(x_0) = \Bigl(f(x_0) - \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]\Bigr) + \Bigl(\mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)] - \hat{f}(x_0)\Bigr).
+   $$
+   Squaring and taking expectations over $\mathcal{D}$ gives:
+   $$
+   \begin{aligned}
+   \mathbb{E}_{\mathcal{D}}\bigl[(f(x_0) - \hat{f}(x_0))^2\bigr]
+   &= \mathbb{E}_{\mathcal{D}}\Bigl[\bigl(f(x_0) - \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]\bigr)^2\Bigr] \\
+   &\quad + \mathbb{E}_{\mathcal{D}}\Bigl[\bigl(\hat{f}(x_0) - \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]\bigr)^2\Bigr] \\
+   &\quad + 2\,\mathbb{E}_{\mathcal{D}}\Bigl[\bigl(f(x_0) - \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]\bigr)\bigl(\mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)] - \hat{f}(x_0)\bigr)\Bigr].
+   \end{aligned}
+   $$
+   Since $f(x_0) - \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]$ is deterministic with respect to $\mathcal{D}$, it factors out of the cross-term:
+   $$
+   2\bigl(f(x_0) - \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]\bigr) \cdot \mathbb{E}_{\mathcal{D}}\Bigl[\mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)] - \hat{f}(x_0)\Bigr] = 2\bigl(f(x_0) - \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)]\bigr) \cdot 0 = 0.
+   $$
+
+3. **Combine into the Bias–Variance Identity:**
+   Defining $\text{Bias}(\hat{f}(x_0)) = \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)] - f(x_0)$ and $\text{Var}(\hat{f}(x_0)) = \mathbb{E}_{\mathcal{D}}\bigl[(\hat{f}(x_0) - \mathbb{E}_{\mathcal{D}}[\hat{f}(x_0)])^2\bigr]$, we obtain:
+   $$
+   \mathbb{E}\bigl[(Y - \hat{f}(x_0))^2\bigr] = \text{Bias}^2(\hat{f}(x_0)) + \text{Var}(\hat{f}(x_0)) + \sigma_\varepsilon^2.
+   $$
+
+This identity governs nearly every algorithmic choice in this chapter:
+
+- **Squared Bias ($\text{Bias}^2(\hat{f}(x_0))$)** reflects systematic approximation error caused by restrictive assumptions (e.g., fitting a linear hyperplane to a curved surface, over-pruned shallow trees, or excessively large $K$ in $K$-NN).
+- **Variance ($\text{Var}(\hat{f}(x_0))$)** reflects sensitivity of $\hat{f}(x_0)$ to finite-sample perturbations in $\mathcal{D}$ (e.g., unregularized deep trees or over-parameterized neural networks).
+- **Irreducible Error ($\sigma_\varepsilon^2$)** sets an absolute lower bound imposed by intrinsic stochastic noise in $Y$ given $\mathbf{X}$.
+
+Ensemble methods explicitly target each component of reducible error: **bagging and Random Forests** average decorrelated high-variance trees to drive down $\text{Var}(\hat{f}(x_0))$, whereas **Gradient Boosting** sequentially fits weak learners to pseudo-residuals to systematically reduce $\text{Bias}^2(\hat{f}(x_0))$.
+
+## Supervised vs. Unsupervised Learning Paradigms
+
+Statistical machine learning algorithms are organized primarily around the presence or absence of target supervision:
+
+| Dimension | Supervised Learning | Unsupervised Learning |
+| :--- | :--- | :--- |
+| **Observed Data** | Paired samples $\{(\mathbf{x}_i, y_i)\}_{i=1}^n$ | Feature vectors $\{\mathbf{x}_i\}_{i=1}^n$ without target labels |
+| **Statistical Target** | Conditional structure $P(Y \mid \mathbf{X})$ or $\mathbb{E}[Y \mid \mathbf{X}]$ | Marginal distribution $P(\mathbf{X})$, clusters, or latent manifolds |
+| **Primary Tasks** | **Regression** ($Y \in \mathbb{R}$) and **Classification** ($Y \in \{1,\dots,C\}$) | **Dimensionality Reduction** (PCA), **Clustering** ($k$-means, GMM), **Density / Anomaly Detection** |
+| **Training Objective** | Empirical risk minimization on labeled loss $L(y_i, f(\mathbf{x}_i))$ | Reconstruction error, log-likelihood, or within-cluster inertia |
+| **Validation Strategy** | Held-out test sets, $K$-fold CV, or time-ordered CV | Explained variance, silhouette score, held-out likelihood, or downstream utility |
+
+While **unsupervised** tools such as Principal Component Analysis (PCA) and clustering are covered in Chapter 14 and association/graph mining in Chapter 19, **Chapter 21** focuses on the core **supervised** statistical learning engines—neural networks, support vector machines, decision trees, ensembles, and autoregressive lag-embedded forecasting—whose performance is judged rigorously through out-of-sample generalization error.
+
+## Chapter Roadmap (`21_01`–`21_11`)
+
+The remainder of this chapter progresses systematically from foundational learning theory through neural architectures, margin-based kernel methods, tree-based ensembles, and time-series adaptation:
+
+- **`21_01` — Introduction to Machine Learning:** Contrasts supervised, unsupervised, and reinforcement learning; develops reducible versus irreducible error; analyzes $K$-Nearest Neighbors (KNN) decision boundaries as a concrete lens on the bias–variance trade-off; and implements baseline linear regression and KNN classifiers.
+- **`21_02` — Introduction to Neural Networks:** Introduces artificial neurons, common activation functions (Sigmoid, Tanh, ReLU, Softmax) with exact derivative derivations, regression and classification loss gradients, Multi-Layer Perceptron (MLP) notation, and the backpropagation chain rule.
+- **`21_03` — Neural Networks for Regression:** Formulates linear-output MLPs under Mean Squared Error with $L_2$ weight decay, derives explicit layer-by-layer backpropagation gradients, walks through a complete manual single-step update, and evaluates nonlinear sine-wave generalization on held-out test data.
+- **`21_04` — Neural Networks for Classification:** Derives Binary Cross-Entropy with Sigmoid outputs, Multiclass Softmax with Categorical Cross-Entropy, the log-sum-exp numerical stability trick, the exact $\hat{y}_c - y_c$ logit gradient proof, manual Softmax computation, and standardized multiclass classification on `iris`.
+- **`21_05` — Support Vector Machines for Regression (SVR):** Develops $\varepsilon$-insensitive margin regression, primal convex optimization with slack variables, Lagrange duality, and nonlinear function estimation via the kernel trick (Linear, Polynomial, and RBF kernels).
+- **`21_06` — Support Vector Machines for Classification:** Derives the maximal margin hyperplane for separable data, extends to soft-margin Support Vector Classifiers and their Lagrange dual formulation, identifies support vectors, and maps nonlinear boundaries into Reproducing Kernel Hilbert Spaces.
+- **`21_07` — Decision Trees:** Presents recursive binary splitting via Residual Sum of Squares (RSS) for regression trees and Gini / Shannon Cross-Entropy impurity for classification trees, works through a manual split-gain calculation, and introduces cost-complexity pruning.
+- **`21_08` — Ensemble Methods: Bagging and Boosting:** Proves mathematically how bootstrap aggregation reduces ensemble variance as $\rho\sigma^2 + \frac{1-\rho}{B}\sigma^2$, motivates Random Forest decorrelation, and contrasts parallel bagging with sequential residual-fitting boosting.
+- **`21_09` — Machine Learning for Forecasting:** Formalizes lag-embedded design matrices with causal rolling features, distinguishes direct versus recursive $h$-step forecasting, proves why tree ensembles cannot extrapolate outside the training range without first-differencing, details expanding-window time-series CV, and benchmarks raw versus differenced Random Forests.
+- **`21_10` — Random Forest:** Deepens ensemble tree theory with split-level feature subsampling ($m \approx \sqrt{p}$ or $p/3$), unbiased Out-of-Bag (OOB) error estimation, and Mean Decrease in Impurity (MDI) versus permutation-based Mean Decrease in Accuracy (MDA) variable importance.
+- **`21_11` — Gradient Boosting Machines:** Formulates boosting as functional gradient descent on differentiable loss functions using pseudo-residuals, shrinkage, and tree regularization, and highlights second-order Taylor expansions and split optimizations in XGBoost and LightGBM.
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.
+- Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong. *Mathematics for Machine Learning*.
+- Bernd Bischl, Raphael Sonabend, Lars Kotthoff, Michel Lang (Editors). *Applied Machine Learning Using mlr3 in R*.

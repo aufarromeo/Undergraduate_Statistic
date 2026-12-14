@@ -1,0 +1,247 @@
+
+# Split-Plot Designs
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+In standard factorial designs, we assume that we can completely
+randomize the order of all runs. However, in many industrial and
+agricultural settings, complete randomization is either impossible or
+prohibitively expensive because some factors are **hard to change**
+while others are **easy to change**.
+
+## Mathematical Formulation of a Split-Plot Model
+
+In a split-plot design, we have a whole-plot factor A (with $a$ levels)
+and a subplot factor B (with $b$ levels), replicated in $r$ blocks. The
+randomization is restricted: A is randomized to whole plots, and then B
+is randomized to subplots within each whole plot.
+
+The statistical model is a mixed-effects model:
+$$y_{ijk} = \mu + \alpha_i + \gamma_k + \eta_{ik} + \beta_j + (\alpha\beta)_{ij} + \epsilon_{ijk}$$
+where:
+
+- $i = 1, \dots, a$ (levels of whole-plot factor A) -
+$j = 1, \dots, b$ (levels of subplot factor B) - $k = 1, \dots, r$
+(blocks) - $\mu$ is the overall mean. - $\alpha_i$ is the fixed effect
+of whole-plot factor A (with $\sum \alpha_i = 0$). - $\gamma_k$ is the
+random effect of block $k$, where
+$\gamma_k \overset{iid}{\sim} N(0, \sigma_{Block}^2)$. - $\eta_{ik}$ is
+the **whole-plot error** (random effect), where
+$\eta_{ik} \overset{iid}{\sim} N(0, \sigma_{WP}^2)$. This error
+represents the random variation among whole plots. - $\beta_j$ is the
+fixed effect of subplot factor B (with $\sum \beta_j = 0$). -
+$(\alpha\beta)_{ij}$ is the fixed interaction effect of factors A and B
+(with constraints $\sum_i (\alpha\beta)_{ij} = 0$,
+$\sum_j (\alpha\beta)_{ij} = 0$). - $\epsilon_{ijk}$ is the **subplot
+error** (random error), where
+$\epsilon_{ijk} \overset{iid}{\sim} N(0, \sigma_{SP}^2)$, representing
+the error within whole plots.
+
+All random terms are assumed to be mutually independent.
+
+### ANOVA Structure and Expectation of Mean Squares
+
+The ANOVA table for a split-plot design is divided into a whole-plot
+portion and a subplot portion:
+
+| Source | Degrees of Freedom (DF) | Sum of Squares (SS) | Expected Mean Squares (EMS) | F-Test |
+|----|----|----|----|----|
+| **Whole-Plot** |  |  |  |  |
+| Blocks | $r - 1$ | $SS_{Blocks}$ | $\sigma_{SP}^2 + b\sigma_{WP}^2 + ab\sigma_{Block}^2$ |  |
+| Factor A | $a - 1$ | $SS_A$ | $\sigma_{SP}^2 + b\sigma_{WP}^2 + \frac{rb\sum \alpha_i^2}{a-1}$ | $\frac{MS_A}{MS_{Error(a)}}$ |
+| Error (a) | $(r-1)(a-1)$ | $SS_{Error(a)}$ | $\sigma_{SP}^2 + b\sigma_{WP}^2$ |  |
+| **Subplot** |  |  |  |  |
+| Factor B | $b - 1$ | $SS_B$ | $\sigma_{SP}^2 + \frac{ra\sum \beta_j^2}{b-1}$ | $\frac{MS_B}{MS_{Error(b)}}$ |
+| Interaction AB | $(a-1)(b-1)$ | $SS_{AB}$ | $\sigma_{SP}^2 + \frac{r\sum\sum (\alpha\beta)_{ij}^2}{(a-1)(b-1)}$ | $\frac{MS_{AB}}{MS_{Error(b)}}$ |
+| Error (b) | $a(b-1)(r-1)$ | $SS_{Error(b)}$ | $\sigma_{SP}^2$ |  |
+
+### Variance Components Estimation
+
+By matching the observed mean squares to their expectations:
+
+1. The
+subplot error variance is estimated directly:
+$$\hat{\sigma}_{SP}^2 = MS_{Error(b)}$$ 2. The whole-plot error variance
+is estimated as:
+$$\hat{\sigma}_{WP}^2 = \frac{MS_{Error(a)} - MS_{Error(b)}}{b}$$
+
+This is why we require a mixed-effects model: the tests for whole-plot
+effects and subplot effects have different error denominators and
+degrees of freedom.
+
+1.  **Whole Plot Error**: The error used to test the hard-to-change
+    factor (Fertilizer). Because there are fewer Whole Plots, this test
+    has fewer degrees of freedom and is less sensitive.
+2.  **Subplot Error**: The error used to test the easy-to-change factor
+    (Seed) and the interaction. This test is highly sensitive.
+
+## Implementation Details
+
+Analyzing a Split-Plot design requires Mixed-Effects models (since Whole
+Plots are often treated as random effects or blocks). Let's simulate
+data and fit the ANOVA.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# We use the 'lme4' and 'lmerTest' packages for mixed models in R
+library(lme4)
+library(lmerTest)
+
+set.seed(42)
+# 4 Whole plots (blocks)
+WholePlot <- factor(rep(1:4, each = 4))
+# Fertilizer assigned at Whole Plot level (2 plots get F1, 2 plots get F2)
+Fertilizer <- factor(rep(c("F1", "F1", "F2", "F2"), each=4))
+# Seeds assigned at subplot level
+Seed <- factor(rep(c("S1", "S2", "S3", "S4"), times=4))
+
+# Simulate yield (F2 is better, S3 is better)
+yield <- 50 + ifelse(Fertilizer=="F2", 10, 0) + 
+         ifelse(Seed=="S3", 15, 0) + 
+         rnorm(4, 0, 5)[WholePlot] + # Whole plot error
+         rnorm(16, 0, 2)             # Subplot error
+
+df_split <- data.frame(WholePlot, Fertilizer, Seed, Yield=yield)
+
+# Fit the Mixed Model. 
+# (1|WholePlot) specifies that WholePlot is a random intercept (the whole-plot error).
+model_split_r <- lmer(Yield ~ Fertilizer * Seed + (1|WholePlot), data = df_split)
+
+# Display ANOVA table
+print(summary(model_split_r))
+cat("\n--- lmer ANOVA Table ---\n")
+print(anova(model_split_r))
+
+# --- Manual Split-Plot ANOVA and Variance Components ---
+grand_mean <- mean(df_split$Yield)
+mean_fert <- tapply(df_split$Yield, df_split$Fertilizer, mean)
+mean_seed <- tapply(df_split$Yield, df_split$Seed, mean)
+mean_plot <- tapply(df_split$Yield, df_split$WholePlot, mean)
+mean_fs <- tapply(df_split$Yield, list(df_split$Fertilizer, df_split$Seed), mean)
+
+# Sum of Squares
+ss_total <- sum((df_split$Yield - grand_mean)^2)
+ss_fert <- 8 * sum((mean_fert - grand_mean)^2)
+ss_whole_plots <- 4 * sum((mean_plot - grand_mean)^2)
+ss_err_a <- ss_whole_plots - ss_fert
+ss_seed <- 4 * sum((mean_seed - grand_mean)^2)
+
+ss_fs <- 0
+for(i in 1:2) {
+  for(j in 1:4) {
+    ss_fs <- ss_fs + 2 * (mean_fs[i, j] - mean_fert[i] - mean_seed[j] + grand_mean)^2
+  }
+}
+ss_err_b <- ss_total - ss_fert - ss_err_a - ss_seed - ss_fs
+
+# Mean Squares
+ms_fert <- ss_fert / 1
+ms_err_a <- ss_err_a / 2
+ms_seed <- ss_seed / 3
+ms_fs <- ss_fs / 3
+ms_err_b <- ss_err_b / 6
+
+# Variance components estimation
+sigma_sp_sq <- ms_err_b
+sigma_wp_sq <- (ms_err_a - ms_err_b) / 4
+
+cat("\n--- Manual Split-Plot ANOVA ---\n")
+cat("SS Fertilizer (A):", ss_fert, "MS:", ms_fert, "\n")
+cat("SS Error (a) (WP Error):", ss_err_a, "MS:", ms_err_a, "\n")
+cat("SS Seed (B):", ss_seed, "MS:", ms_seed, "\n")
+cat("SS Fertilizer x Seed (AB):", ss_fs, "MS:", ms_fs, "\n")
+cat("SS Error (b) (SP Error):", ss_err_b, "MS:", ms_err_b, "\n")
+cat("\n--- Manual Variance Components ---\n")
+cat("Subplot Variance (sigma_SP^2):", sigma_sp_sq, "\n")
+cat("Whole-plot Variance (sigma_WP^2):", sigma_wp_sq, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+
+np.random.seed(42)
+WholePlot_py = np.repeat([1, 2, 3, 4], 4)
+Fertilizer_py = np.repeat(['F1', 'F1', 'F2', 'F2'], 4)
+Seed_py = np.tile(['S1', 'S2', 'S3', 'S4'], 4)
+
+# Simulate errors
+wp_error = np.random.normal(0, 5, 4)
+sp_error = np.random.normal(0, 2, 16)
+
+yield_py = 50 + np.where(Fertilizer_py=='F2', 10, 0) + \
+           np.where(Seed_py=='S3', 15, 0) + \
+           wp_error[WholePlot_py - 1] + sp_error
+
+df_split_py = pd.DataFrame({'WholePlot': WholePlot_py, 'Fertilizer': Fertilizer_py, 
+                            'Seed': Seed_py, 'Yield': yield_py})
+
+# Fit Mixed Linear Model using statsmodels
+model_split_py = smf.mixedlm("Yield ~ C(Fertilizer) * C(Seed)", 
+                             df_split_py, groups=df_split_py["WholePlot"]).fit()
+print("--- Statsmodels MixedLM Summary ---")
+print(model_split_py.summary())
+
+# --- Manual Split-Plot ANOVA and Variance Components ---
+grand_mean_py = df_split_py['Yield'].mean()
+mean_fert_py = df_split_py.groupby('Fertilizer')['Yield'].mean()
+mean_seed_py = df_split_py.groupby('Seed')['Yield'].mean()
+mean_plot_py = df_split_py.groupby('WholePlot')['Yield'].mean()
+mean_fs_py = df_split_py.groupby(['Fertilizer', 'Seed'])['Yield'].mean()
+
+# Sum of Squares
+ss_total_py = np.sum((df_split_py['Yield'] - grand_mean_py)**2)
+ss_fert_py = 8 * np.sum((mean_fert_py - grand_mean_py)**2)
+ss_whole_plots_py = 4 * np.sum((mean_plot_py - grand_mean_py)**2)
+ss_err_a_py = ss_whole_plots_py - ss_fert_py
+ss_seed_py = 4 * np.sum((mean_seed_py - grand_mean_py)**2)
+
+ss_fs_py = 0
+for f_level in mean_fert_py.index:
+    for s_level in mean_seed_py.index:
+        cell_mean = mean_fs_py.loc[(f_level, s_level)]
+        f_mean = mean_fert_py.loc[f_level]
+        s_mean = mean_seed_py.loc[s_level]
+        ss_fs_py += 2 * (cell_mean - f_mean - s_mean + grand_mean_py)**2
+
+ss_err_b_py = ss_total_py - ss_fert_py - ss_err_a_py - ss_seed_py - ss_fs_py
+
+# Mean Squares
+ms_fert_py = ss_fert_py / 1
+ms_err_a_py = ss_err_a_py / 2
+ms_seed_py = ss_seed_py / 3
+ms_fs_py = ss_fs_py / 3
+ms_err_b_py = ss_err_b_py / 6
+
+# Variance components estimation
+sigma_sp_sq_py = ms_err_b_py
+sigma_wp_sq_py = (ms_err_a_py - ms_err_b_py) / 4
+
+print("\n--- Manual Split-Plot ANOVA ---")
+print(f"SS Fertilizer (A): {ss_fert_py:.4f}, MS: {ms_fert_py:.4f}")
+print(f"SS Error (a) (WP Error): {ss_err_a_py:.4f}, MS: {ms_err_a_py:.4f}")
+print(f"SS Seed (B): {ss_seed_py:.4f}, MS: {ms_seed_py:.4f}")
+print(f"SS Fertilizer x Seed (AB): {ss_fs_py:.4f}, MS: {ms_fs_py:.4f}")
+print(f"SS Error (b) (SP Error): {ss_err_b_py:.4f}, MS: {ms_err_b_py:.4f}")
+print("\n--- Manual Variance Components ---")
+print(f"Subplot Variance (sigma_SP^2): {sigma_sp_sq_py:.4f}")
+print(f"Whole-plot Variance (sigma_WP^2): {sigma_wp_sq_py:.4f}")
+```
+:::
+
+## References
+
+-   Larry Wasserman. *All of Statistics (A Concise Course in Statistical
+    Inference)*.

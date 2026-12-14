@@ -1,0 +1,142 @@
+# Monte Carlo Integration
+
+Monte Carlo Integration is a numerical technique for evaluating definite integrals using random sampling. When integrals in high dimensions become analytically impossible or computationally too expensive for traditional numerical methods (like the trapezoidal rule), Monte Carlo integration provides an efficient alternative.
+
+## Theoretical Intuition and Mathematics
+
+Suppose we wish to evaluate the definite integral of a function $g(x)$ over a domain $D \subseteq \mathbb{R}^d$:
+$$I = \int_D g(x) dx$$
+
+We can reformulate this integration problem as an expectation problem by introducing a probability density function $f(x)$ whose support covers $D$ (meaning $f(x) > 0$ for all $x \in D$):
+$$I = \int_D \frac{g(x)}{f(x)} f(x) dx = \mathbb{E}_f \left[ \frac{g(X)}{f(X)} \right]$$
+where $X$ is a random variable distributed according to $f(x)$.
+
+By the **Law of Large Numbers**, if we draw $n$ independent and identically distributed (i.i.d.) samples $X_1, X_2, \dots, X_n$ from $f(x)$, the empirical mean converges to the true expectation:
+$$\hat{I}_n = \frac{1}{n} \sum_{i=1}^n \frac{g(X_i)}{f(X_i)} \xrightarrow{a.s.} I \quad \text{as } n \to \infty$$
+
+### Uniform Domain Integration
+If we integrate over a bounded interval $D = [a, b]$, the simplest choice for $f(x)$ is the Uniform distribution over $[a, b]$, with density $f(x) = \frac{1}{b-a}$. The estimator simplifies to:
+$$\hat{I}_n = \frac{b-a}{n} \sum_{i=1}^n g(X_i)$$
+where $X_i \sim \text{Uniform}(a, b)$.
+
+#### 1. Unbiasedness
+$$\mathbb{E}[\hat{I}_n] = \mathbb{E}\left[ \frac{b-a}{n} \sum_{i=1}^n g(X_i) \right] = \frac{b-a}{n} \sum_{i=1}^n \mathbb{E}[g(X_i)]$$
+Since $X_i$ are identically distributed:
+$$\mathbb{E}[g(X_i)] = \int_a^b g(x) \frac{1}{b-a} dx = \frac{I}{b-a}$$
+$$\mathbb{E}[\hat{I}_n] = \frac{b-a}{n} \cdot n \cdot \frac{I}{b-a} = I$$
+Thus, $\hat{I}_n$ is an unbiased estimator of $I$.
+
+#### 2. Variance and Confidence Intervals
+Since the samples $X_i$ are independent, the variance of the estimator is:
+$$\text{Var}(\hat{I}_n) = \text{Var}\left( \frac{b-a}{n} \sum_{i=1}^n g(X_i) \right) = \frac{(b-a)^2}{n^2} \sum_{i=1}^n \text{Var}(g(X_i)) = \frac{(b-a)^2 \sigma_g^2}{n}$$
+where $\sigma_g^2 = \text{Var}(g(X)) = \mathbb{E}[g(X)^2] - (\mathbb{E}[g(X)])^2$.
+
+By the **Central Limit Theorem**, as $n \to \infty$, the distribution of the estimator converges to a normal distribution:
+$$\frac{\hat{I}_n - I}{\text{SE}(\hat{I}_n)} \xrightarrow{d} N(0, 1) \quad \text{where} \quad \text{SE}(\hat{I}_n) = \frac{(b-a)\sigma_g}{\sqrt{n}}$$
+
+Since $\sigma_g$ is generally unknown, we estimate it using the sample standard deviation $S_g$:
+$$S_g = \sqrt{\frac{1}{n-1} \sum_{i=1}^n (g(X_i) - \bar{g})^2} \quad \text{where} \quad \bar{g} = \frac{1}{n} \sum_{i=1}^n g(X_i)$$
+This yields the asymptotic $(1-\alpha)$ confidence interval for the integral $I$:
+$$\left[ \hat{I}_n - z_{\alpha/2} \frac{(b-a) S_g}{\sqrt{n}}, \quad \hat{I}_n + z_{\alpha/2} \frac{(b-a) S_g}{\sqrt{n}} \right]$$
+The error decreases at rate $\mathcal{O}(1/\sqrt{n})$, which is notably independent of the dimension $d$, making Monte Carlo methods highly efficient for high-dimensional integration.
+
+---
+
+### Step-by-Step Manual Calculation
+
+We will approximate the integral $I = \int_0^2 x^2 dx$ (whose analytical value is $[x^3/3]_0^2 = 8/3 \approx 2.6667$) using $n = 4$ samples.
+
+#### Step 1: Draw Samples from $\text{Uniform}(0, 2)$
+Suppose the generated random samples are:
+$$x_1 = 0.5, \quad x_2 = 1.5, \quad x_3 = 1.0, \quad x_4 = 0.8$$
+
+#### Step 2: Compute $g(x_i) = x_i^2$
+$$g(x_1) = 0.25, \quad g(x_2) = 2.25, \quad g(x_3) = 1.00, \quad g(x_4) = 0.64$$
+
+#### Step 3: Compute Sample Average $\bar{g}$
+$$\bar{g} = \frac{0.25 + 2.25 + 1.00 + 0.64}{4} = \frac{4.14}{4} = 1.035$$
+
+#### Step 4: Compute the Integral Estimate $\hat{I}_4$
+$$\hat{I}_4 = (b - a) \bar{g} = (2 - 0) \times 1.035 = 2.070$$
+
+#### Step 5: Compute Sample Variance $S_g^2$
+$$S_g^2 = \frac{1}{n-1} \sum_{i=1}^4 (g(x_i) - \bar{g})^2$$
+$$(g(x_1) - \bar{g})^2 = (0.25 - 1.035)^2 = 0.616225$$
+$$(g(x_2) - \bar{g})^2 = (2.25 - 1.035)^2 = 1.476225$$
+$$(g(x_3) - \bar{g})^2 = (1.00 - 1.035)^2 = 0.001225$$
+$$(g(x_4) - \bar{g})^2 = (0.64 - 1.035)^2 = 0.156025$$
+$$\sum (g(x_i) - \bar{g})^2 = 0.616225 + 1.476225 + 0.001225 + 0.156025 = 2.2497$$
+$$S_g^2 = \frac{2.2497}{3} = 0.7499 \implies S_g = \sqrt{0.7499} \approx 0.8660$$
+
+#### Step 6: Compute the Asymptotic 95% Confidence Interval ($z_{0.025} = 1.96$)
+$$\text{Standard Error (SE)} = \frac{(b-a) S_g}{\sqrt{n}} = \frac{2 \times 0.8660}{\sqrt{4}} = 0.8660$$
+$$\text{CI}_{0.95} = \hat{I}_4 \pm 1.96 \times \text{SE} = 2.070 \pm 1.96(0.8660) = 2.070 \pm 1.697 = [0.373, 3.767]$$
+
+---
+
+## Implementations
+
+Let's evaluate the integral of $g(x) = e^{-x^2}$ over the interval $[0, 1]$. The true value is approximately 0.746824. 
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+set.seed(42)
+
+# Define the function
+g <- function(x) {
+  exp(-x^2)
+}
+
+# Number of samples
+n <- 100000
+a <- 0
+b <- 1
+
+# Generate samples from Uniform(0, 1)
+x_samples <- runif(n, min = a, max = b)
+
+# Monte Carlo approximation
+mc_estimate <- (b - a) * mean(g(x_samples))
+
+cat("Monte Carlo Estimate:", mc_estimate, "\n")
+```
+
+## Python
+```{python}
+import numpy as np
+
+np.random.seed(42)
+
+# Define the function
+def g(x):
+    return np.exp(-x**2)
+
+# Number of samples
+n = 100000
+a = 0
+b = 1
+
+# Generate samples from Uniform(0, 1)
+x_samples = np.random.uniform(a, b, n)
+
+# Monte Carlo approximation
+mc_estimate = (b - a) * np.mean(g(x_samples))
+
+print(f"Monte Carlo Estimate: {mc_estimate}")
+```
+:::
+
+This output shows how the integral estimate accurately converges to the true mathematical value. The variance of our estimator dictates the error rate, which drops at a rate of $\mathcal{O}(1/\sqrt{n})$, independently of the integral's dimensionality.
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

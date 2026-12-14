@@ -1,1 +1,228 @@
-# Function
+# Functions
+
+Functions are self-contained blocks of code designed to perform a specific task. By wrapping code inside a function, you make your code reusable, easier to debug, and more readable. In statistical computing, you will frequently write functions to automate repetitive mathematical calculations or data processing pipelines.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Creating Basic Functions
+
+A function typically takes inputs (called arguments or parameters), performs some operations on them, and returns an output. 
+
+Mathematically, a function $f$ maps an input $x$ to an output $y$, such that $y = f(x)$. For example, if we want to create a function to calculate the mathematical square of a number: $f(x) = x^2$.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, a function is created using the `function()` keyword and is assigned to a name just like a variable. The value of the last evaluated expression is returned automatically, though you can also use `return()` explicitly.
+
+```{r}
+# Define a function to calculate the square of a number
+square_number <- function(x) {
+  result <- x^2
+  return(result)
+}
+
+# Call the function
+square_number(5)
+```
+
+## Python
+
+In Python, a function is defined using the `def` keyword, followed by the function name, parentheses `()`, and a colon `:`. The code block must be indented. The `return` keyword is used to send the output back.
+
+```{python}
+# Define a function to calculate the square of a number
+def square_number(x):
+    result = x ** 2
+    return result
+
+# Call the function
+square_number(5)
+```
+:::
+
+## Functions with Multiple Arguments
+
+Functions can accept multiple arguments to perform more complex calculations.
+
+For instance, let's write a function to calculate the area of a rectangle: $\text{Area} = \text{length} \times \text{width}$.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Define a function with two arguments
+calculate_area <- function(length, width) {
+  return(length * width)
+}
+
+# Call the function
+calculate_area(10, 5)
+```
+
+## Python
+
+```{python}
+# Define a function with two arguments
+def calculate_area(length, width):
+    return length * width
+
+# Call the function
+calculate_area(10, 5)
+```
+:::
+
+## Default Arguments
+
+You can provide default values for arguments. If the user calls the function without providing that specific argument, the default value is used.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, assign the default value directly in the function definition.
+
+```{r}
+# Function with a default argument
+greet <- function(name, greeting = "Hello") {
+  paste(greeting, name)
+}
+
+# Call without the second argument
+greet("Alice")
+
+# Call with a custom second argument
+greet("Bob", "Good morning")
+```
+
+## Python
+
+In Python, default arguments are defined similarly using the equals sign inside the parentheses.
+
+```{python}
+# Function with a default argument
+def greet(name, greeting="Hello"):
+    return f"{greeting} {name}"
+
+# Call without the second argument
+print(greet("Alice"))
+
+# Call with a custom second argument
+print(greet("Bob", "Good morning"))
+```
+:::
+
+## Scope
+
+Variables created inside a function are **local** to that function; they do not exist in the global environment. Variables defined outside of any function are **global** and can be read inside functions, but cannot be modified directly without special syntax (like `<<-` in R or `global` in Python).
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Global variable
+global_val <- 100
+
+scope_demo <- function() {
+  local_val <- 10
+  # Can access global variable
+  print(paste("Inside function - Global:", global_val))
+  print(paste("Inside function - Local:", local_val))
+}
+
+scope_demo()
+
+# Trying to print local_val here would result in an error:
+# print(local_val) # Error: object 'local_val' not found
+```
+
+## Python
+
+```{python}
+# Global variable
+global_val = 100
+
+def scope_demo():
+    local_val = 10
+    # Can access global variable
+    print(f"Inside function - Global: {global_val}")
+    print(f"Inside function - Local: {local_val}")
+
+scope_demo()
+
+# Trying to print local_val here would result in an error:
+# print(local_val) # NameError: name 'local_val' is not defined
+```
+:::
+
+## Anonymous and Lambda Functions
+
+An anonymous function (called a lambda function in Python) is a function defined without a name. They are often passed as arguments to other functions (higher-order functions) or used for quick, one-off operations.
+
+::: {.panel-tabset group="language"}
+## R
+
+R offers two syntaxes for anonymous functions: the traditional `function(x) ...` syntax and the shorthand `\(x) ...` (introduced in R 4.1.0).
+
+```{r}
+# Using shorthand anonymous function with sapply
+x <- c(1, 2, 3)
+squares <- sapply(x, \(val) val^2)
+print(squares)
+```
+
+## Python
+
+In Python, we use the `lambda` keyword: `lambda arg1, arg2: expression`.
+
+```{python}
+# Using lambda with map
+x = [1, 2, 3]
+squares = list(map(lambda val: val ** 2, x))
+print(squares)
+```
+:::
+
+## Variable-Length Arguments
+
+Sometimes you do not know beforehand how many arguments will be passed to a function. 
+
+::: {.panel-tabset group="language"}
+## R
+
+R uses the special `...` (ellipsis) argument to pass an arbitrary number of arguments to a function (often to pass them along to another nested function).
+
+```{r}
+# Function that accepts any number of numeric vectors and computes the mean of the combined elements
+mean_of_all <- function(...) {
+  combined <- c(...)
+  return(mean(combined))
+}
+
+print(mean_of_all(1, 2, 3, 4, 5))
+```
+
+## Python
+
+Python uses `*args` to capture positional arguments as a tuple, and `**kwargs` to capture keyword arguments as a dictionary.
+
+```{python}
+# Function that accepts any number of numeric arguments and computes the mean
+def mean_of_all(*args):
+    return sum(args) / len(args)
+
+print(mean_of_all(1, 2, 3, 4, 5))
+```
+:::
+
+## References
+
+- R Core Team. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. URL: https://www.R-project.org/.
+- Van Rossum, G., & Drake, F. L. *Python 3 Reference Manual*. Python Software Foundation. URL: https://docs.python.org/3/.
+- Wickham, H. *Advanced R (Second Edition)*. Chapman & Hall/CRC. URL: https://adv-r.hadley.nz/.
+

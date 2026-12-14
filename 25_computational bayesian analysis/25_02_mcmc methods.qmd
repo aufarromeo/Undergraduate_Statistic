@@ -1,0 +1,207 @@
+# MCMC Methods
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Mathematical Foundation First
+
+For many complex models, the posterior distribution $P(\theta \mid y)$ is not analytically tractable because the normalizing constant (the marginal likelihood) cannot be evaluated exactly. In these cases, we rely on **Markov Chain Monte Carlo (MCMC)** methods to draw samples from the posterior distribution. 
+
+If we can draw a large number of dependent samples $\theta^{(1)}, \theta^{(2)}, \dots, \theta^{(S)}$ from a Markov chain whose stationary distribution is $P(\theta \mid y)$, we can approximate any posterior expectation using the sample mean (by the Ergodic Theorem):
+$$ \mathbb{E}[f(\theta) \mid y] \approx \frac{1}{S} \sum_{s=1}^S f(\theta^{(s)}) $$
+
+---
+
+### 1. The Metropolis-Hastings Algorithm
+
+The Metropolis-Hastings (MH) algorithm is the foundational MCMC method. It generates a sequence of samples by proposing a transition and accepting it with a specific probability designed to satisfy **detailed balance**.
+
+Let $\theta^{(t-1)}$ be the current state of the chain.
+1. Propose a candidate state $\theta^* \sim q(\theta^* \mid \theta^{(t-1)})$, where $q(\cdot \mid \cdot)$ is the proposal distribution.
+2. Compute the acceptance probability $\alpha(\theta^{(t-1)}, \theta^*)$:
+   $$ \alpha(\theta^{(t-1)}, \theta^*) = \min\left(1, \, \frac{P(\theta^* \mid y) q(\theta^{(t-1)} \mid \theta^*)}{P(\theta^{(t-1)} \mid y) q(\theta^* \mid \theta^{(t-1)})} \right) $$
+   Since $P(\theta \mid y) = \frac{P(y \mid \theta)P(\theta)}{P(y)}$, the normalizing constant $P(y)$ cancels out:
+   $$ \frac{P(\theta^* \mid y) q(\theta^{(t-1)} \mid \theta^*)}{P(\theta^{(t-1)} \mid y) q(\theta^* \mid \theta^{(t-1)})} = \frac{P(y \mid \theta^*) P(\theta^*) q(\theta^{(t-1)} \mid \theta^*)}{P(y \mid \theta^{(t-1)}) P(\theta^{(t-1)}) q(\theta^* \mid \theta^{(t-1)})} $$
+3. Draw $u \sim \text{Uniform}(0, 1)$.
+4. Set:
+   $$ \theta^{(t)} = \begin{cases} \theta^* & \text{if } u < \alpha(\theta^{(t-1)}, \theta^*) \\ \theta^{(t-1)} & \text{otherwise} \end{cases} $$
+
+If the proposal distribution is symmetric, i.e., $q(\theta^* \mid \theta^{(t-1)}) = q(\theta^{(t-1)} \mid \theta^*)$ (e.g., random-walk Metropolis where $\theta^* \sim N(\theta^{(t-1)}, \Sigma)$), the acceptance probability simplifies to:
+$$ \alpha(\theta^{(t-1)}, \theta^*) = \min\left(1, \, \frac{P(y \mid \theta^*) P(\theta^*)}{P(y \mid \theta^{(t-1)}) P(\theta^{(t-1)})} \right) $$
+
+---
+
+### 2. Gibbs Sampling
+
+Gibbs sampling is a special case of the Metropolis-Hastings algorithm where parameters are updated one component at a time, and proposals are drawn directly from the full conditional distributions. Consequently, the acceptance probability is always $1$.
+
+Let the parameter vector be decomposed into $d$ components: $\theta = (\theta_1, \theta_2, \ldots, \theta_d)$. The Gibbs sampler updates each component sequentially:
+1. Draw $\theta_1^{(t)} \sim P(\theta_1 \mid \theta_2^{(t-1)}, \theta_3^{(t-1)}, \dots, \theta_d^{(t-1)}, y)$
+2. Draw $\theta_2^{(t)} \sim P(\theta_2 \mid \theta_1^{(t)}, \theta_3^{(t-1)}, \dots, \theta_d^{(t-1)}, y)$
+3. $\dots$
+4. Draw $\theta_d^{(t)} \sim P(\theta_d \mid \theta_1^{(t)}, \theta_2^{(t)}, \dots, \theta_{d-1}^{(t)}, y)$
+
+#### Proof of Acceptance Probability $= 1$
+For updating the $j$-th component $\theta_j$, the proposal state is $\theta^* = (\theta_j^*, \theta_{-j})$ where $\theta_{-j}$ denotes all components except $j$. The proposal distribution is:
+$$ q(\theta^* \mid \theta) = P(\theta_j^* \mid \theta_{-j}, y) \mathbb{I}(\theta_{-j}^* = \theta_{-j}) $$
+Plugging this proposal distribution into the Metropolis-Hastings acceptance ratio:
+$$
+\begin{aligned}
+r &= \frac{P(\theta^* \mid y) q(\theta \mid \theta^*)}{P(\theta \mid y) q(\theta^* \mid \theta)} \\
+&= \frac{P(\theta_j^*, \theta_{-j} \mid y) P(\theta_j \mid \theta_{-j}, y)}{P(\theta_j, \theta_{-j} \mid y) P(\theta_j^* \mid \theta_{-j}, y)} \\
+&= \frac{P(\theta_j^* \mid \theta_{-j}, y) P(\theta_{-j} \mid y) P(\theta_j \mid \theta_{-j}, y)}{P(\theta_j \mid \theta_{-j}, y) P(\theta_{-j} \mid y) P(\theta_j^* \mid \theta_{-j}, y)} = 1
+\end{aligned}
+$$
+Thus, $\alpha(\theta, \theta^*) = \min(1, 1) = 1$. The candidate is accepted with certainty.
+
+---
+
+### 3. Gelman-Rubin Convergence Diagnostic ($\hat{R}$)
+
+To determine if MCMC chains have converged to the stationary target distribution, Gelman and Rubin (1992) proposed comparing the variance within independent chains to the variance between them.
+
+Suppose we run $m$ parallel Markov chains, each of length $n$ (after discarding the burn-in period). Let $\theta_{ij}$ denote the $i$-th draw from chain $j$.
+
+1. Compute the **mean** of each chain $j$:
+   $$ \bar{\theta}_{\cdot j} = \frac{1}{n} \sum_{i=1}^n \theta_{ij} $$
+2. Compute the **grand mean** across all chains:
+   $$ \bar{\theta}_{\cdot\cdot} = \frac{1}{m} \sum_{j=1}^m \bar{\theta}_{\cdot j} $$
+3. Compute the **between-chain variance** $B$:
+   $$ B = \frac{n}{m-1} \sum_{j=1}^m (\bar{\theta}_{\cdot j} - \bar{\theta}_{\cdot\cdot})^2 $$
+4. Compute the **within-chain variance** $W$, which is the average of the sample variances $s_j^2$ of each chain:
+   $$ W = \frac{1}{m} \sum_{j=1}^m s_j^2, \quad \text{where } s_j^2 = \frac{1}{n-1} \sum_{i=1}^n (\theta_{ij} - \bar{\theta}_{\cdot j})^2 $$
+5. Estimate the **marginal posterior variance** of $\theta$, which accounts for both within-chain and between-chain variability:
+   $$ \widehat{\text{Var}}(\theta \mid y) = \frac{n-1}{n} W + \frac{1}{n} B $$
+6. Compute the **potential scale reduction factor** (PSRF), commonly denoted as $\hat{R}$:
+   $$ \hat{R} = \sqrt{\frac{\widehat{\text{Var}}(\theta \mid y)}{W}} $$
+
+#### Interpretation
+$\hat{R}$ measures the ratio of the current estimate of the posterior variance (which overestimates it if starting values are overdispersed) to the within-chain variance (which underestimates it if chains haven't mixed).
+* As $n \to \infty$, both terms converge to the true posterior variance, and $\hat{R} \to 1.0$.
+* A value of $\hat{R} < 1.05$ (or sometimes $\hat{R} < 1.1$) is commonly accepted as a diagnostic indicating that the chains have successfully mixed and converged.
+
+## Implementation
+
+Let's implement a simple Metropolis algorithm to sample from a normal posterior. We will use a $N(0, 10^2)$ prior and normal likelihood.
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# Data
+set.seed(123)
+y <- rnorm(30, mean = 2.5, sd = 1)
+
+# Log-posterior function
+log_posterior <- function(mu, data) {
+  log_prior <- dnorm(mu, mean = 0, sd = 10, log = TRUE)
+  log_likelihood <- sum(dnorm(data, mean = mu, sd = 1, log = TRUE))
+  return(log_prior + log_likelihood)
+}
+
+# Metropolis algorithm
+run_metropolis <- function(n_iters, initial_val, proposal_sd, data) {
+  samples <- numeric(n_iters)
+  current_mu <- initial_val
+  samples[1] <- current_mu
+  
+  for (i in 2:n_iters) {
+    # Propose new value
+    proposal_mu <- rnorm(1, mean = current_mu, sd = proposal_sd)
+    
+    # Calculate log acceptance ratio
+    log_r <- log_posterior(proposal_mu, data) - log_posterior(current_mu, data)
+    
+    # Accept or reject
+    if (log(runif(1)) < log_r) {
+      current_mu <- proposal_mu
+    }
+    samples[i] <- current_mu
+  }
+  return(samples)
+}
+
+# Run MCMC
+iters <- 5000
+samples <- run_metropolis(iters, initial_val = 0, proposal_sd = 0.5, data = y)
+
+# Discard burn-in
+burn_in <- 1000
+final_samples <- samples[(burn_in + 1):iters]
+
+# Plotting
+par(mfrow=c(1,2))
+plot(final_samples, type='l', main="Trace Plot", ylab="mu", xlab="Iteration")
+hist(final_samples, probability=TRUE, main="Posterior Distribution", xlab="mu")
+abline(v = mean(final_samples), col="red", lwd=2)
+```
+
+## Python
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.stats import norm
+
+# Data
+np.random.seed(123)
+y = np.random.normal(2.5, 1, 30)
+
+# Log-posterior function
+def log_posterior(mu, data):
+    log_prior = norm.logpdf(mu, 0, 10)
+    log_likelihood = np.sum(norm.logpdf(data, mu, 1))
+    return log_prior + log_likelihood
+
+# Metropolis algorithm
+def run_metropolis(n_iters, initial_val, proposal_sd, data):
+    samples = np.zeros(n_iters)
+    current_mu = initial_val
+    samples[0] = current_mu
+    
+    for i in range(1, n_iters):
+        # Propose new value
+        proposal_mu = np.random.normal(current_mu, proposal_sd)
+        
+        # Calculate log acceptance ratio
+        log_r = log_posterior(proposal_mu, data) - log_posterior(current_mu, data)
+        
+        # Accept or reject
+        if np.log(np.random.uniform(0, 1)) < log_r:
+            current_mu = proposal_mu
+            
+        samples[i] = current_mu
+    return samples
+
+# Run MCMC
+iters = 5000
+samples = run_metropolis(iters, initial_val=0, proposal_sd=0.5, data=y)
+
+# Discard burn-in
+burn_in = 1000
+final_samples = samples[burn_in:]
+
+# Plotting
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
+ax1.plot(final_samples)
+ax1.set_title("Trace Plot")
+ax1.set_ylabel("mu")
+ax1.set_xlabel("Iteration")
+
+ax2.hist(final_samples, bins=30, density=True, alpha=0.7)
+ax2.axvline(np.mean(final_samples), color='red', lw=2)
+ax2.set_title("Posterior Distribution")
+ax2.set_xlabel("mu")
+plt.show()
+```
+
+:::
+
+## References
+
+- Andrew Gelman, John B. Carlin, Hal S. Stern, David B. Dunson, Aki Vehtari, Donald B. Rubin. *Bayesian Data Analysis, Third edition*.
+- Richard McElreath. *Statistical Rethinking: A Bayesian Course with Examples in R and Stan, Second Edition*.

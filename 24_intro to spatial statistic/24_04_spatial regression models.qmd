@@ -1,0 +1,194 @@
+# Spatial Regression Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematics
+
+When applying standard Ordinary Least Squares (OLS) regression to spatial data, the Gauss-Markov assumption of independent and identically distributed (i.i.d.) residuals is frequently violated. Spatial correlation in the dependent variable or the error term leads to poor inferences:
+1. In the presence of a **spatial lag** (feedback loop among neighbors), OLS estimators are biased and inconsistent.
+2. In the presence of a **spatial error** (omitted spatial variables), OLS estimators are unbiased but inefficient, and the computed standard errors are biased, invaliding statistical hypothesis tests.
+
+---
+
+### Spatial Lag Model (SAR)
+
+The Spatial Lag Model (often called the Spatial Autoregressive Model, SAR) incorporates a spatially lagged dependent variable:
+$$
+\mathbf{y} = \rho \mathbf{W} \mathbf{y} + \mathbf{X} \boldsymbol{\beta} + \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2 \mathbf{I})
+$$
+where:
+- $\mathbf{y}$ is an $n \times 1$ vector of the dependent variable.
+- $\rho \in (-1, 1)$ is the spatial autoregressive parameter.
+- $\mathbf{W}$ is the row-standardized $n \times n$ spatial weights matrix.
+- $\mathbf{X}$ is the $n \times k$ matrix of exogenous covariates.
+- $\boldsymbol{\beta}$ is the $k \times 1$ coefficient vector.
+
+#### Mathematical Proof of OLS Bias and Inconsistency
+For OLS to be unbiased and consistent, all regressors must be exogenous, i.e., uncorrelated with the error term: $\mathbb{E}[\mathbf{X}^T \boldsymbol{\epsilon}] = \mathbf{0}$ and $\mathbb{E}[(\mathbf{W}\mathbf{y})^T \boldsymbol{\epsilon}] = \mathbf{0}$.
+
+Let us solve the SAR equation for $\mathbf{y}$:
+$$
+\mathbf{y} - \rho \mathbf{W}\mathbf{y} = \mathbf{X}\boldsymbol{\beta} + \boldsymbol{\epsilon} \implies (\mathbf{I} - \rho \mathbf{W})\mathbf{y} = \mathbf{X}\boldsymbol{\beta} + \boldsymbol{\epsilon}
+$$
+Assuming $(\mathbf{I} - \rho \mathbf{W})$ is invertible (which holds if $|\rho| < 1/\rho_{\max}$, where $\rho_{\max}$ is the largest eigenvalue of $\mathbf{W}$):
+$$
+\mathbf{y} = (\mathbf{I} - \rho \mathbf{W})^{-1} \mathbf{X}\boldsymbol{\beta} + (\mathbf{I} - \rho \mathbf{W})^{-1} \boldsymbol{\epsilon}
+$$
+Now, take the spatial lag of $\mathbf{y}$:
+$$
+\mathbf{W}\mathbf{y} = \mathbf{W}(\mathbf{I} - \rho \mathbf{W})^{-1} \mathbf{X}\boldsymbol{\beta} + \mathbf{W}(\mathbf{I} - \rho \mathbf{W})^{-1} \boldsymbol{\epsilon}
+$$
+We evaluate the covariance between the spatial lag regressor $\mathbf{W}\mathbf{y}$ and the error term $\boldsymbol{\epsilon}$:
+$$
+\mathbb{E}\left[(\mathbf{W}\mathbf{y})^T \boldsymbol{\epsilon}\right] = \mathbb{E}\left[ \left( \mathbf{W}(\mathbf{I} - \rho \mathbf{W})^{-1} \mathbf{X}\boldsymbol{\beta} + \mathbf{W}(\mathbf{I} - \rho \mathbf{W})^{-1} \boldsymbol{\epsilon} \right)^T \boldsymbol{\epsilon} \right]
+$$
+Since $\mathbf{X}$ is exogenous ($\mathbb{E}[\mathbf{X}^T \boldsymbol{\epsilon}] = \mathbf{0}$):
+$$
+\mathbb{E}\left[(\mathbf{W}\mathbf{y})^T \boldsymbol{\epsilon}\right] = \mathbb{E}\left[ \boldsymbol{\epsilon}^T \left((\mathbf{I} - \rho \mathbf{W})^{-1}\right)^T \mathbf{W}^T \boldsymbol{\epsilon} \right] = \sigma^2 \text{tr}\left( \mathbf{W}(\mathbf{I} - \rho \mathbf{W})^{-1} \right) \neq \mathbf{0}
+$$
+Because the regressor $\mathbf{W}\mathbf{y}$ is correlated with the disturbance term $\boldsymbol{\epsilon}$, OLS suffers from **simultaneity bias**. OLS estimates of both $\rho$ and $\boldsymbol{\beta}$ are biased and inconsistent in finite and asymptotic samples. Estimation must be carried out using Maximum Likelihood Estimation (MLE) or Instrumental Variables (2SLS) with spatial instruments (e.g., $\mathbf{W}\mathbf{X}, \mathbf{W}^2\mathbf{X}$).
+
+---
+
+### Spatial Error Model (SEM)
+
+The Spatial Error Model assumes that the spatial dependence operates within the disturbance terms, reflecting omitted spatially correlated variables:
+$$
+\mathbf{y} = \mathbf{X} \boldsymbol{\beta} + \mathbf{u}
+$$
+$$
+\mathbf{u} = \lambda \mathbf{W} \mathbf{u} + \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2 \mathbf{I})
+$$
+where $\lambda$ is the spatial error coefficient.
+
+#### Error Covariance Structure
+Solving for the error term $\mathbf{u}$:
+$$
+\mathbf{u} = (\mathbf{I} - \lambda \mathbf{W})^{-1} \boldsymbol{\epsilon}
+$$
+The covariance matrix of the error vector $\mathbf{u}$ is:
+$$
+\boldsymbol{\Sigma} = \mathbb{E}[\mathbf{u} \mathbf{u}^T] = \mathbb{E}\left[ (\mathbf{I} - \lambda \mathbf{W})^{-1} \boldsymbol{\epsilon} \boldsymbol{\epsilon}^T \left((\mathbf{I} - \lambda \mathbf{W})^{-1}\right)^T \right]
+$$
+$$
+\boldsymbol{\Sigma} = \sigma^2 (\mathbf{I} - \lambda \mathbf{W})^{-1} \left((\mathbf{I} - \lambda \mathbf{W})^T\right)^{-1} = \sigma^2 \left[ (\mathbf{I} - \lambda \mathbf{W})^T (\mathbf{I} - \lambda \mathbf{W}) \right]^{-1}
+$$
+Since $\boldsymbol{\Sigma} \neq \sigma^2 \mathbf{I}$, the error structure is non-spherical. 
+- The OLS estimator $\hat{\boldsymbol{\beta}}_{\text{OLS}} = (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{y}$ remains unbiased because $\mathbb{E}[\mathbf{u}] = \mathbf{0}$.
+- However, OLS is inefficient, and its computed covariance matrix $(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T \boldsymbol{\Sigma} \mathbf{X}(\mathbf{X}^T\mathbf{X})^{-1}$ is underestimated by the standard formula $\sigma^2(\mathbf{X}^T\mathbf{X})^{-1}$. This inflates type I errors, yielding falsely significant $p$-values. MLE or Generalized Least Squares (GLS) is required for correct inference.
+
+---
+
+## Implementation
+
+Below is the comparative implementation of OLS, Spatial Lag (SAR), and Spatial Error (SEM) models in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+```
+
+
+```{r}
+library(spdep)
+library(spatialreg)
+
+# Set seed for reproducibility
+set.seed(42)
+n <- 100
+coords <- expand.grid(X = 1:10, Y = 1:10)
+
+# Build neighbor list (Rook contiguity)
+nb <- dnearneigh(as.matrix(coords), 0, 1.5)
+listw <- nb2listw(nb, style = "W")
+
+# Simulate covariates
+X1 <- rnorm(n, mean = 5, sd = 2)
+X2 <- runif(n, min = 0, max = 10)
+X_mat <- cbind(1, X1, X2)
+beta_true <- c(1.0, 0.5, -0.3)
+
+# Simulate spatial lag process (rho = 0.5)
+rho_true <- 0.5
+eps <- rnorm(n, mean = 0, sd = 1)
+I_mat <- diag(n)
+W_mat <- listw2mat(listw)
+
+# y = (I - rho*W)^-1 * (X*beta + eps)
+y_val <- solve(I_mat - rho_true * W_mat) %*% (X_mat %*% beta_true + eps)
+df <- data.frame(y = as.numeric(y_val), X1 = X1, X2 = X2)
+
+# 1. Classical Ordinary Least Squares
+ols_model <- lm(y ~ X1 + X2, data = df)
+summary(ols_model)
+
+# 2. Maximum Likelihood Spatial Lag Model (SAR)
+sar_model <- lagsarlm(y ~ X1 + X2, data = df, listw = listw)
+summary(sar_model)
+
+# 3. Maximum Likelihood Spatial Error Model (SEM)
+sem_model <- errorsarlm(y ~ X1 + X2, data = df, listw = listw)
+summary(sem_model)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import libpysal
+from spreg import OLS, ML_Lag, ML_Error
+
+# Set seed for reproducibility
+np.random.seed(42)
+n = 100
+coords = np.array([(i, j) for i in range(10) for j in range(10)])
+
+# Spatial weights matrix (Rook contiguity equivalent threshold)
+w = libpysal.weights.DistanceBand(coords, threshold=1.5, binary=True)
+w.transform = 'r'
+
+# Simulate covariates
+X1 = np.random.normal(5, 2, n).reshape(-1, 1)
+X2 = np.random.uniform(0, 10, n).reshape(-1, 1)
+X_with_int = np.hstack((np.ones((n, 1)), X1, X2))
+beta_true = np.array([[1.0], [0.5], [-0.3]])
+
+# Simulate Spatial Lag process (rho = 0.5)
+rho_true = 0.5
+eps = np.random.normal(0, 1, n).reshape(-1, 1)
+I_mat = np.eye(n)
+W_mat = w.full()[0]
+
+y_val = np.linalg.inv(I_mat - rho_true * W_mat).dot(X_with_int.dot(beta_true) + eps)
+X_vars = np.hstack((X1, X2))
+
+# 1. Classical Ordinary Least Squares
+ols_model = OLS(y_val, X_vars, w, name_y='y', name_x=['X1', 'X2'])
+print("--- OLS MODEL SUMMARY ---")
+print(ols_model.summary)
+
+# 2. Maximum Likelihood Spatial Lag Model (SAR)
+sar_model = ML_Lag(y_val, X_vars, w, name_y='y', name_x=['X1', 'X2'])
+print("\n--- SPATIAL LAG (SAR) MODEL SUMMARY ---")
+print(sar_model.summary)
+
+# 3. Maximum Likelihood Spatial Error Model (SEM)
+sem_model = ML_Error(y_val, X_vars, w, name_y='y', name_x=['X1', 'X2'])
+print("\n--- SPATIAL ERROR (SEM) MODEL SUMMARY ---")
+print(sem_model.summary)
+```
+:::
+
+## References
+
+- William H. Greene. *Econometric Analysis (Fifth Edition)*.
+- Alvin C. Rencher and G. Bruce Schaalje. *Linear Models in Statistics (Second Edition)*.
+- Robert Haining. *Spatial Data Analysis: Theory and Practice*.

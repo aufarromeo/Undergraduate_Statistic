@@ -1,0 +1,176 @@
+# Panel Data Models
+
+## Theoretical Intuition
+Panel data (or longitudinal data) contains observations on multiple entities (e.g., individuals, firms) across multiple time periods. This two-dimensional structure allows us to control for unobserved, time-invariant heterogeneity, reducing omitted variable bias.
+
+The two most common approaches are:
+1. **Fixed Effects (FE)**: Assumes that the entity-specific unobserved effect is correlated with the independent variables.
+2. **Random Effects (RE)**: Assumes that the entity-specific unobserved effect is uncorrelated with the independent variables.
+
+## Mathematical Foundation
+
+The general panel data model is:
+$$ y_{it} = X_{it}\beta + \alpha_i + \epsilon_{it} $$
+for $i = 1, \dots, N$ and $t = 1, \dots, T$.
+- $y_{it}$ is the dependent variable.
+- $X_{it}$ is a $1 \times k$ vector of independent variables.
+- $\alpha_i$ is the unobserved, time-invariant individual-specific effect.
+- $\epsilon_{it}$ is the idiosyncratic error term, assuming $E[\epsilon_{it}|X_{i1}, \dots, X_{iT}, \alpha_i] = 0$.
+
+---
+
+### 1. Fixed Effects (FE) Estimator
+Fixed Effects assumes that $Cov(X_{it}, \alpha_i) \neq 0$. To eliminate the nuisance parameters $\alpha_i$, we define the individual-specific mean over time:
+$$ \bar{y}_i = \frac{1}{T} \sum_{t=1}^T y_{it}, \quad \bar{X}_i = \frac{1}{T} \sum_{t=1}^T X_{it}, \quad \bar{\epsilon}_i = \frac{1}{T} \sum_{t=1}^T \epsilon_{it} $$
+Subtracting the mean from the model gives the **Within transformation**:
+$$ y_{it} - \bar{y}_i = (X_{it} - \bar{X}_i)\beta + (\epsilon_{it} - \bar{\epsilon}_i) \implies \ddot{y}_{it} = \ddot{X}_{it}\beta + \ddot{\epsilon}_{it} $$
+The FE (Within) estimator is:
+$$ \hat{\beta}_{FE} = \left( \sum_{i=1}^N \sum_{t=1}^T \ddot{X}_{it}^T \ddot{X}_{it} \right)^{-1} \left( \sum_{i=1}^N \sum_{t=1}^T \ddot{X}_{it}^T \ddot{y}_{it} \right) $$
+
+---
+
+### 2. Random Effects (RE) Estimator
+Random Effects assumes that $Cov(X_{it}, \alpha_i) = 0$. The composite error is $u_{it} = \alpha_i + \epsilon_{it}$.
+The covariance structure for entity $i$ is:
+$$ \Omega_i = Var(u_i | X_i) = \sigma^2_\epsilon I_T + \sigma^2_\alpha \mathbf{1}_T \mathbf{1}_T^T $$
+We apply FGLS by quasi-demeaning the data:
+$$ y_{it} - \theta \bar{y}_i = (X_{it} - \theta \bar{X}_i)\beta + (u_{it} - \theta \bar{u}_i) $$
+where:
+$$ \theta = 1 - \sqrt{\frac{\sigma^2_\epsilon}{T\sigma^2_\alpha + \sigma^2_\epsilon}} $$
+The RE estimator is OLS applied to this quasi-demeaned model.
+
+---
+
+### 3. Hausman Test Derivation
+The Hausman test (Hausman, 1978) tests the null hypothesis:
+$$ H_0: Cov(X_{it}, \alpha_i) = 0 $$
+Under $H_0$, both $\hat{\beta}_{FE}$ and $\hat{\beta}_{RE}$ are consistent, but $\hat{\beta}_{RE}$ is asymptotically efficient.
+Under $H_1$, $\hat{\beta}_{FE}$ is consistent, but $\hat{\beta}_{RE}$ is biased and inconsistent.
+
+We define the difference vector:
+$$ \hat{q} = \hat{\beta}_{FE} - \hat{\beta}_{RE} $$
+The variance of $\hat{q}$ is:
+$$ Var(\hat{q}) = Var(\hat{\beta}_{FE} - \hat{\beta}_{RE}) = Var(\hat{\beta}_{FE}) + Var(\hat{\beta}_{RE}) - Cov(\hat{\beta}_{FE}, \hat{\beta}_{RE}) - Cov(\hat{\beta}_{RE}, \hat{\beta}_{FE}) $$
+
+**Proof of the Covariance Identity:**
+By the definition of asymptotic efficiency, the estimator $\hat{\beta}_{RE}$ is efficient under the null hypothesis. Any other consistent estimator (like $\hat{\beta}_{FE}$) can be written as:
+$$ \hat{\beta}_{FE} = \hat{\beta}_{RE} + d $$
+where $d$ is a vector. For $\hat{\beta}_{RE}$ to be efficient, $d$ must be uncorrelated with $\hat{\beta}_{RE}$.
+If $Cov(\hat{\beta}_{RE}, d) \neq 0$, we could construct a linear combination $\hat{\beta}^* = \hat{\beta}_{RE} - C d$ with a smaller variance than $\hat{\beta}_{RE}$, which violates efficiency. Specifically:
+$$ Var(\hat{\beta}_{RE} - C d) = Var(\hat{\beta}_{RE}) + C^2 Var(d) - 2 C Cov(\hat{\beta}_{RE}, d) $$
+Minimizing this expression with respect to $C$ yields:
+$$ 2 C Var(d) - 2 Cov(\hat{\beta}_{RE}, d) = 0 \implies C = Cov(\hat{\beta}_{RE}, d)[Var(d)]^{-1} $$
+Inserting this back gives a variance strictly smaller than $Var(\hat{\beta}_{RE})$ unless $Cov(\hat{\beta}_{RE}, d) = 0$.
+Thus, we must have:
+$$ Cov(\hat{\beta}_{RE}, \hat{\beta}_{FE} - \hat{\beta}_{RE}) = 0 $$
+$$ \implies Cov(\hat{\beta}_{RE}, \hat{\beta}_{FE}) - Var(\hat{\beta}_{RE}) = 0 \implies Cov(\hat{\beta}_{FE}, \hat{\beta}_{RE}) = Var(\hat{\beta}_{RE}) $$
+
+Using this result:
+$$ Var(\hat{q}) = Var(\hat{\beta}_{FE}) + Var(\hat{\beta}_{RE}) - 2 Var(\hat{\beta}_{RE}) = Var(\hat{\beta}_{FE}) - Var(\hat{\beta}_{RE}) $$
+The Hausman test statistic $H$ is:
+$$ H = \hat{q}^T [Var(\hat{\beta}_{FE}) - Var(\hat{\beta}_{RE})]^{-1} \hat{q} \sim \chi^2_k $$
+where $k$ is the dimension of the compared parameter vectors.
+
+---
+
+## R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+library(plm)
+
+# 1. Load standard production data
+data("Produc", package = "plm")
+
+# 2. Fit Fixed Effects
+fe_model <- plm(log(gsp) ~ log(pcap) + log(pc) + log(emp) + unemp,
+                data = Produc, index = c("state", "year"), model = "within")
+print("Fixed Effects Model Summary:")
+print(summary(fe_model))
+
+# 3. Fit Random Effects
+re_model <- plm(log(gsp) ~ log(pcap) + log(pc) + log(emp) + unemp,
+                data = Produc, index = c("state", "year"), model = "random")
+print("Random Effects Model Summary:")
+print(summary(re_model))
+
+# 4. Perform Hausman Test
+hausman_test <- phtest(fe_model, re_model)
+print("Hausman Test Results:")
+print(hausman_test)
+```
+
+## Python
+```{python}
+import pandas as pd
+import numpy as np
+import statsmodels.api as sm
+from linearmodels.panel import PanelOLS, RandomEffects
+from scipy import stats
+
+# 1. Simulate balanced panel data
+np.random.seed(42)
+n_entities = 100
+n_time = 10
+entity = np.repeat(np.arange(n_entities), n_time)
+time = np.tile(np.arange(n_time), n_entities)
+
+# X correlated with individual effect alpha (endogeneity)
+alpha = np.repeat(np.random.normal(0, 1, n_entities), n_time)
+x = 0.5 * alpha + np.random.normal(0, 1, n_entities * n_time)
+epsilon = np.random.normal(0, 1, n_entities * n_time)
+y = 2.0 * x + alpha + epsilon
+
+df = pd.DataFrame({'entity': entity, 'time': time, 'y': y, 'x': x})
+df = df.set_index(['entity', 'time'])
+
+# 2. Fit Fixed Effects
+fe_model = PanelOLS(df['y'], df['x'], entity_effects=True)
+res_fe = fe_model.fit()
+print("Fixed Effects Model Summary:")
+print(res_fe.summary)
+
+# 3. Fit Random Effects (including constant)
+re_model = RandomEffects(df['y'], sm.add_constant(df['x']))
+res_re = re_model.fit()
+print("\nRandom Effects Model Summary:")
+print(res_re.summary)
+
+# 4. Manual Hausman Test
+# Extract coefficients (excluding constant)
+b_fe = res_fe.params
+b_re = res_re.params.drop('const')
+
+v_fe = res_fe.cov
+v_re = res_re.cov.drop('const', axis=0).drop('const', axis=1)
+
+q = b_fe - b_re
+diff_cov = v_fe - v_re
+
+# Compute test statistic
+chi2_stat = q.dot(np.linalg.inv(diff_cov)).dot(q)
+df_degrees = q.shape[0]
+p_value = 1.0 - stats.chi2.cdf(chi2_stat, df_degrees)
+
+print(f"\nManual Hausman Test:")
+print(f"Chi-squared statistic: {chi2_stat:.4f}")
+print(f"Degrees of freedom: {df_degrees}")
+print(f"p-value: {p_value:.4e}")
+```
+:::
+
+---
+
+## References
+
+- William H. Greene. *Econometric Analysis (Fifth Edition)*.
+- Badi H. Baltagi. *Econometric Analysis of Panel Data (Third Edition)*.

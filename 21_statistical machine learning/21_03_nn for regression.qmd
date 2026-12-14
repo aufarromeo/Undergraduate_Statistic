@@ -1,0 +1,317 @@
+# Neural Networks for Regression
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+When applying Neural Networks to regression tasks, the goal is to predict a continuous numeric response $Y \in \mathbb{R}$ (or a vector $\mathbf{Y} \in \mathbb{R}^m$) from an input feature vector $\mathbf{x} \in \mathbb{R}^p$. Unlike classical linear regression, which restricts the mean response to an affine function of the predictors, a Multi-Layer Perceptron (MLP) learns nonlinear basis transformations directly from the data through its hidden layers.
+
+## Network Architecture and Forward Pass
+
+Consider a single-hidden-layer MLP taking an input vector $\mathbf{x} \in \mathbb{R}^p$, passing it through $K$ hidden neurons with element-wise nonlinear activation $\phi(\cdot)$, and producing a scalar continuous prediction $\hat{y} \in \mathbb{R}$:
+
+1. **Hidden Layer Pre-activation and Activation:**
+   Let $\mathbf{W}^{(1)} \in \mathbb{R}^{K \times p}$ be the hidden weight matrix and $\mathbf{b}^{(1)} \in \mathbb{R}^K$ be the hidden bias vector:
+   $$
+   \mathbf{z}^{(1)} = \mathbf{W}^{(1)} \mathbf{x} + \mathbf{b}^{(1)}, \qquad \mathbf{a} = \phi\bigl(\mathbf{z}^{(1)}\bigr) \in \mathbb{R}^K.
+   $$
+   Common hidden activations for regression include:
+   - **ReLU (Rectified Linear Unit):** $\phi(z) = \max(0, z)$, with derivative $\phi'(z) = \mathbb{I}(z > 0)$ for $z \neq 0$ (conventionally setting $\phi'(0) = 0$ in subgradient descent).
+   - **Hyperbolic Tangent ($\tanh$):** $\phi(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}} \in (-1, 1)$, with smooth derivative $\phi'(z) = 1 - \tanh^2(z)$.
+
+2. **Linear Output Layer:**
+   For unconstrained continuous targets $Y \in \mathbb{R}$, the output layer applies an affine transformation with **no bounded activation** (identity output activation $g(z) = z$):
+   $$
+   \hat{y} = z^{(2)} = \mathbf{w}^{(2)T} \mathbf{a} + b^{(2)} = \sum_{k=1}^K w_k^{(2)} a_k + b^{(2)},
+   $$
+   where $\mathbf{w}^{(2)} \in \mathbb{R}^K$ and $b^{(2)} \in \mathbb{R}$. Applying a sigmoid or ReLU at the output would artificially restrict predictions to $(0, 1)$ or $[0, \infty)$; omitting nonlinearity at the final layer preserves full range coverage across $\mathbb{R}$.
+
+## MSE Loss with $L_2$ Weight Decay and Backpropagation
+
+Given a training dataset $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^N$, the empirical **Mean Squared Error (MSE)** is:
+$$
+\text{MSE} = \frac{1}{N} \sum_{i=1}^N (\hat{y}_i - y_i)^2.
+$$
+For gradient derivations, it is standard to scale the squared error by $\frac{1}{2}$ so the factor of $2$ cancels upon differentiation, and add **$L_2$ regularization (weight decay)** with penalty parameter $\lambda \ge 0$:
+$$
+J(\theta) = \frac{1}{2N} \sum_{i=1}^N (\hat{y}_i - y_i)^2 + \frac{\lambda}{2} \left( \|\mathbf{W}^{(1)}\|_F^2 + \|\mathbf{w}^{(2)}\|_2^2 \right),
+$$
+where $\|\mathbf{W}^{(1)}\|_F^2 = \sum_{k=1}^K \sum_{j=1}^p (w_{kj}^{(1)})^2$ is the squared Frobenius norm. Biases $\mathbf{b}^{(1)}$ and $b^{(2)}$ are typically unpenalized so the network remains shift-equivariant without artificial shrinkage toward zero intercept.
+
+### Explicit Chain-Rule Gradients
+
+Consider a single observation $(\mathbf{x}, y)$ with regularized per-sample objective:
+$$
+L(\theta; \mathbf{x}, y) = \frac{1}{2}(\hat{y} - y)^2 + \frac{\lambda}{2} \left( \|\mathbf{W}^{(1)}\|_F^2 + \|\mathbf{w}^{(2)}\|_2^2 \right).
+$$
+Applying the chain rule backwards from the output layer yields exact closed-form gradients:
+
+1. **Output Layer Error Signal ($\delta^{(2)}$):**
+   Because $\hat{y} = z^{(2)}$ (identity activation),
+   $$
+   \delta^{(2)} = \frac{\partial L}{\partial z^{(2)}} = \frac{\partial L}{\partial \hat{y}} \cdot \frac{\partial \hat{y}}{\partial z^{(2)}} = (\hat{y} - y) \cdot 1 = \hat{y} - y.
+   $$
+
+2. **Output Layer Parameter Gradients:**
+   Differentiating $z^{(2)} = \mathbf{w}^{(2)T}\mathbf{a} + b^{(2)}$ plus the $L_2$ penalty gives:
+   $$
+   \nabla_{\mathbf{w}^{(2)}} L = \frac{\partial L}{\partial z^{(2)}} \frac{\partial z^{(2)}}{\partial \mathbf{w}^{(2)}} + \lambda \mathbf{w}^{(2)} = \delta^{(2)} \mathbf{a} + \lambda \mathbf{w}^{(2)}, \qquad \frac{\partial L}{\partial b^{(2)}} = \delta^{(2)}.
+   $$
+
+3. **Hidden Layer Error Signal ($\delta^{(1)}$):**
+   Propagating $\delta^{(2)}$ backwards through $\mathbf{w}^{(2)}$ and the element-wise activation derivative $\phi'(\mathbf{z}^{(1)})$:
+   $$
+   \delta^{(1)} = \frac{\partial L}{\partial \mathbf{z}^{(1)}} = \left( \frac{\partial \mathbf{a}}{\partial \mathbf{z}^{(1)}} \right)^T \frac{\partial z^{(2)}}{\partial \mathbf{a}} \frac{\partial L}{\partial z^{(2)}} = \left( \delta^{(2)} \mathbf{w}^{(2)} \right) \odot \phi'\bigl(\mathbf{z}^{(1)}\bigr),
+   $$
+   where $\odot$ denotes element-wise (Hadamard) multiplication. Component-wise, for hidden unit $k \in \{1, \dots, K\}$:
+   $$
+   \delta_k^{(1)} = \delta^{(2)} w_k^{(2)} \, \phi'\bigl(z_k^{(1)}\bigr).
+   $$
+
+4. **Hidden Layer Parameter Gradients:**
+   Since $\mathbf{z}^{(1)} = \mathbf{W}^{(1)} \mathbf{x} + \mathbf{b}^{(1)}$:
+   $$
+   \nabla_{\mathbf{W}^{(1)}} L = \delta^{(1)} \mathbf{x}^T + \lambda \mathbf{W}^{(1)}, \qquad \nabla_{\mathbf{b}^{(1)}} L = \delta^{(1)}.
+   $$
+
+For batch training over $N$ samples, data gradients are averaged across $i = 1, \dots, N$ before adding the weight decay term $\lambda \mathbf{W}^{(l)}$. With learning rate $\eta > 0$, one gradient descent step updates every weight as:
+$$
+\mathbf{W}^{(l)} \leftarrow \mathbf{W}^{(l)} - \eta \nabla_{\mathbf{W}^{(l)}} L = (1 - \eta \lambda)\mathbf{W}^{(l)} - \eta \nabla_{\mathbf{W}^{(l)}} L_{\text{data}},
+$$
+which directly reveals why $L_2$ regularization is called **weight decay**: at each iteration, weights shrink multiplicatively by $(1 - \eta\lambda)$ before applying the data gradient step.
+
+## Training and Regularization
+
+Because MLPs are universal function approximators, over-parameterized networks easily overfit small or noisy datasets. Standard safeguards include:
+
+- **$L_2$ Weight Decay ($\lambda > 0$):** Penalizes large weights, smoothing the fitted regression surface and reducing estimator variance (equivalent to `decay` in `nnet` and `alpha` in `MLPRegressor`).
+- **Dropout:** Randomly zeroes hidden activations with probability $p$ during each training step, discouraging fragile co-adaptations among hidden units.
+- **Early Stopping:** Monitors MSE on a held-out validation split during iterative optimization and terminates training once validation error begins rising.
+
+## Step-by-Step Manual Calculation
+
+Let us trace one complete forward pass, MSE loss evaluation, gradient backpropagation, and parameter update ($\eta = 0.1$, unpenalized $\lambda = 0$) on a 1-input, 2-hidden-unit **ReLU** regression network for a single observation $(x = 2, y = 5)$.
+
+**Initial Parameters:**
+$$
+\mathbf{W}^{(1)} = \begin{bmatrix} 0.5 \\ 0.25 \end{bmatrix}, \quad
+\mathbf{b}^{(1)} = \begin{bmatrix} 1.0 \\ 0.5 \end{bmatrix}, \quad
+\mathbf{w}^{(2)} = \begin{bmatrix} 0.8 \\ 0.4 \end{bmatrix}, \quad
+b^{(2)} = 0.5.
+$$
+
+**Step 1: Forward Pass**
+
+Compute the hidden pre-activations $\mathbf{z}^{(1)}$ and ReLU activations $\mathbf{a} = \max(\mathbf{0}, \mathbf{z}^{(1)})$:
+$$
+z_1^{(1)} = 0.5(2) + 1.0 = 2.0 \implies a_1 = \max(0, 2.0) = 2.0,
+$$
+$$
+z_2^{(1)} = 0.25(2) + 0.5 = 1.0 \implies a_2 = \max(0, 1.0) = 1.0.
+$$
+Compute the linear output prediction:
+$$
+\hat{y} = z^{(2)} = 0.8(2.0) + 0.4(1.0) + 0.5 = 1.6 + 0.4 + 0.5 = 2.5.
+$$
+
+**Step 2: Loss Evaluation**
+
+For $N = 1$, the MSE and scaled objective $L = \frac{1}{2}(\hat{y} - y)^2$ are:
+$$
+\text{MSE} = (2.5 - 5)^2 = (-2.5)^2 = 6.25, \qquad L = \frac{1}{2}(6.25) = 3.125.
+$$
+
+**Step 3: Backpropagation Gradients**
+
+1. Output error signal:
+   $$
+   \delta^{(2)} = \hat{y} - y = 2.5 - 5 = -2.5.
+   $$
+2. Output layer gradients:
+   $$
+   \nabla_{\mathbf{w}^{(2)}} L = \delta^{(2)} \mathbf{a} = -2.5 \begin{bmatrix} 2.0 \\ 1.0 \end{bmatrix} = \begin{bmatrix} -5.0 \\ -2.5 \end{bmatrix}, \qquad \frac{\partial L}{\partial b^{(2)}} = \delta^{(2)} = -2.5.
+   $$
+3. Hidden layer error signal: since both $z_1^{(1)} = 2.0 > 0$ and $z_2^{(1)} = 1.0 > 0$, ReLU derivatives are $\phi'(z_1^{(1)}) = \phi'(z_2^{(1)}) = 1$:
+   $$
+   \delta^{(1)} = \left(\delta^{(2)} \mathbf{w}^{(2)}\right) \odot \begin{bmatrix} 1 \\ 1 \end{bmatrix} = -2.5 \begin{bmatrix} 0.8 \\ 0.4 \end{bmatrix} = \begin{bmatrix} -2.0 \\ -1.0 \end{bmatrix}.
+   $$
+4. Hidden layer parameter gradients (with scalar $x = 2$):
+   $$
+   \nabla_{\mathbf{W}^{(1)}} L = \delta^{(1)} x = \begin{bmatrix} -2.0 \\ -1.0 \end{bmatrix} (2) = \begin{bmatrix} -4.0 \\ -2.0 \end{bmatrix}, \qquad \nabla_{\mathbf{b}^{(1)}} L = \delta^{(1)} = \begin{bmatrix} -2.0 \\ -1.0 \end{bmatrix}.
+   $$
+
+**Step 4: Gradient Descent Parameter Update ($\eta = 0.1$)**
+
+$$
+\mathbf{w}_{\text{new}}^{(2)} = \begin{bmatrix} 0.8 \\ 0.4 \end{bmatrix} - 0.1 \begin{bmatrix} -5.0 \\ -2.5 \end{bmatrix} = \begin{bmatrix} 1.30 \\ 0.65 \end{bmatrix}, \qquad
+b_{\text{new}}^{(2)} = 0.5 - 0.1(-2.5) = 0.75,
+$$
+$$
+\mathbf{W}_{\text{new}}^{(1)} = \begin{bmatrix} 0.5 \\ 0.25 \end{bmatrix} - 0.1 \begin{bmatrix} -4.0 \\ -2.0 \end{bmatrix} = \begin{bmatrix} 0.90 \\ 0.45 \end{bmatrix}, \qquad
+\mathbf{b}_{\text{new}}^{(1)} = \begin{bmatrix} 1.0 \\ 0.5 \end{bmatrix} - 0.1 \begin{bmatrix} -2.0 \\ -1.0 \end{bmatrix} = \begin{bmatrix} 1.20 \\ 0.60 \end{bmatrix}.
+$$
+
+**Step 5: Post-Update Verification**
+
+Re-evaluating the forward pass at $x = 2$ with the updated parameters:
+$$
+z_{1,\text{new}}^{(1)} = 0.90(2) + 1.20 = 3.0, \qquad z_{2,\text{new}}^{(1)} = 0.45(2) + 0.60 = 1.5,
+$$
+$$
+\hat{y}_{\text{new}} = 1.30(3.0) + 0.65(1.5) + 0.75 = 3.90 + 0.975 + 0.75 = 5.625.
+$$
+The squared error falls sharply from $\text{MSE} = 6.25$ to $\text{MSE}_{\text{new}} = (5.625 - 5)^2 = 0.390625$ ($L_{\text{new}} = 0.1953125$) in a single gradient step.
+
+## Implementation Example: Nonlinear Regression and Step Verification
+
+Below, we fit a regularized 1-hidden-layer MLP on an 80/20 train/test split of $y = \sin(x) + \varepsilon$ ($\varepsilon \sim \mathcal{N}(0, 0.2^2)$), report both Training MSE and out-of-sample Test MSE, and programmatically verify the exact manual single-step update.
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| warning: false
+#| message: false
+library(nnet)
+
+set.seed(42)
+n <- 200
+x <- runif(n, -pi, pi)
+y <- sin(x) + rnorm(n, sd = 0.2)
+df <- data.frame(x = x, y = y)
+
+# 80/20 train/test split
+train_idx <- sample(seq_len(n), size = floor(0.8 * n))
+train_df <- df[train_idx, ]
+test_df <- df[-train_idx, ]
+
+# Fit 1-hidden-layer MLP (5 hidden units, linear output, L2 decay)
+nn_reg <- nnet(
+  y ~ x,
+  data = train_df,
+  size = 5,
+  linout = TRUE,
+  decay = 0.01,
+  maxit = 1000,
+  trace = FALSE
+)
+
+# Evaluate in-sample and out-of-sample MSE
+train_preds <- as.numeric(predict(nn_reg, newdata = train_df))
+test_preds <- as.numeric(predict(nn_reg, newdata = test_df))
+
+train_mse <- mean((train_df$y - train_preds)^2)
+test_mse <- mean((test_df$y - test_preds)^2)
+
+cat(sprintf("Training MSE: %.4f\n", train_mse))
+cat(sprintf("Test MSE:     %.4f\n", test_mse))
+
+# Verify manual single-step forward + backpropagation update (x = 2, y = 5, eta = 0.1)
+x0 <- 2.0
+y0 <- 5.0
+eta <- 0.1
+W1 <- c(0.5, 0.25)
+b1 <- c(1.0, 0.5)
+w2 <- c(0.8, 0.4)
+b2 <- 0.5
+
+z1 <- W1 * x0 + b1
+a1 <- pmax(0, z1)
+y_hat <- sum(w2 * a1) + b2
+mse_init <- (y_hat - y0)^2
+
+delta2 <- y_hat - y0
+grad_w2 <- delta2 * a1
+grad_b2 <- delta2
+delta1 <- (delta2 * w2) * as.numeric(z1 > 0)
+grad_W1 <- delta1 * x0
+grad_b1 <- delta1
+
+W1_new <- W1 - eta * grad_W1
+b1_new <- b1 - eta * grad_b1
+w2_new <- w2 - eta * grad_w2
+b2_new <- b2 - eta * grad_b2
+
+a1_new <- pmax(0, W1_new * x0 + b1_new)
+y_hat_new <- sum(w2_new * a1_new) + b2_new
+mse_new <- (y_hat_new - y0)^2
+
+cat(sprintf("Manual step -> Initial y_hat: %.3f (MSE: %.4f) | Updated y_hat: %.3f (MSE: %.6f)\n",
+            y_hat, mse_init, y_hat_new, mse_new))
+```
+
+## Python
+```{python}
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.neural_network import MLPRegressor
+from sklearn.metrics import mean_squared_error
+
+np.random.seed(42)
+X = np.random.uniform(-np.pi, np.pi, 200).reshape(-1, 1)
+y = np.sin(X).ravel() + np.random.normal(0, 0.2, 200)
+
+# 80/20 train/test split
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+# Fit 1-hidden-layer MLP (5 hidden units, linear output, L2 weight decay alpha=0.01)
+mlp = MLPRegressor(
+    hidden_layer_sizes=(5,),
+    activation="tanh",
+    solver="lbfgs",
+    alpha=0.01,
+    max_iter=1000,
+    random_state=42,
+)
+mlp.fit(X_train, y_train)
+
+# Evaluate in-sample and out-of-sample MSE
+train_mse = mean_squared_error(y_train, mlp.predict(X_train))
+test_mse = mean_squared_error(y_test, mlp.predict(X_test))
+
+print(f"Training MSE: {train_mse:.4f}")
+print(f"Test MSE:     {test_mse:.4f}")
+
+# Verify manual single-step forward + backpropagation update (x = 2, y = 5, eta = 0.1)
+x0, y0, eta = 2.0, 5.0, 0.1
+W1 = np.array([0.5, 0.25])
+b1 = np.array([1.0, 0.5])
+w2 = np.array([0.8, 0.4])
+b2 = 0.5
+
+z1 = W1 * x0 + b1
+a1 = np.maximum(0.0, z1)
+y_hat = np.dot(w2, a1) + b2
+mse_init = (y_hat - y0) ** 2
+
+delta2 = y_hat - y0
+grad_w2 = delta2 * a1
+grad_b2 = delta2
+delta1 = (delta2 * w2) * (z1 > 0).astype(float)
+grad_W1 = delta1 * x0
+grad_b1 = delta1
+
+W1_new = W1 - eta * grad_W1
+b1_new = b1 - eta * grad_b1
+w2_new = w2 - eta * grad_w2
+b2_new = b2 - eta * grad_b2
+
+a1_new = np.maximum(0.0, W1_new * x0 + b1_new)
+y_hat_new = np.dot(w2_new, a1_new) + b2_new
+mse_new = (y_hat_new - y0) ** 2
+
+print(
+    f"Manual step -> Initial y_hat: {y_hat:.3f} (MSE: {mse_init:.4f}) | "
+    f"Updated y_hat: {y_hat_new:.3f} (MSE: {mse_new:.6f})"
+)
+```
+:::
+
+## References
+
+- Trevor Hastie, Robert Tibshirani, Jerome Friedman. *The Elements of Statistical Learning: Data Mining, Inference, and Prediction, Second Edition*.

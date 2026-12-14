@@ -1,0 +1,159 @@
+# Contingency Tables
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematical Foundation
+
+Contingency tables summarize the joint distribution of two or more categorical variables. Let $X$ be a row variable with $I$ categories and $Y$ be a column variable with $J$ categories. The cross-classification of $X$ and $Y$ forms an $I \times J$ contingency table. 
+
+Let $n_{ij}$ denote the observed cell count in row $i$ and column $j$, and let $n = \sum_{i=1}^I \sum_{j=1}^J n_{ij}$ represent the total sample size.
+
+### Probabilities and Mathematical Structure
+The underlying probabilistic framework is defined by:
+- **Joint Probabilities:** $\pi_{ij} = P(X=i, Y=j)$, representing the probability that a randomly selected subject falls in cell $(i, j)$, with $\sum_i \sum_j \pi_{ij} = 1$.
+- **Marginal Probabilities:** 
+  $$\pi_{i+} = \sum_{j=1}^J \pi_{ij} = P(X=i) \quad \text{and} \quad \pi_{+j} = \sum_{i=1}^I \pi_{ij} = P(Y=j)$$
+- **Conditional Probabilities:** 
+  $$\pi_{j|i} = P(Y=j \mid X=i) = \frac{\pi_{ij}}{\pi_{i+}}$$
+
+### Relative Risk and Odds Ratio
+For a $2 \times 2$ contingency table:
+
+1. **Relative Risk (RR):** The ratio of the probability of success in row 1 to that in row 2:
+   $$ RR = \frac{P(Y=1 \mid X=1)}{P(Y=1 \mid X=2)} = \frac{\pi_{1|1}}{\pi_{1|2}} = \frac{\pi_{11} / \pi_{1+}}{\pi_{21} / \pi_{2+}} $$
+   *Estimation:* The sample estimate is $rr = \frac{n_{11} / n_{1+}}{n_{21} / n_{2+}}$.
+
+2. **Odds Ratio (OR):** Let $\text{odds}_1 = \frac{P(Y=1 \mid X=1)}{P(Y=2 \mid X=1)} = \frac{\pi_{11}}{\pi_{12}}$ be the odds of success in row 1, and $\text{odds}_2 = \frac{P(Y=1 \mid X=2)}{P(Y=2 \mid X=2)} = \frac{\pi_{21}}{\pi_{22}}$ be the odds of success in row 2. The odds ratio $\theta$ is:
+   $$ \theta = \frac{\text{odds}_1}{\text{odds}_2} = \frac{\pi_{11} / \pi_{12}}{\pi_{21} / \pi_{22}} = \frac{\pi_{11}\pi_{22}}{\pi_{12}\pi_{21}} $$
+   *Estimation:* The sample odds ratio (cross-product ratio) is:
+   $$ \hat{\theta} = \frac{n_{11} n_{22}}{n_{12} n_{21}} $$
+
+#### Woolf's Method for Confidence Intervals of OR
+Because the sample distribution of $\hat{\theta}$ is highly skewed (especially for small samples), we construct confidence intervals on the log scale. Under asymptotic normality, the log odds ratio $\log \hat{\theta}$ has standard error:
+$$ \text{SE}(\log \hat{\theta}) = \sqrt{\frac{1}{n_{11}} + \frac{1}{n_{12}} + \frac{1}{n_{21}} + \frac{1}{n_{22}}} $$
+A $(1 - \alpha) \times 100\%$ confidence interval for $\log \theta$ is:
+$$ \log \hat{\theta} \pm z_{\alpha/2} \text{SE}(\log \hat{\theta}) $$
+Exponentiating the endpoints yields the confidence interval for $\theta$:
+$$ \left( \hat{\theta} \exp\left(-z_{\alpha/2} \text{SE}(\log \hat{\theta})\right), \, \hat{\theta} \exp\left(z_{\alpha/2} \text{SE}(\log \hat{\theta})\right) \right) $$
+
+### Tests for Independence
+Two categorical variables $X$ and $Y$ are independent if and only if the joint probability is the product of marginal probabilities: $\pi_{ij} = \pi_{i+} \pi_{+j}$ for all $i, j$.
+
+1. **Pearson's Chi-Square Test ($X^2$):**
+   We test $H_0: \pi_{ij} = \pi_{i+} \pi_{+j}$ against $H_a: \pi_{ij} \neq \pi_{i+} \pi_{+j}$. Let $\mu_{ij} = n \pi_{i+} \pi_{+j}$ be the expected frequency under $H_0$, estimated as:
+   $$ \hat{\mu}_{ij} = \frac{n_{i+} n_{+j}}{n} $$
+   The Pearson $X^2$ test statistic is:
+   $$ X^2 = \sum_{i=1}^I \sum_{j=1}^J \frac{(n_{ij} - \hat{\mu}_{ij})^2}{\hat{\mu}_{ij}} $$
+   Under $H_0$, $X^2 \sim \chi^2_{(I-1)(J-1)}$ asymptotically as $n \to \infty$.
+
+2. **Likelihood Ratio Chi-Square Test ($G^2$):**
+   Derived from the likelihood ratio test principle:
+   $$ G^2 = 2 \sum_{i=1}^I \sum_{j=1}^J n_{ij} \log\left(\frac{n_{ij}}{\hat{\mu}_{ij}}\right) $$
+   Like $X^2$, under $H_0$, $G^2 \sim \chi^2_{(I-1)(J-1)}$ asymptotically. For large samples, $X^2$ and $G^2$ are asymptotically equivalent.
+
+3. **Fisher's Exact Test:** Used primarily for $2 \times 2$ tables with small sample sizes where asymptotic approximations fail. Conditioning on the row totals $n_{1+}, n_{2+}$ and column totals $n_{+1}, n_{+2}$, the cell count $n_{11}$ follows a hypergeometric distribution:
+   $$ P(n_{11} \mid n_{1+}, n_{2+}, n_{+1}, n_{+2}) = \frac{\binom{n_{1+}}{n_{11}}\binom{n_{2+}}{n_{+1} - n_{11}}}{\binom{n}{n_{+1}}} $$
+
+## Manual Step-by-Step Calculations
+
+Let's perform manual calculations using the synthetic contingency table from our code:
+$$\begin{array}{rcc}
+& \text{Success} & \text{Failure} & \text{Total} \\
+\text{Drug} & 40 & 10 & 50 \\
+\text{Placebo} & 20 & 30 & 50 \\
+\text{Total} & 60 & 40 & 100
+\end{array}$$
+
+Here, $n_{11}=40, n_{12}=10, n_{21}=20, n_{22}=30$ and $n=100$.
+
+### 1. Expected Cell Frequencies
+Under the null hypothesis of independence:
+- $\hat{\mu}_{11} = \frac{n_{1+} n_{+1}}{n} = \frac{50 \times 60}{100} = 30$
+- $\hat{\mu}_{12} = \frac{n_{1+} n_{+2}}{n} = \frac{50 \times 40}{100} = 20$
+- $\hat{\mu}_{21} = \frac{n_{2+} n_{+1}}{n} = \frac{50 \times 60}{100} = 30$
+- $\hat{\mu}_{22} = \frac{n_{2+} n_{+2}}{n} = \frac{50 \times 40}{100} = 20$
+
+### 2. Pearson's Chi-Square Statistic
+$$ \begin{aligned}
+X^2 &= \frac{(40 - 30)^2}{30} + \frac{(10 - 20)^2}{20} + \frac{(20 - 30)^2}{30} + \frac{(30 - 20)^2}{20} \\
+&= \frac{100}{30} + \frac{100}{20} + \frac{100}{30} + \frac{100}{20} \\
+&= 3.333 + 5.000 + 3.333 + 5.000 = 16.667
+\end{aligned} $$
+The degrees of freedom are $df = (2-1)(2-1) = 1$. The critical value at $\alpha = 0.05$ is $\chi^2_{1, 0.05} = 3.841$. Since $16.667 > 3.841$ (p-value $\approx 0.000045$), we reject the null hypothesis of independence.
+
+### 3. Odds Ratio and Confidence Interval
+- **Point Estimate:** 
+  $$ \hat{\theta} = \frac{n_{11} n_{22}}{n_{12} n_{21}} = \frac{40 \times 30}{10 \times 20} = \frac{1200}{200} = 6.00 $$
+  The odds of success under the drug are $6$ times the odds of success under the placebo.
+- **Log Odds Ratio:** $\log(\hat{\theta}) = \log(6) \approx 1.7918$.
+- **Standard Error of $\log \hat{\theta}$:**
+  $$ \text{SE}(\log \hat{\theta}) = \sqrt{\frac{1}{40} + \frac{1}{10} + \frac{1}{20} + \frac{1}{30}} = \sqrt{0.025 + 0.100 + 0.050 + 0.0333} = \sqrt{0.2083} \approx 0.4564 $$
+- **95% Confidence Interval for $\log \theta$:**
+  $$ 1.7918 \pm 1.96(0.4564) \implies 1.7918 \pm 0.8945 \implies [0.8973, \, 2.6863] $$
+- **95% Confidence Interval for $\theta$:**
+  $$ [\exp(0.8973), \, \exp(2.6863)] \implies [2.453, \, 14.678] $$
+  Since the interval does not contain $1$, the positive association is statistically significant at $\alpha = 0.05$.
+
+## Examples in R and Python
+
+Let's construct a contingency table and test for independence.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Create a 2x2 matrix of counts
+data_matrix <- matrix(c(40, 10, 20, 30), nrow = 2, byrow = TRUE,
+                      dimnames = list(Treatment = c("Drug", "Placebo"),
+                                      Outcome = c("Success", "Failure")))
+
+print("Contingency Table:")
+print(data_matrix)
+
+# Pearson's Chi-squared test
+chi_test <- chisq.test(data_matrix)
+print(chi_test)
+
+# Odds Ratio (using conditional probabilities)
+odds_drug <- data_matrix[1,1] / data_matrix[1,2]
+odds_placebo <- data_matrix[2,1] / data_matrix[2,2]
+odds_ratio <- odds_drug / odds_placebo
+cat("Odds Ratio:", odds_ratio, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+from scipy.stats import chi2_contingency
+
+# Create a 2x2 table
+data = np.array([[40, 10], [20, 30]])
+table = pd.DataFrame(data, index=["Drug", "Placebo"], columns=["Success", "Failure"])
+
+print("Contingency Table:")
+print(table)
+
+# Pearson's Chi-squared test
+chi2, p, dof, expected = chi2_contingency(table)
+print(f"\nChi-squared test:\nChi2 = {chi2:.4f}, p-value = {p:.4e}")
+
+# Odds Ratio
+odds_drug = table.loc["Drug", "Success"] / table.loc["Drug", "Failure"]
+odds_placebo = table.loc["Placebo", "Success"] / table.loc["Placebo", "Failure"]
+odds_ratio = odds_drug / odds_placebo
+print(f"Odds Ratio: {odds_ratio:.4f}")
+```
+:::
+
+## References
+
+- Alan Agresti. *Categorical Data Analysis (Second Edition)*.
+- Ronald Christensen. *Log-Linear Models and Logistic Regression (Second Edition)*.

@@ -1,0 +1,118 @@
+# Loss Distributions
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+In actuarial science, the distribution of claim sizes (severity) rarely follows a normal distribution. Insurance losses are typically non-negative, highly right-skewed, and heavy-tailed, meaning there is a non-negligible probability of extreme, catastrophic losses. Fitting these distributions correctly is critical for pricing premiums, setting reserve capital, and designing reinsurance contracts.
+
+### Heavy-Tailed vs. Light-Tailed Distributions
+Distributions are categorized based on their tail behavior:
+* **Light-Tailed**: The tail probability decays exponentially or faster (e.g., Exponential, Gamma). All moments exist.
+* **Heavy-Tailed**: The tail probability decays as a power law (slower than exponential). Some higher-order moments may not exist. The most classical heavy-tailed model in actuarial statistics is the **Pareto distribution**.
+
+---
+
+### 1. The Pareto Type I Distribution and MLE Derivation
+
+The Pareto Type I distribution is defined on $x \ge \theta$ with shape parameter (tail index) $\alpha > 0$ and scale parameter (minimum threshold) $\theta > 0$.
+
+#### Probability Density Function (PDF)
+$$ f(x \mid \alpha, \theta) = \frac{\alpha \theta^\alpha}{x^{\alpha+1}} \mathbb{I}(x \ge \theta) $$
+
+The expected value exists only if $\alpha > 1$:
+$$ \mathbb{E}[X] = \frac{\alpha \theta}{\alpha - 1} $$
+The variance exists only if $\alpha > 2$:
+$$ \text{Var}(X) = \frac{\alpha \theta^2}{(\alpha - 1)^2 (\alpha - 2)} $$
+
+#### Derivation of the Maximum Likelihood Estimators (MLE)
+Given an i.i.d. sample $x_1, x_2, \ldots, x_n$ drawn from $\text{Pareto}(\alpha, \theta)$, the joint likelihood function is:
+$$ L(\alpha, \theta \mid x) = \prod_{i=1}^n \frac{\alpha \theta^\alpha}{x_i^{\alpha+1}} \mathbb{I}(x_i \ge \theta) = \alpha^n \theta^{n\alpha} \left( \prod_{i=1}^n x_i \right)^{-(\alpha+1)} \mathbb{I}(\min(x_i) \ge \theta) $$
+
+The log-likelihood function is:
+$$ \ell(\alpha, \theta \mid x) = n\log\alpha + n\alpha\log\theta - (\alpha+1)\sum_{i=1}^n \log x_i $$
+subject to the constraint $\theta \le \min_{i} (x_i)$.
+
+##### Step-by-Step Optimization
+1. **Estimate $\theta$**: Note that for any fixed $\alpha$, $\ell(\alpha, \theta \mid x)$ is a strictly increasing function of $\theta$ (since $n\alpha > 0$). To maximize $\ell$, we must make $\theta$ as large as possible. However, the indicator function dictates that $\theta$ cannot exceed any observed data point $x_i$. Therefore, the maximum allowable value for $\theta$ is the sample minimum:
+   $$ \hat{\theta}_{\text{MLE}} = \min_{i} (x_i) $$
+
+2. **Estimate $\alpha$**: Substituting $\hat{\theta}_{\text{MLE}}$ back into the log-likelihood:
+   $$ \ell(\alpha, \hat{\theta}_{\text{MLE}} \mid x) = n\log\alpha + n\alpha\log(\min(x_i)) - (\alpha+1)\sum_{i=1}^n \log x_i $$
+   Differentiating with respect to $\alpha$ and setting it to 0:
+   $$ \frac{\partial \ell}{\partial \alpha} = \frac{n}{\alpha} + n\log(\min(x_i)) - \sum_{i=1}^n \log x_i = 0 $$
+   $$ \frac{n}{\alpha} = \sum_{i=1}^n \log x_i - n\log(\min(x_i)) = \sum_{i=1}^n \log\left( \frac{x_i}{\min(x_i)} \right) $$
+   Solving for $\alpha$ yields the MLE estimator:
+   $$ \hat{\alpha}_{\text{MLE}} = \frac{n}{\sum_{i=1}^n \log(x_i / \hat{\theta}_{\text{MLE}})} = \frac{n}{\sum_{i=1}^n \log x_i - n\log(\min(x_i))} $$
+
+---
+
+### 2. The Pareto Type II (Lomax) Distribution
+
+If the threshold is zero, the distribution is shifted, yielding the Lomax distribution with PDF:
+$$ f(x \mid \alpha, \theta) = \frac{\alpha \theta^\alpha}{(x + \theta)^{\alpha+1}}, \quad x \ge 0 $$
+This form is often used when loss events can be arbitrarily close to zero but still exhibit heavy tails.
+
+## Implementation and Calculation
+
+Below we simulate claims using inverse transform sampling from a true Pareto Type I distribution ($\alpha = 2.5, \theta = 10$) and compute the MLEs step-by-step.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Simulation parameters
+set.seed(123)
+n_claims <- 1000
+true_alpha <- 2.5
+true_theta <- 10.0
+
+# Generate Pareto Type I claims using Inverse Transform Method
+# If U ~ Uniform(0, 1), then X = theta / (1 - U)^(1 / alpha) ~ Pareto(alpha, theta)
+u <- runif(n_claims)
+claims_data <- true_theta / (1 - u)^(1 / true_alpha)
+
+# Step-by-step MLE calculation
+mle_theta <- min(claims_data)
+mle_alpha <- n_claims / sum(log(claims_data / mle_theta))
+
+# Print results
+cat("True Parameters: theta =", true_theta, ", alpha =", true_alpha, "\n")
+cat("MLE Estimates  : theta =", round(mle_theta, 4), ", alpha =", round(mle_alpha, 4), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Simulation parameters
+np.random.seed(123)
+n_claims = 1000
+true_alpha = 2.5
+true_theta = 10.0
+
+# Generate Pareto Type I claims using Inverse Transform Method
+u = np.random.uniform(0, 1, n_claims)
+claims_data = true_theta / (1 - u)**(1 / true_alpha)
+
+# Step-by-step MLE calculation
+mle_theta = np.min(claims_data)
+mle_alpha = n_claims / np.sum(np.log(claims_data / mle_theta))
+
+# Print results
+print(f"True Parameters: theta = {true_theta}, alpha = {true_alpha}")
+print(f"MLE Estimates  : theta = {mle_theta:.4f}, alpha = {mle_alpha:.4f}")
+```
+:::
+
+## References
+
+- Mario V. Wüthrich, Michael Merz. *Statistical Foundations of Actuarial Learning and its Applications*.
+- George Casella, Roger L. Berger. *Statistical Inference, Second Edition*.

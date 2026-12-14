@@ -1,0 +1,299 @@
+
+# Factorial Designs
+
+When an experiment involves two or more factors, we need to understand
+not only the individual effect of each factor (Main Effects) but also
+how the factors work together (Interaction Effects). The most efficient
+way to study this is through a Factorial Design, where every combination
+of the factor levels is tested.
+
+## Mathematical Formulation of a Two-Factor Factorial Design
+
+Consider a two-factor experiment where factor A has $a$ levels, factor B
+has $b$ levels, and each cell $(i, j)$ has $n$ replicates. The
+statistical model is:
+$$y_{ijk} = \mu + \tau_i + \beta_j + (\tau\beta)_{ij} + \epsilon_{ijk}, \quad i = 1, \dots, a, \quad j = 1, \dots, b, \quad k = 1, \dots, n$$
+where:
+
+- $\mu$ is the overall mean.
+- $\tau_i$ is the effect of level
+$i$ of factor A (with $\sum_{i=1}^a \tau_i = 0$). - $\beta_j$ is the
+effect of level $j$ of factor B (with $\sum_{j=1}^b \beta_j = 0$). -
+$(\tau\beta)_{ij}$ is the interaction effect between level $i$ of factor
+A and level $j$ of factor B (with constraints
+$\sum_{i=1}^a (\tau\beta)_{ij} = 0$ for all $j$, and
+$\sum_{j=1}^b (\tau\beta)_{ij} = 0$ for all $i$). - $\epsilon_{ijk}$ is
+the random error term, assumed
+$\epsilon_{ijk} \overset{iid}{\sim} N(0, \sigma^2)$.
+
+### The Sum of Squares Partition
+
+We partition the total sum of squares ($SS_{Total}$) into components
+representing the main effects of A and B, their interaction, and error:
+$$SS_{Total} = SS_A + SS_B + SS_{AB} + SS_{Error}$$
+
+We derive this partition by expanding the algebraic identity for each
+observation:
+$$(y_{ijk} - \bar{y}_{\cdot\cdot\cdot}) = (\bar{y}_{i\cdot\cdot} - \bar{y}_{\cdot\cdot\cdot}) + (\bar{y}_{\cdot j\cdot} - \bar{y}_{\cdot\cdot\cdot}) + (\bar{y}_{ij\cdot} - \bar{y}_{i\cdot\cdot} - \bar{y}_{\cdot j\cdot} + \bar{y}_{\cdot\cdot\cdot}) + (y_{ijk} - \bar{y}_{ij\cdot})$$
+where:
+
+- $\bar{y}_{ij\cdot} = \frac{1}{n}\sum_{k=1}^n y_{ijk}$ is the
+cell mean. -
+$\bar{y}_{i\cdot\cdot} = \frac{1}{bn}\sum_{j=1}^b\sum_{k=1}^n y_{ijk}$
+is the mean of level $i$ of A. -
+$\bar{y}_{\cdot j\cdot} = \frac{1}{an}\sum_{i=1}^a\sum_{k=1}^n y_{ijk}$
+is the mean of level $j$ of B. -
+$\bar{y}_{\cdot\cdot\cdot} = \frac{1}{abn}\sum_{i=1}^a\sum_{j=1}^b\sum_{k=1}^n y_{ijk}$
+is the grand mean.
+
+Squaring both sides and summing over all indices $i, j, k$, the
+cross-product terms sum to zero:
+$$SS_{Total} = bn\sum_{i=1}^a (\bar{y}_{i\cdot\cdot} - \bar{y}_{\cdot\cdot\cdot})^2 + an\sum_{j=1}^b (\bar{y}_{\cdot j\cdot} - \bar{y}_{\cdot\cdot\cdot})^2 + n\sum_{i=1}^a\sum_{j=1}^b (\bar{y}_{ij\cdot} - \bar{y}_{i\cdot\cdot} - \bar{y}_{\cdot j\cdot} + \bar{y}_{\cdot\cdot\cdot})^2 + \sum_{i=1}^a\sum_{j=1}^b\sum_{k=1}^n (y_{ijk} - \bar{y}_{ij\cdot})^2$$
+where: -
+$SS_A = bn\sum_{i=1}^a (\bar{y}_{i\cdot\cdot} - \bar{y}_{\cdot\cdot\cdot})^2$
+(DF = $a - 1$) -
+$SS_B = an\sum_{j=1}^b (\bar{y}_{\cdot j\cdot} - \bar{y}_{\cdot\cdot\cdot})^2$
+(DF = $b - 1$) -
+$SS_{AB} = n\sum_{i=1}^a\sum_{j=1}^b (\bar{y}_{ij\cdot} - \bar{y}_{i\cdot\cdot} - \bar{y}_{\cdot j\cdot} + \bar{y}_{\cdot\cdot\cdot})^2$
+(DF = $(a-1)(b-1)$) -
+$SS_{Error} = \sum_{i=1}^a\sum_{j=1}^b\sum_{k=1}^n (y_{ijk} - \bar{y}_{ij\cdot})^2$
+(DF = $ab(n-1)$)
+
+### Hypothesis Testing (ANOVA F-Tests)
+
+Mean Squares (MS) are computed by dividing each sum of squares by its
+degrees of freedom:
+$$MS_A = \frac{SS_A}{a-1}, \quad MS_B = \frac{SS_B}{b-1}, \quad MS_{AB} = \frac{SS_{AB}}{(a-1)(b-1)}, \quad MS_{Error} = \frac{SS_{Error}}{ab(n-1)}$$
+
+Under the null hypotheses:
+
+1. For Factor A main effects
+($H_0: \tau_i = 0 \ \forall i$):
+$$F_A = \frac{MS_A}{MS_{Error}} \sim F_{a-1, ab(n-1)}$$ 2. For Factor B
+main effects ($H_0: \beta_j = 0 \ \forall j$):
+$$F_B = \frac{MS_B}{MS_{Error}} \sim F_{b-1, ab(n-1)}$$ 3. For
+Interaction effects ($H_0: (\tau\beta)_{ij} = 0 \ \forall i, j$):
+$$F_{AB} = \frac{MS_{AB}}{MS_{Error}} \sim F_{(a-1)(b-1), ab(n-1)}$$ We
+reject the respective null hypothesis if the corresponding $F$-statistic
+exceeds $F_{\alpha, DF_{num}, DF_{den}}$.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(ggplot2)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.formula.api import ols
+from statsmodels.graphics.factorplots import interaction_plot
+import matplotlib.pyplot as plt
+```
+
+## Main Effects and Interactions
+
+-   **Main Effect**: The average change in the response produced by a
+    change in the level of a factor.
+-   **Interaction Effect**: Occurs when the difference in response
+    between the levels of one factor is *not the same* at all levels of
+    the other factors. If the lines on an interaction plot cross or are
+    not parallel, an interaction exists.
+
+Let's simulate an experiment maximizing chemical yield. Factor A is
+Temperature (Low vs. High) and Factor B is Catalyst (Type 1 vs. Type 2).
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(99)
+temp <- factor(rep(c("Low", "High"), each = 6))
+catalyst <- factor(rep(rep(c("Type1", "Type2"), each = 3), times = 2))
+
+# Simulate interaction: High Temp is great for Type2, but bad for Type1
+yield_val <- c(rnorm(3, 50, 2), # Low Temp, Type1
+               rnorm(3, 52, 2), # Low Temp, Type2
+               rnorm(3, 40, 2), # High Temp, Type1
+               rnorm(3, 80, 2)) # High Temp, Type2
+
+df_fact <- data.frame(Temp = temp, Catalyst = catalyst, Yield = yield_val)
+
+# Fit Two-Way ANOVA with Interaction (using '*')
+model_fact_r <- aov(Yield ~ Temp * Catalyst, data = df_fact)
+summary(model_fact_r)
+
+# --- Manual Two-Way ANOVA Calculations ---
+grand_mean <- mean(df_fact$Yield)
+mean_A <- tapply(df_fact$Yield, df_fact$Temp, mean)
+mean_B <- tapply(df_fact$Yield, df_fact$Catalyst, mean)
+mean_AB <- tapply(df_fact$Yield, list(df_fact$Temp, df_fact$Catalyst), mean)
+
+a <- length(mean_A)
+b <- length(mean_B)
+n <- 3 # replicates per cell
+
+# Sum of Squares
+ss_total <- sum((df_fact$Yield - grand_mean)^2)
+ss_a <- b * n * sum((mean_A - grand_mean)^2)
+ss_b <- a * n * sum((mean_B - grand_mean)^2)
+
+ss_ab <- 0
+for (i in 1:a) {
+  for (j in 1:b) {
+    ss_ab <- ss_ab + n * (mean_AB[i, j] - mean_A[i] - mean_B[j] + grand_mean)^2
+  }
+}
+ss_err <- ss_total - ss_a - ss_b - ss_ab
+
+# Degrees of freedom
+df_a <- a - 1
+df_b <- b - 1
+df_ab <- df_a * df_b
+df_err <- a * b * (n - 1)
+
+# Mean Squares
+ms_a <- ss_a / df_a
+ms_b <- ss_b / df_b
+ms_ab <- ss_ab / df_ab
+ms_err <- ss_err / df_err
+
+# F-statistics and p-values
+f_a <- ms_a / ms_err
+p_val_a <- 1 - pf(f_a, df_a, df_err)
+
+f_b <- ms_b / ms_err
+p_val_b <- 1 - pf(f_b, df_b, df_err)
+
+f_ab <- ms_ab / ms_err
+p_val_ab <- 1 - pf(f_ab, df_ab, df_err)
+
+cat("\n--- Manual Two-Way ANOVA Table ---\n")
+cat("SS Temp (A):", ss_a, "DF:", df_a, "MS:", ms_a, "F:", f_a, "p-value:", p_val_a, "\n")
+cat("SS Catalyst (B):", ss_b, "DF:", df_b, "MS:", ms_b, "F:", f_b, "p-value:", p_val_b, "\n")
+cat("SS Interaction (AB):", ss_ab, "DF:", df_ab, "MS:", ms_ab, "F:", f_ab, "p-value:", p_val_ab, "\n")
+cat("SS Error:", ss_err, "DF:", df_err, "MS:", ms_err, "\n")
+
+# Interaction Plot
+interaction.plot(x.factor = df_fact$Temp, trace.factor = df_fact$Catalyst, 
+                 response = df_fact$Yield, type = "b", 
+                 col = c("blue", "red"), pch = 16, 
+                 main = "Interaction Plot", xlab = "Temperature", ylab = "Mean Yield")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.graphics.factorplots import interaction_plot
+from statsmodels.formula.api import ols
+import matplotlib.pyplot as plt
+from scipy.stats import f
+
+np.random.seed(99)
+temp_py = np.repeat(['Low', 'High'], 6)
+catalyst_py = np.tile(np.repeat(['Type1', 'Type2'], 3), 2)
+
+yield_py = np.concatenate([
+    np.random.normal(50, 2, 3), # Low Temp, Type1
+    np.random.normal(52, 2, 3), # Low Temp, Type2
+    np.random.normal(40, 2, 3), # High Temp, Type1
+    np.random.normal(80, 2, 3)  # High Temp, Type2
+])
+
+df_fact_py = pd.DataFrame({'Temp': temp_py, 'Catalyst': catalyst_py, 'Yield': yield_py})
+
+# Fit Two-Way ANOVA with Interaction (using '*')
+model_fact_py = ols('Yield ~ C(Temp) * C(Catalyst)', data=df_fact_py).fit()
+anova_table_fact = sm.stats.anova_lm(model_fact_py, typ=2)
+print("--- Statsmodels Two-Way ANOVA Table ---")
+print(anova_table_fact)
+
+# --- Manual Factorial ANOVA Calculations ---
+grand_mean_py = df_fact_py['Yield'].mean()
+
+# Group/level means
+mean_A_py = df_fact_py.groupby('Temp')['Yield'].mean()
+mean_B_py = df_fact_py.groupby('Catalyst')['Yield'].mean()
+mean_AB_py = df_fact_py.groupby(['Temp', 'Catalyst'])['Yield'].mean()
+
+a_py = len(mean_A_py)
+b_py = len(mean_B_py)
+n_py = 3
+
+# Sum of Squares
+ss_total_py = np.sum((df_fact_py['Yield'] - grand_mean_py)**2)
+ss_a_py = b_py * n_py * np.sum((mean_A_py - grand_mean_py)**2)
+ss_b_py = a_py * n_py * np.sum((mean_B_py - grand_mean_py)**2)
+
+# Interaction SS
+ss_ab_py = 0
+for val_a in mean_A_py.index:
+    for val_b in mean_B_py.index:
+        cell_mean = mean_AB_py.loc[(val_a, val_b)]
+        a_mean = mean_A_py.loc[val_a]
+        b_mean = mean_B_py.loc[val_b]
+        ss_ab_py += n_py * (cell_mean - a_mean - b_mean + grand_mean_py)**2
+
+ss_err_py = ss_total_py - ss_a_py - ss_b_py - ss_ab_py
+
+# Degrees of freedom
+df_a_py = a_py - 1
+df_b_py = b_py - 1
+df_ab_py = df_a_py * df_b_py
+df_err_py = a_py * b_py * (n_py - 1)
+
+# Mean Squares
+ms_a_py = ss_a_py / df_a_py
+ms_b_py = ss_b_py / df_b_py
+ms_ab_py = ss_ab_py / df_ab_py
+ms_err_py = ss_err_py / df_err_py
+
+# F-statistics and p-values
+f_a_py = ms_a_py / ms_err_py
+p_val_a_py = 1 - f.cdf(f_a_py, df_a_py, df_err_py)
+
+f_b_py = ms_b_py / ms_err_py
+p_val_b_py = 1 - f.cdf(f_b_py, df_b_py, df_err_py)
+
+f_ab_py = ms_ab_py / ms_err_py
+p_val_ab_py = 1 - f.cdf(f_ab_py, df_ab_py, df_err_py)
+
+print("\n--- Manual Two-Way ANOVA Table ---")
+print(f"SS Temp (A): {ss_a_py:.4f}, DF: {df_a_py}, MS: {ms_a_py:.4f}, F: {f_a_py:.4f}, p-value: {p_val_a_py:.4e}")
+print(f"SS Catalyst (B): {ss_b_py:.4f}, DF: {df_b_py}, MS: {ms_b_py:.4f}, F: {f_b_py:.4f}, p-value: {p_val_b_py:.4e}")
+print(f"SS Interaction (AB): {ss_ab_py:.4f}, DF: {df_ab_py}, MS: {ms_ab_py:.4f}, F: {f_ab_py:.4f}, p-value: {p_val_ab_py:.4e}")
+print(f"SS Error: {ss_err_py:.4f}, DF: {df_err_py}, MS: {ms_err_py:.4f}")
+
+# Interaction Plot
+fig = interaction_plot(x=df_fact_py['Temp'], trace=df_fact_py['Catalyst'], response=df_fact_py['Yield'], 
+                       colors=['red', 'blue'], markers=['D', '^'], ms=10)
+plt.title("Interaction Plot")
+plt.show()
+```
+:::
+
+## The $2^k$ Factorial Design
+
+A very common subset of factorial designs in industrial settings is the
+$2^k$ design, where there are $k$ factors, each having exactly 2 levels
+(typically denoted as 'Low' or $-1$, and 'High' or $+1$).
+
+These designs are extremely efficient for initial screening because they
+allow the experimenter to estimate $k$ main effects, $\binom{k}{2}$
+two-factor interactions, and all higher-order interactions using only
+$2^k$ runs.
+
+## References
+
+-   Larry Wasserman. *All of Statistics (A Concise Course in Statistical
+    Inference)*.

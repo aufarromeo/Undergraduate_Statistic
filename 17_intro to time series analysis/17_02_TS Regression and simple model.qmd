@@ -1,0 +1,156 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Time Series Regression and Simple Models
+
+Before diving into complex ARIMA models, it is often useful to establish baseline models using simple classical regression extended for time, and simple heuristic forecasting methods.
+
+## Mathematical Foundation
+
+### 1. Deterministic Trend and Seasonal Dummy Regression
+We can model a time series $Y_t$ using Ordinary Least Squares (OLS) by specifying deterministic trends and seasonal dummy variables:
+$$ Y_t = \beta_0 + \beta_1 t + \sum_{i=1}^{s-1} \alpha_i D_{i,t} + U_t $$
+where:
+- $t$ is the time index ($1, 2, \dots, n$).
+- $D_{i,t}$ is a dummy variable indicating season $i$ (with period $s$, such as $s=4$ for quarterly data), and $\alpha_i$ is the seasonal effect compared to the reference season $s$.
+- $U_t$ is the error term, assumed to be white noise in standard OLS.
+
+### 2. Classical Time Series Decomposition
+Classical decomposition models a time series as consisting of three components: Trend-Cycle ($T_t$), Seasonal ($S_t$), and Random/Irregular ($I_t$).
+- **Additive Decomposition:** Used when the amplitude of seasonal fluctuations is constant over time:
+  $$ Y_t = T_t + S_t + I_t $$
+- **Multiplicative Decomposition:** Used when seasonal fluctuations increase or decrease proportionally with the trend:
+  $$ Y_t = T_t \times S_t \times I_t \implies \log(Y_t) = \log(T_t) + \log(S_t) + \log(I_t) $$
+
+*Estimation of Trend via Moving Averages:*
+To isolate $T_t$ from seasonal noise in quarterly data ($s=4$), we apply a centered $2 \times 4$ moving average ($2 \times 4\text{-MA}$):
+1. Compute the 4-period moving average (centered at half-integer points):
+   $$ MA_t = \frac{1}{4} (Y_{t-2} + Y_{t-1} + Y_t + Y_{t+1}) $$
+2. Center the moving average to align it with integer time steps:
+   $$ T_t = CMA_t = \frac{1}{2} (MA_t + MA_{t+1}) = \frac{1}{8} Y_{t-2} + \frac{1}{4} Y_{t-1} + \frac{1}{4} Y_t + \frac{1}{4} Y_{t+1} + \frac{1}{8} Y_{t+2} $$
+
+After detrending (e.g., $Y_t - CMA_t$), the seasonal indices $S_t$ are calculated by averaging the detrended values for each season and normalizing them to sum to zero.
+
+### 3. Time Series Regression with Autocorrelated Errors
+A major issue with applying OLS to time series is that the residuals $U_t$ are typically autocorrelated (violating the independence assumption). If $U_t$ follows an $\text{AR}(1)$ process:
+$$ U_t = \rho U_{t-1} + e_t, \quad e_t \sim WN(0, \sigma^2_e) \quad \text{with } |\rho| < 1 $$
+the OLS estimators remain unbiased but are no longer efficient, and standard errors are severely underestimated (leading to inflated t-statistics).
+
+To resolve this, we use the **Cochrane-Orcutt Quasi-Differencing Transformation**:
+Lagging the model $Y_t = \beta_0 + \beta_1 X_t + U_t$ by one period and multiplying by $\rho$:
+$$ \rho Y_{t-1} = \rho \beta_0 + \rho \beta_1 X_{t-1} + \rho U_{t-1} $$
+Subtracting this from the original equation:
+$$ Y_t - \rho Y_{t-1} = \beta_0 (1-\rho) + \beta_1 (X_t - \rho X_{t-1}) + (U_t - \rho U_{t-1}) $$
+Letting $Y_t^* = Y_t - \rho Y_{t-1}$, $X_t^* = X_t - \rho X_{t-1}$, and $\beta_0^* = \beta_0 (1-\rho)$, we obtain:
+$$ Y_t^* = \beta_0^* + \beta_1 X_t^* + e_t $$
+Since the error term $e_t$ is white noise, OLS can be applied to the transformed variables to yield BLUE (Best Linear Unbiased Estimator) parameters.
+
+## Manual Step-by-Step Calculations
+
+## 1. Classical Additive Decomposition (Trend and Detrending)
+Suppose we have a quarterly time series ($s=4$) of $n=6$ observations:
+$$ y = [10, \, 14, \, 18, \, 12, \, 12, \, 16] $$
+
+Let's estimate the Trend-Cycle ($T_t$) and detrend the series at $t=3$ and $t=4$ using a centered $2 \times 4\text{-MA}$ filter.
+
+### Step 1: Compute 4-quarter Moving Averages
+We compute the averages of 4 consecutive terms. These are centered between time points:
+- Between $t=2$ and $t=3$:
+  $$ MA_{2.5} = \frac{y_1 + y_2 + y_3 + y_4}{4} = \frac{10 + 14 + 18 + 12}{4} = 13.50 $$
+- Between $t=3$ and $t=4$:
+  $$ MA_{3.5} = \frac{y_2 + y_3 + y_4 + y_5}{4} = \frac{14 + 18 + 12 + 12}{4} = 14.00 $$
+- Between $t=4$ and $t=5$:
+  $$ MA_{4.5} = \frac{y_3 + y_4 + y_5 + y_6}{4} = \frac{18 + 12 + 12 + 16}{4} = 14.50 $$
+
+### Step 2: Centering the Moving Averages ($CMA_t$) to find Trend ($T_t$)
+- **For $t=3$:**
+  $$ T_3 = CMA_3 = \frac{MA_{2.5} + MA_{3.5}}{2} = \frac{13.50 + 14.00}{2} = 13.75 $$
+- **For $t=4$:**
+  $$ T_4 = CMA_4 = \frac{MA_{3.5} + MA_{4.5}}{2} = \frac{14.00 + 14.50}{2} = 14.25 $$
+
+### Step 3: Compute Detrended Series ($D_t = Y_t - T_t$)
+- **For $t=3$:**
+  $$ D_3 = y_3 - T_3 = 18 - 13.75 = 4.25 $$
+- **For $t=4$:**
+  $$ D_4 = y_4 - T_4 = 12 - 14.25 = -2.25 $$
+
+---
+
+## 2. Cochrane-Orcutt Quasi-Differencing Step
+Consider the model $Y_t = \beta_0 + \beta_1 X_t + U_t$.
+Suppose at the current iteration:
+- $Y_t = [10, \, 12, \, 15], \quad X_t = [2, \, 4, \, 5]$
+- The estimated autoregressive parameter for the errors is $\hat{\rho} = 0.6$.
+
+Let's compute the transformed variables $Y_t^*$ and $X_t^*$ for $t=2$ and $t=3$.
+
+- **For $t=2$:**
+  $$ Y_2^* = Y_2 - \hat{\rho} Y_1 = 12 - 0.6(10) = 12 - 6 = 6.0 $$
+  $$ X_2^* = X_2 - \hat{\rho} X_1 = 4 - 0.6(2) = 4 - 1.2 = 2.8 $$
+- **For $t=3$:**
+  $$ Y_3^* = Y_3 - \hat{\rho} Y_2 = 15 - 0.6(12) = 15 - 7.2 = 7.8 $$
+  $$ X_3^* = X_3 - \hat{\rho} X_2 = 5 - 0.6(4) = 5 - 2.4 = 2.6 $$
+
+We would now regress $Y^* = [6.0, \, 7.8]^T$ on $X^* = [2.8, \, 2.6]^T$ with an intercept to get updated parameter estimates.
+
+## Simple Forecasting Models
+1. **Naive Forecast:** Predicts the next value to be the same as the last observed value. $\hat{Y}_{t+1} = Y_t$
+2. **Seasonal Naive:** Predicts the next value to be the same as the value from the previous season. $\hat{Y}_{t+h} = Y_{t+h-s}$
+3. **Drift Method:** Extends a line drawn between the first and last observations into the future.
+
+## Practical Example: Trend Regression
+
+Let's fit a simple linear trend to simulated data.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+set.seed(123)
+t <- 1:100
+# True model: Y_t = 5 + 0.5 * t + noise
+Y_t <- 5 + 0.5 * t + rnorm(100, 0, 5)
+
+# Fit linear model
+fit <- lm(Y_t ~ t)
+summary(fit)
+
+plot(t, Y_t, main="Time Series Regression with Linear Trend")
+abline(fit, col="red", lwd=2)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import statsmodels.api as sm
+import matplotlib.pyplot as plt
+
+np.random.seed(123)
+t = np.arange(1, 101)
+# True model: Y_t = 5 + 0.5 * t + noise
+Y_t = 5 + 0.5 * t + np.random.normal(0, 5, 100)
+
+# Fit linear model
+t_with_const = sm.add_constant(t)
+model = sm.OLS(Y_t, t_with_const).fit()
+print(model.summary())
+
+plt.figure(figsize=(8, 4))
+plt.scatter(t, Y_t, label='Data', color='black', alpha=0.5)
+plt.plot(t, model.predict(t_with_const), color='red', linewidth=2, label='Fitted Trend')
+plt.title("Time Series Regression with Linear Trend")
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.

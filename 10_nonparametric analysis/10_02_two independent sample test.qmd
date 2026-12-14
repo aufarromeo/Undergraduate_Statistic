@@ -1,22 +1,165 @@
-# Two Sample Nonparametric Test
 
-Here we are going to show how to do one sample nonparametric test in r and python
 ```{r}
 #| echo: false
 #| warning: false
-#| eval: false
 #| output: false
 library(reticulate)
 reticulate::use_condaenv('andat')
-
 ```
+
+# Two Independent Sample Nonparametric Tests
+
+When comparing two independent groups to determine whether they originate from the same distribution, the standard parametric test is the two-sample t-test. The nonparametric equivalent is the **Wilcoxon Rank-Sum Test** (equivalent to the **Mann-Whitney U Test**), which evaluates differences in the location (median) of the distributions using ranks rather than absolute values.
+
+---
+
+## Mathematical Foundations and Derivations
+
+Let $X_1, X_2, \dots, X_n$ be an independent random sample from a continuous distribution $F(x)$, and $Y_1, Y_2, \dots, Y_m$ be an independent random sample from a continuous distribution $G(x)$. We test:
+$$ H_0: F(x) = G(x) \quad \text{vs} \quad H_1: G(x) = F(x - \Delta) \quad (\text{with } \Delta \neq 0) $$
+where $\Delta$ is a location shift.
+
+### 1. Wilcoxon Rank-Sum Statistic
+Let $N = n + m$. The combined sample of size $N$ is ranked from $1$ to $N$. Let $R(X_i)$ denote the rank of $X_i$ in the combined sample. The Wilcoxon rank-sum statistic is:
+$$ W = \sum_{i=1}^n R(X_i) $$
+
+#### Derivation of Expectation $\mathbb{E}[W]$ and Variance $\text{Var}(W)$ under $H_0$
+Under $H_0$, there is no difference between the two groups. The ranks assigned to the $X$ sample, $\{R(X_1), \dots, R(X_n)\}$, can be modeled as a random sample of size $n$ drawn *without replacement* from the set of integers $\{1, 2, \dots, N\}$.
+
+The mean of the population $\{1, 2, \dots, N\}$ is:
+$$ \mu_{\text{pop}} = \frac{1}{N} \sum_{k=1}^N k = \frac{N+1}{2} $$
+The variance of the population is:
+$$ \sigma^2_{\text{pop}} = \frac{1}{N} \sum_{k=1}^N \left(k - \mu_{\text{pop}}\right)^2 = \frac{N^2 - 1}{12} $$
+
+By the properties of simple random sampling without replacement:
+- The expected value of the sum $W$ is:
+  $$ \mathbb{E}[W] = n \mu_{\text{pop}} = \frac{n(N+1)}{2} = \frac{n(n+m+1)}{2} $$
+- The variance of the sum $W$, incorporating the finite population correction factor, is:
+  $$ \text{Var}(W) = n \sigma^2_{\text{pop}} \left(\frac{N - n}{N - 1}\right) = n \left(\frac{N^2 - 1}{12}\right) \left(\frac{m}{N - 1}\right) $$
+  Simplifying:
+  $$ \text{Var}(W) = \frac{nm(N-1)(N+1)}{12(N-1)} = \frac{nm(N+1)}{12} = \frac{nm(n+m+1)}{12} $$
+
+### 2. Mann-Whitney U Statistic
+The Mann-Whitney U statistic is defined as the number of times an observation from $X$ exceeds an observation from $Y$:
+$$ U = \sum_{i=1}^n \sum_{j=1}^m I(X_i > Y_j) $$
+There is a direct algebraic identity between $W$ and $U$:
+$$ U = W - \frac{n(n+1)}{2} $$
+
+#### Derivation of Expectation and Variance of $U$
+Using the linear relation:
+$$ \mathbb{E}[U] = \mathbb{E}[W] - \frac{n(n+1)}{2} = \frac{n(n+m+1)}{2} - \frac{n(n+1)}{2} = \frac{n^2 + nm + n - n^2 - n}{2} = \frac{nm}{2} $$
+Since subtracting a constant does not change the variance:
+$$ \text{Var}(U) = \text{Var}(W) = \frac{nm(n+m+1)}{12} $$
+
+For large sample sizes, the standardized statistic is approximately normal:
+$$ Z = \frac{U - \mathbb{E}[U]}{\sqrt{\text{Var}(U)}} \xrightarrow{d} N(0, 1) $$
+
+---
+
+## Step-by-Step Manual Calculations
+
+Consider two small groups:
+- Group 1 ($X$): $\{3, 7, 2\}$ ($n=3$)
+- Group 2 ($Y$): $\{9, 5, 8, 4\}$ ($m=4$)
+
+### 1. Ranking and Rank Sum ($W$)
+Combine and sort the $N = 7$ observations:
+$$ \{2_X, 3_X, 4_Y, 5_Y, 7_X, 8_Y, 9_Y\} $$
+Assign ranks:
+- $2_X \implies$ Rank 1
+- $3_X \implies$ Rank 2
+- $4_Y \implies$ Rank 3
+- $5_Y \implies$ Rank 4
+- $7_X \implies$ Rank 5
+- $8_Y \implies$ Rank 6
+- $9_Y \implies$ Rank 7
+
+Ranks for $X$ are $\{1, 2, 5\}$. Ranks for $Y$ are $\{3, 4, 6, 7\}$.
+$$ W = 1 + 2 + 5 = 8 $$
+
+### 2. Mann-Whitney $U$ calculation
+- **Using Rank Identity:**
+  $$ U_1 = W - \frac{n(n+1)}{2} = 8 - \frac{3(4)}{2} = 8 - 6 = 2 $$
+- **Using Pair Counting:** Compare each $X_i$ to each $Y_j$:
+  - $X_1 = 3$: greater than none of $\{9, 5, 8, 4\}$ (0 wins)
+  - $X_2 = 7$: greater than $\{5, 4\}$ (2 wins)
+  - $X_3 = 2$: greater than none (0 wins)
+  - Total wins $U_1 = 0 + 2 + 0 = 2$.
+Both methods yield $U_1 = 2$. Note that $U_2$ (wins for $Y$) is:
+$$ U_2 = nm - U_1 = 3(4) - 2 = 10 $$
+
+### 3. Hypothesis Test Properties under $H_0$
+$$ \mathbb{E}[U] = \frac{3 \times 4}{2} = 6 $$
+$$ \text{Var}(U) = \frac{3 \times 4 \times (3 + 4 + 1)}{12} = \frac{96}{12} = 8 \implies \text{SD} = \sqrt{8} \approx 2.828 $$
+A value $U_1 = 2$ represents a deviation of $|2 - 6| = 4$ from the expected value.
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side implementations perform the two-sample nonparametric comparison.
+
+::: {.panel-tabset group="language"}
+
+## R
 
 ```{r}
+#| warning: false
+#| message: false
+library(dplyr)
 
+# Simulate two independent groups
+set.seed(123)
+group1 <- rnorm(25, mean = 50, sd = 10)
+group2 <- rnorm(30, mean = 55, sd = 10)
 
+# Wilcoxon Rank-Sum Test (Mann-Whitney U)
+test_res <- wilcox.test(group1, group2, alternative = "two.sided", exact = FALSE)
+print(test_res)
+
+# Manual Calculation of U
+n <- length(group1)
+m <- length(group2)
+ranks <- rank(c(group1, group2))
+W <- sum(ranks[1:n])
+U <- W - n * (n + 1) / 2
+cat("Manual U statistic for group 1:", U, "\n")
 ```
+
+## Python
 
 ```{python}
-import pandas as pd
+import numpy as np
+from scipy import stats
 
+# Simulate two independent groups
+np.random.seed(123)
+group1 = np.random.normal(loc=50, scale=10, size=25)
+group2 = np.random.normal(loc=55, scale=10, size=30)
+
+# Mann-Whitney U Test
+u_stat, p_val = stats.mannwhitneyu(group1, group2, alternative='two-sided')
+
+print("Mann-Whitney U Test:")
+print(f"Statistic (U for group 1): {u_stat}")
+print(f"p-value: {p_val:.4f}\n")
+
+# Manual Calculation of U
+n = len(group1)
+m = len(group2)
+combined = np.concatenate([group1, group2])
+ranks = stats.rankdata(combined)
+W = np.sum(ranks[:n])
+U_manual = W - n * (n + 1) / 2
+print(f"Manual U statistic for group 1: {U_manual}")
 ```
+
+:::
+
+---
+
+## References
+
+- Larry Wasserman. *All of Nonparametric Statistics*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.
+- Robert V. Hogg, Joseph W. McKean, Allen T. Craig. *Introduction to Mathematical Statistics, Eighth Edition*.

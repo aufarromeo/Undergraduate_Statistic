@@ -1,0 +1,152 @@
+# Clustering
+
+## Theoretical Intuition
+
+Clustering is an unsupervised learning technique used to partition a dataset into groups (clusters) of similar observations.
+1. **K-Means Clustering**: A centroid-based partitioning technique that groups data points by minimizing their distance to group centers.
+2. **Hierarchical Clustering**: A connectivity-based technique that builds a nested tree (dendrogram) of clusters, either by merging individual points upwards (agglomerative) or splitting the dataset downwards (divisive).
+
+---
+
+## Mathematical Foundation
+
+### 1. K-Means Clustering Algorithm
+Let $\mathbf{X} = \{\mathbf{x}_1, \dots, \mathbf{x}_n\}$ be a set of $n$ observations where each $\mathbf{x}_i \in \mathbb{R}^p$.
+The goal of K-Means is to partition the $n$ observations into $K$ clusters $\mathcal{C} = \{C_1, \dots, C_K\}$ to minimize the **Within-Cluster Sum of Squares (WCSS)**:
+$$ \arg\min_{\mathcal{C}} \sum_{k=1}^K \sum_{\mathbf{x}_i \in C_k} || \mathbf{x}_i - \boldsymbol{\mu}_k ||^2 $$
+where $\boldsymbol{\mu}_k$ is the centroid (mean vector) of cluster $C_k$:
+$$ \boldsymbol{\mu}_k = \frac{1}{|C_k|} \sum_{\mathbf{x}_i \in C_k} \mathbf{x}_i $$
+
+**Lloyd's Algorithm Steps**:
+1. **Initialization**: Choose $K$ initial cluster centroids $\{\boldsymbol{\mu}_1^{(1)}, \dots, \boldsymbol{\mu}_K^{(1)}\}$.
+2. **Assignment Step**: Assign each observation $\mathbf{x}_i$ to the nearest centroid:
+   $$ C_k^{(t)} = \{ \mathbf{x}_i : || \mathbf{x}_i - \boldsymbol{\mu}_k^{(t)} ||^2 \le || \mathbf{x}_i - \boldsymbol{\mu}_j^{(t)} ||^2 \quad \forall j \in \{1,\dots,K\} \} $$
+3. **Update Step**: Compute the new centroids for each cluster:
+   $$ \boldsymbol{\mu}_k^{(t+1)} = \frac{1}{|C_k^{(t)}|} \sum_{\mathbf{x}_j \in C_k^{(t)}} \mathbf{x}_j $$
+Repeat Assignment and Update steps until convergence (when cluster assignments no longer change).
+
+---
+
+### 2. Agglomerative Hierarchical Clustering
+Agglomerative clustering starts with $n$ single-element clusters and sequentially merges the closest pair of clusters. Let $A$ and $B$ be two clusters. The distance between them, $d(A, B)$, is defined by the **linkage method**:
+
+1. **Single Linkage (Nearest Neighbor)**:
+   $$ d(A, B) = \min \{ d(\mathbf{x}_a, \mathbf{x}_b) : \mathbf{x}_a \in A, \mathbf{x}_b \in B \} $$
+2. **Complete Linkage (Farthest Neighbor)**:
+   $$ d(A, B) = \max \{ d(\mathbf{x}_a, \mathbf{x}_b) : \mathbf{x}_a \in A, \mathbf{x}_b \in B \} $$
+3. **Average Linkage (UPGMA)**:
+   $$ d(A, B) = \frac{1}{|A||B|} \sum_{\mathbf{x}_a \in A} \sum_{\mathbf{x}_b \in B} d(\mathbf{x}_a, \mathbf{x}_b) $$
+4. **Centroid Linkage (UPGMC)**:
+   $$ d(A, B) = || \bar{\mathbf{x}}_A - \bar{\mathbf{x}}_B ||^2 $$
+   where $\bar{\mathbf{x}}_A$ and $\bar{\mathbf{x}}_B$ are the mean vectors of clusters $A$ and $B$.
+5. **Ward's Linkage**: Merges clusters to minimize the increase in the total within-cluster variance. The distance is defined as:
+   $$ d_{Ward}(A, B) = \frac{|A||B|}{|A| + |B|} || \bar{\mathbf{x}}_A - \bar{\mathbf{x}}_B ||^2 $$
+
+---
+
+## R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+# 1. Load data
+data(iris)
+data_clustering <- iris[, 1:4]
+
+# 2. Package-based K-Means
+set.seed(42)
+kmeans_res <- kmeans(data_clustering, centers = 3, nstart = 20)
+print("Package-based Centroids:")
+print(kmeans_res$centers)
+
+# 3. Manual K-Means Step Demonstration
+# Let's manually run one assignment & update step for 3 clusters
+# Choose 3 initial centroids from the data
+set.seed(42)
+initial_idx <- sample(1:nrow(data_clustering), 3)
+centroids <- as.matrix(data_clustering[initial_idx, ])
+
+# Assignment Step: compute Euclidean distances
+dists <- matrix(0, nrow = nrow(data_clustering), ncol = 3)
+for (k in 1:3) {
+  dists[, k] <- rowSums((as.matrix(data_clustering) - matrix(centroids[k, ], 
+                                                            nrow = nrow(data_clustering), 
+                                                            ncol = 4, byrow = TRUE))^2)
+}
+assignments <- apply(dists, 1, which.min)
+
+# Update Step: calculate new centroids
+new_centroids <- matrix(0, nrow = 3, ncol = 4)
+for (k in 1:3) {
+  new_centroids[k, ] <- colMeans(data_clustering[assignments == k, ])
+}
+print("Manual One-Step Centroids:")
+print(new_centroids)
+
+# 4. Hierarchical Clustering
+dist_matrix <- dist(data_clustering, method = "euclidean")
+hc_res <- hclust(dist_matrix, method = "ward.D2")
+plot(hc_res, main = "Dendrogram", xlab = "", sub = "", cex = 0.6)
+rect.hclust(hc_res, k = 3, border = "red")
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+from sklearn.cluster import KMeans
+from sklearn.datasets import load_iris
+from scipy.cluster.hierarchy import dendrogram, linkage
+import matplotlib.pyplot as plt
+
+# 1. Load data
+iris = load_iris()
+data = iris.data
+
+# 2. Package-based K-Means
+kmeans = KMeans(n_clusters=3, random_state=42, n_init=20)
+kmeans.fit(data)
+print("Package-based Centroids:\n", kmeans.cluster_centers_)
+
+# 3. Manual K-Means Step Demonstration
+# Pick 3 initial centroids randomly
+np.random.seed(42)
+initial_idx = np.random.choice(data.shape[0], 3, replace=False)
+centroids = data[initial_idx]
+
+# Assignment step
+dists = np.zeros((data.shape[0], 3))
+for k in range(3):
+    dists[:, k] = np.sum((data - centroids[k])**2, axis=1)
+assignments = np.argmin(dists, axis=1)
+
+# Update step
+new_centroids = np.zeros((3, 4))
+for k in range(3):
+    new_centroids[k] = np.mean(data[assignments == k], axis=0)
+
+print("\nManual One-Step Centroids:\n", new_centroids)
+
+# 4. Hierarchical Clustering
+Z = linkage(data, 'ward')
+
+plt.figure(figsize=(10, 5))
+plt.title('Hierarchical Clustering Dendrogram (Ward Linkage)')
+dendrogram(Z, truncate_mode='lastp', p=12)
+plt.axhline(y=10, color='r', linestyle='--')
+plt.ylabel('Distance')
+plt.show()
+```
+:::
+
+## References
+
+- Richard A. Johnson, Dean W. Wichern. *Applied Multivariate Statistical Analysis, Sixth Edition*.

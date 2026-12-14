@@ -1,0 +1,157 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Queuing Theory
+
+**Queuing theory** is the mathematical study of waiting lines, providing a framework for modeling and analyzing systems where customers arrive, wait in a queue, receive service, and depart. These models are widely applied in operations research, telecommunications, and computer systems design.
+
+---
+
+## Birth-Death Process and the M/M/1 Queue
+
+The most fundamental queuing system is the **M/M/1 Queue** in Kendall's notation, representing Markovian arrivals, Markovian service times, and a single server.
+
+Let:
+- $\lambda$ be the Poisson arrival rate of customers.
+- $\mu$ be the Exponential service rate.
+- $N(t)$ be the number of customers in the system (waiting + being served) at time $t$.
+
+The process $\{N(t), t \ge 0\}$ is a continuous-time Markov chain on the state space $S = \{0, 1, 2, \dots\}$. It is classified as a **birth-death process** with state-dependent rates:
+- Birth rates: $\lambda_n = \lambda$ for all $n \ge 0$.
+- Death rates: $\mu_n = \mu$ for all $n \ge 1$ (and $\mu_0 = 0$).
+
+### 1. Derivation of the Stationary Distribution ($\pi_n$)
+The system is in steady state if the traffic intensity (utilization) $\rho = \frac{\lambda}{\mu}$ satisfies $\rho < 1$. Under this condition, the stationary probabilities $\pi_n = \lim_{t \to \infty} P(N(t) = n)$ satisfy the **detailed balance equations**:
+$$ \lambda_n \pi_n = \mu_{n+1} \pi_{n+1} \implies \lambda \pi_n = \mu \pi_{n+1}, \quad n \ge 0 $$
+Solving recursively:
+$$ \pi_{n+1} = \left(\frac{\lambda}{\mu}\right) \pi_n = \rho \pi_n $$
+By induction:
+$$ \pi_n = \rho^n \pi_0 $$
+We determine $\pi_0$ using the normalization condition $\sum_{n=0}^\infty \pi_n = 1$:
+$$ \pi_0 \sum_{n=0}^\infty \rho^n = 1 \implies \pi_0 \left( \frac{1}{1 - \rho} \right) = 1 \implies \pi_0 = 1 - \rho $$
+Thus, the stationary distribution of the queue size is geometric:
+$$ \pi_n = (1 - \rho) \rho^n, \quad n \ge 0 $$
+
+### 2. Derivation of the Expected Number of Customers ($L$)
+The expected number of customers in the system $\mathbb{E}[N]$ is:
+$$ L = \sum_{n=0}^\infty n \pi_n = (1 - \rho) \sum_{n=0}^\infty n \rho^n = (1 - \rho) \rho \sum_{n=1}^\infty n \rho^{n-1} $$
+Recall the geometric series derivative:
+$$ \sum_{n=1}^\infty n \rho^{n-1} = \frac{d}{d\rho} \left( \sum_{n=0}^\infty \rho^n \right) = \frac{d}{d\rho} \left( \frac{1}{1 - \rho} \right) = \frac{1}{(1 - \rho)^2} $$
+Substituting this back:
+$$ L = (1 - \rho) \rho \left( \frac{1}{(1 - \rho)^2} \right) = \frac{\rho}{1 - \rho} = \frac{\lambda}{\mu - \lambda} $$
+
+### 3. Expected Waiting Times (Little's Law)
+By **Little's Law**, the expected number of customers in the system $L$ is related to the expected time $W$ a customer spends in the system by:
+$$ L = \lambda W \implies W = \frac{L}{\lambda} = \frac{1}{\mu - \lambda} $$
+Similarly, the expected queue size $L_q$ and waiting time in the queue $W_q$ are:
+- $L_q = L - \rho = \frac{\rho}{1 - \rho} - \rho = \frac{\rho^2}{1 - \rho}$
+- $W_q = \frac{L_q}{\lambda} = \frac{\rho}{\mu - \lambda}$
+
+---
+
+## Step-by-Step Manual Calculations
+
+Consider a server where customers arrive at a rate of $\lambda = 10$ per hour, and the service rate is $\mu = 15$ per hour.
+1. **Traffic Intensity ($\rho$):**
+   $$ \rho = \frac{10}{15} = \frac{2}{3} \approx 0.667 \text{ (server is occupied 66.7\% of the time)} $$
+2. **Expected Customers in System ($L$):**
+   $$ L = \frac{10}{15 - 10} = \frac{10}{5} = 2 \text{ customers} $$
+3. **Expected Time in System ($W$):**
+   $$ W = \frac{1}{15 - 10} = 0.2 \text{ hours} = 12 \text{ minutes} $$
+4. **Expected Queue Waiting Time ($W_q$):**
+   $$ W_q = \frac{2/3}{15 - 10} = \frac{2}{15} \text{ hours} = 8 \text{ minutes} $$
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side codes simulate an M/M/1 queue discrete event process to estimate the average time spent in the system.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+set.seed(42)
+lambda <- 10
+mu <- 15
+num_customers <- 10000
+
+# Generate interarrival and service times
+interarrivals <- rexp(num_customers, rate = lambda)
+service_times <- rexp(num_customers, rate = mu)
+
+arrival_times <- cumsum(interarrivals)
+start_service <- numeric(num_customers)
+completion_times <- numeric(num_customers)
+
+# Simulate queue
+for (i in 1:num_customers) {
+  if (i == 1) {
+    start_service[i] <- arrival_times[i]
+  } else {
+    start_service[i] <- max(arrival_times[i], completion_times[i - 1])
+  }
+  completion_times[i] <- start_service[i] + service_times[i]
+}
+
+# Time in system (W)
+time_in_system <- completion_times - arrival_times
+empirical_W <- mean(time_in_system)
+
+cat("Theoretical W:", 1 / (mu - lambda) * 60, "minutes\n")
+cat("Empirical W:  ", empirical_W * 60, "minutes\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+np.random.seed(42)
+lambda_rate = 10
+mu_rate = 15
+num_customers = 10000
+
+# Generate interarrival and service times
+interarrivals = np.random.exponential(1/lambda_rate, num_customers)
+service_times = np.random.exponential(1/mu_rate, num_customers)
+
+arrival_times = np.cumsum(interarrivals)
+start_service = np.zeros(num_customers)
+completion_times = np.zeros(num_customers)
+
+# Simulate queue
+for i in range(num_customers):
+    if i == 0:
+        start_service[i] = arrival_times[i]
+    else:
+        start_service[i] = max(arrival_times[i], completion_times[i-1])
+    completion_times[i] = start_service[i] + service_times[i]
+
+# Time in system (W)
+time_in_system = completion_times - arrival_times
+empirical_W = np.mean(time_in_system)
+
+print(f"Theoretical W: {1/(mu_rate - lambda_rate) * 60:.2f} minutes")
+print(f"Empirical W:  {empirical_W * 60:.2f} minutes")
+```
+
+:::
+
+---
+
+## References
+
+- Pierre Del Moral, Spiridon Penev. *Stochastic Processes: From Applications to Theory*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.

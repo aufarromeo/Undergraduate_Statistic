@@ -1,0 +1,528 @@
+# Spatio-Temporal Point Patterns
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+A spatio-temporal point process models random events occurring in both space and time—such as earthquake epicenters and origin times, infectious disease notifications, wildfire ignitions, or urban crime incidents. Unlike purely spatial point patterns (where timestamps are ignored or aggregated) or purely temporal point processes (where locations are collapsed), spatio-temporal point pattern analysis jointly characterizes **where** events occur, **when** they occur, and whether spatial proximity is systematically coupled with temporal proximity.
+
+---
+
+## Mathematical Foundation
+
+Let $\mathbf{x} = \{(s_i, t_i)\}_{i=1}^n$ denote an observed realization of a simple spatio-temporal point process $N$ within a spatial observation window $W \subset \mathbb{R}^2$ of area $|W|$ and a temporal interval $T \subset \mathbb{R}$ of duration $|T|$. Each event occurs at spatial location $s_i = (x_i, y_i) \in W$ and timestamp $t_i \in T$.
+
+### 1. First-Order Intensity Function
+
+First-order properties govern the expected spatial–temporal density of events. The **first-order intensity function** $\lambda(s, t)$ is defined as the expected number of events per unit spatial area and unit time at $(s, t)$:
+
+$$
+\lambda(s, t) = \lim_{|ds| \to 0,\; |dt| \to 0} \frac{\mathbb{E}[N(ds \times dt)]}{|ds|\,|dt|}
+$$
+
+where $N(ds \times dt)$ counts events falling in an infinitesimal spatial neighborhood $ds$ containing $s$ and infinitesimal time interval $dt$ containing $t$. Integrating $\lambda(s, t)$ over the observation domain yields the expected total event count:
+
+$$
+\mathbb{E}[N(W \times T)] = \int_W \int_T \lambda(s, t)\, dt\, ds
+$$
+
+If the process is **first-order stationary (homogeneous)**, the intensity is constant everywhere, $\lambda(s, t) = \lambda$, and is unbiasedly estimated by:
+
+$$
+\hat{\lambda} = \frac{n}{|W|\,|T|}
+$$
+
+### 2. Space–Time Separability vs. Non-Separable Interaction
+
+A fundamental structural question in spatio-temporal point modeling is whether spatial heterogeneity and temporal variation act independently at the first-order level.
+
+- **Separable First-Order Intensity:** The intensity decomposes multiplicatively into purely spatial and purely temporal marginal components:
+  $$
+  \lambda(s, t) = \lambda_S(s)\,\lambda_T(t)
+  $$
+  Under separability, the relative spatial risk map $\lambda_S(s)$ retains the exact same proportional shape at every time $t$, and the temporal trajectory $\lambda_T(t)$ scales all locations up or down uniformly (for instance, city-wide seasonal crime waves over fixed neighborhood hotspots).
+
+- **Non-Separable Intensity and Interaction:** When $\lambda(s, t) \neq \lambda_S(s)\,\lambda_T(t)$, the process exhibits **first-order non-separability**—meaning the temporal profile shifts across space (e.g., an epidemic wave migrating from urban cores to rural districts). Crucially, first-order non-separability reflects deterministic shifts in the background rate, whereas **second-order space–time interaction** reflects stochastic dependence among nearby event pairs $(s_i, t_i)$ and $(s_j, t_j)$ beyond what the marginal intensity $\lambda(s, t)$ predicts.
+
+### 3. Second-Order Intensity and Pair Correlation Function
+
+Second-order properties describe pairwise interactions (clustering or inhibition) between distinct events. The **second-order product density** $\lambda_2((s_1, t_1), (s_2, t_2))$ is:
+
+$$
+\lambda_2\big((s_1, t_1), (s_2, t_2)\big) = \lim_{|ds_1|, |dt_1|, |ds_2|, |dt_2| \to 0} \frac{\mathbb{E}\big[N(ds_1 \times dt_1)\, N(ds_2 \times dt_2)\big]}{|ds_1|\,|dt_1|\,|ds_2|\,|dt_2|}
+$$
+
+for $(s_1, t_1) \neq (s_2, t_2)$. Dividing by the product of marginal intensities isolates genuine pairwise dependence from background density gradients, yielding the **spatio-temporal pair correlation function (PCF)**:
+
+$$
+g\big((s_1, t_1), (s_2, t_2)\big) = \frac{\lambda_2\big((s_1, t_1), (s_2, t_2)\big)}{\lambda(s_1, t_1)\,\lambda(s_2, t_2)}
+$$
+
+If the process is **second-order intensity-reweighted stationary (SOIRS)** and spatially isotropic, $g$ depends solely on Euclidean spatial separation $h = \|s_1 - s_2\|$ and temporal lag $u = |t_1 - t_2|$:
+
+$$
+g(h, u) = \frac{\lambda_2\big((s_1, t_1), (s_2, t_2)\big)}{\lambda(s_1, t_1)\,\lambda(s_2, t_2)}
+$$
+
+- $g(h, u) = 1$: No pairwise interaction at lag $(h, u)$ (benchmark for an inhomogeneous or homogeneous Poisson process).
+- $g(h, u) > 1$: Positive space–time association / clustering (events occur closer together in space and time than expected by chance).
+- $g(h, u) < 1$: Inhibition or regularity at lag $(h, u)$ (e.g., refractory depletion after an event).
+- **Second-Order Separability:** If clustering operates independently across space and time, the PCF factors as $g(h, u) = g_S(h)\, g_T(u)$; departures from $g(h, u) / [g_S(h)\, g_T(u)] = 1$ diagnose genuine second-order space–time interaction.
+
+### 4. Homogeneous and Inhomogeneous Spatio-Temporal $K$-Function
+
+Because estimating $g(h, u)$ requires kernel smoothing, analysts frequently use its cumulative integral, the **spatio-temporal $K$-function** $K(h, u)$ (Gabriel & Diggle, 2009).
+
+#### Homogeneous Spatio-Temporal $K$-Function
+
+For a stationary, isotropic process with constant intensity $\lambda$:
+
+$$
+K(h, u) = \frac{1}{\lambda}\,\mathbb{E}\!\left[\text{number of further events within spatial distance } h \text{ and temporal lag } u \text{ of a typical event}\right]
+$$
+
+Equivalently, integrating the PCF over a spatial disk of radius $h$ in $\mathbb{R}^2$ and symmetric time window $[-u, u]$ in $\mathbb{R}$ gives:
+
+$$
+K(h, u) = \int_0^h \int_{-u}^{u} 2\pi r\, g(r, |v|)\, dv\, dr = 4\pi \int_0^h \int_0^u r\, g(r, v)\, dv\, dr
+$$
+
+Under **Complete Spatio-Temporal Randomness (CSR)**—a homogeneous Poisson process where $g(h, u) = 1$—this integral evaluates to the theoretical benchmark:
+
+$$
+K_{\text{pois}}(h, u) = (\pi h^2)(2u) = 2\pi h^2 u
+$$
+
+An edge-corrected empirical estimator from $n$ observed events is:
+
+$$
+\hat{K}(h, u) = \frac{|W|\,|T|}{n(n - 1)} \sum_{i=1}^n \sum_{j \neq i} \mathbb{I}(\|s_i - s_j\| \le h)\,\mathbb{I}(|t_i - t_j| \le u)\, w_{ij}
+$$
+
+where $\mathbb{I}(\cdot)$ is the indicator function and $w_{ij}$ is an edge-correction weight compensating for unobserved pairs outside $W \times T$. On a rectangular domain $W = [a_x, b_x] \times [a_y, b_y]$ and $T = [a_t, b_t]$ of side lengths $L_x, L_y, L_t$, the Ohser–Stoyan **translation edge-correction weight** is:
+
+$$
+w_{ij} = \frac{L_x L_y L_t}{(L_x - |x_i - x_j|)(L_y - |y_i - y_j|)(L_t - |t_i - t_j|)}
+$$
+
+Comparing $\hat{K}(h, u) - 2\pi h^2 u$ directly diagnoses structure: values near $0$ match CSR, values $> 0$ indicate spatio-temporal clustering, and values $< 0$ indicate spatio-temporal regularity.
+
+#### Inhomogeneous Spatio-Temporal $K$-Function
+
+When the first-order intensity $\lambda(s, t)$ varies across space or time (such as population concentration or seasonal trends), the homogeneous $\hat{K}(h, u)$ confounds background heterogeneity with true interaction. Under the SOIRS assumption, the **inhomogeneous spatio-temporal $K$-function** reweights every pair by the reciprocal product of local intensities:
+
+$$
+\hat{K}_{\text{inhom}}(h, u) = \frac{1}{|W|\,|T|} \sum_{i=1}^n \sum_{j \neq i} \frac{\mathbb{I}(\|s_i - s_j\| \le h)\,\mathbb{I}(|t_i - t_j| \le u)}{\hat{\lambda}(s_i, t_i)\,\hat{\lambda}(s_j, t_j)}\, w_{ij}
+$$
+
+When $\hat{\lambda}(s, t) = \hat{\lambda}$ is constant, $\hat{K}_{\text{inhom}}(h, u)$ reduces to the homogeneous form (with $n^2$ in place of $n(n-1)$). Under an inhomogeneous Poisson process with true intensity $\lambda(s, t)$, $K_{\text{inhom}}(h, u) = 2\pi h^2 u$, so deviations $\hat{K}_{\text{inhom}}(h, u) - 2\pi h^2 u > 0$ pinpoint **residual space–time clustering** not explained by $\lambda(s, t)$.
+
+### 5. Knox Test for Space–Time Interaction
+
+Before fitting continuous intensity models, the **Knox test** (Knox, 1964) provides a classic, distribution-free diagnostic for whether pairs of events that are close in space are disproportionately likely to also be close in time.
+
+Given critical spatial threshold $\delta_s > 0$ and temporal threshold $\delta_t > 0$, evaluate all $\binom{n}{2} = \frac{n(n-1)}{2}$ unordered event pairs $(i, j)$ with $1 \le i < j \le n$:
+
+$$
+X = \sum_{i < j} \mathbb{I}(\|s_i - s_j\| \le \delta_s)\,\mathbb{I}(|t_i - t_j| \le \delta_t)
+$$
+
+Let $N_s = \sum_{i < j} \mathbb{I}(\|s_i - s_j\| \le \delta_s)$ be the total number of spatially close pairs, and $N_t = \sum_{i < j} \mathbb{I}(|t_i - t_j| \le \delta_t)$ be the total number of temporally close pairs. Under the null hypothesis $H_0$ of **no space–time interaction** (modeled by randomly permuting the observed timestamps $\{t_1, \dots, t_n\}$ across the fixed spatial locations $\{s_1, \dots, s_n\}$, preserving both spatial and temporal marginals), every pair has marginal probability $N_s / \binom{n}{2}$ of being spatially close and $N_t / \binom{n}{2}$ of being temporally close independently. Thus, the exact null expectation of $X$ is:
+
+$$
+\mathbb{E}[X] = \frac{N_s N_t}{\binom{n}{2}}
+$$
+
+If observed $X > \mathbb{E}[X]$ significantly (assessed either via a Poisson approximation $X \approx \text{Poisson}(\mathbb{E}[X])$ when $N_s, N_t \ll \binom{n}{2}$, or more reliably via a Monte Carlo permutation test shuffling timestamps to respect non-independence across overlapping pairs), this provides evidence of **space–time interaction** (e.g., contagion or aftershock triggering). Key caveats are that the Knox statistic depends on the chosen cutoffs $(\delta_s, \delta_t)$ and assumes the background spatial population distribution remains stable over $T$.
+
+---
+
+## Step-by-Step Manual Calculation
+
+Suppose we observe $n = 4$ events $(x_i, y_i, t_i)$ inside the spatial window $W = [0, 6] \times [0, 6]$ (area $|W| = 36$) over the time interval $T = [0, 10]$ (duration $|T| = 10$), giving $|W|\,|T| = 360$:
+
+- Event 1: $s_1 = (0, 0), \; t_1 = 1$
+- Event 2: $s_2 = (1, 0), \; t_2 = 2$
+- Event 3: $s_3 = (5, 5), \; t_3 = 2$
+- Event 4: $s_4 = (5, 6), \; t_4 = 8$
+
+We evaluate the **Knox test** with thresholds $\delta_s = 1.5$ and $\delta_t = 2$, and the uncorrected empirical homogeneous **$K$-function** ($w_{ij} = 1$) at matching scales $h = 1.5$ and $u = 2$.
+
+### Step 1: Compute Pairwise Spatial Distances and Temporal Lags
+
+There are $\binom{4}{2} = \frac{4 \times 3}{2} = 6$ unordered pairs $(i, j)$ with $i < j$:
+
+1. **Pair $(1, 2)$:**
+   $$d_{12} = \sqrt{(1 - 0)^2 + (0 - 0)^2} = \sqrt{1} = 1.0 \le 1.5, \qquad \tau_{12} = |2 - 1| = 1 \le 2$$
+   Close in **both** space and time.
+
+2. **Pair $(1, 3)$:**
+   $$d_{13} = \sqrt{(5 - 0)^2 + (5 - 0)^2} = \sqrt{50} \approx 7.0711 > 1.5, \qquad \tau_{13} = |2 - 1| = 1 \le 2$$
+   Close in **time only**.
+
+3. **Pair $(1, 4)$:**
+   $$d_{14} = \sqrt{(5 - 0)^2 + (6 - 0)^2} = \sqrt{61} \approx 7.8102 > 1.5, \qquad \tau_{14} = |8 - 1| = 7 > 2$$
+   Close in **neither**.
+
+4. **Pair $(2, 3)$:**
+   $$d_{23} = \sqrt{(5 - 1)^2 + (5 - 0)^2} = \sqrt{16 + 25} = \sqrt{41} \approx 6.4031 > 1.5, \qquad \tau_{23} = |2 - 2| = 0 \le 2$$
+   Close in **time only**.
+
+5. **Pair $(2, 4)$:**
+   $$d_{24} = \sqrt{(5 - 1)^2 + (6 - 0)^2} = \sqrt{16 + 36} = \sqrt{52} \approx 7.2111 > 1.5, \qquad \tau_{24} = |8 - 2| = 6 > 2$$
+   Close in **neither**.
+
+6. **Pair $(3, 4)$:**
+   $$d_{34} = \sqrt{(5 - 5)^2 + (6 - 5)^2} = \sqrt{1} = 1.0 \le 1.5, \qquad \tau_{34} = |8 - 2| = 6 > 2$$
+   Close in **space only**.
+
+| Pair $(i, j)$ | $d_{ij} = \|s_i - s_j\|$ | $\tau_{ij} = |t_i - t_j|$ | $\mathbb{I}(d_{ij} \le 1.5)$ | $\mathbb{I}(\tau_{ij} \le 2)$ | Joint $\mathbb{I}(d_{ij} \le 1.5)\,\mathbb{I}(\tau_{ij} \le 2)$ |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| $(1, 2)$ | $1.0000$ | $1$ | $1$ | $1$ | $1$ |
+| $(1, 3)$ | $\sqrt{50} \approx 7.0711$ | $1$ | $0$ | $1$ | $0$ |
+| $(1, 4)$ | $\sqrt{61} \approx 7.8102$ | $7$ | $0$ | $0$ | $0$ |
+| $(2, 3)$ | $\sqrt{41} \approx 6.4031$ | $0$ | $0$ | $1$ | $0$ |
+| $(2, 4)$ | $\sqrt{52} \approx 7.2111$ | $6$ | $0$ | $0$ | $0$ |
+| $(3, 4)$ | $1.0000$ | $6$ | $1$ | $0$ | $0$ |
+| **Total** | — | — | **$N_s = 2$** | **$N_t = 3$** | **$X = 1$** |
+
+### Step 2: Evaluate the Knox Statistic and Null Expectation
+
+From the table above:
+- Spatially close pairs: $N_s = 2$ (pairs $(1, 2)$ and $(3, 4)$)
+- Temporally close pairs: $N_t = 3$ (pairs $(1, 2)$, $(1, 3)$, and $(2, 3)$)
+- Observed space–time close pairs: $X = 1$ (only pair $(1, 2)$)
+
+The null expectation under random space–time pairing is:
+
+$$
+\mathbb{E}[X] = \frac{N_s N_t}{\binom{n}{2}} = \frac{2 \times 3}{6} = \frac{6}{6} = 1.0000
+$$
+
+Because $X = 1 = \mathbb{E}[X]$, the observed count of space–time close pairs exactly matches what would arise by randomly assigning the observed timestamps to the observed spatial coordinates—providing **no evidence of excess second-order space–time interaction** at $(\delta_s = 1.5, \delta_t = 2)$.
+
+### Step 3: Evaluate the Empirical Spatio-Temporal $\hat{K}(1.5, 2)$
+
+For the homogeneous $K$-function (using $w_{ij} = 1$ for illustration), the double sum runs over all $n(n-1) = 4 \times 3 = 12$ **ordered** distinct pairs $(i \neq j)$. Each unordered qualifying pair contributes twice—once as $(i, j)$ and once as $(j, i)$:
+
+$$
+\sum_{i=1}^4 \sum_{j \neq i} \mathbb{I}(\|s_i - s_j\| \le 1.5)\,\mathbb{I}(|t_i - t_j| \le 2) = 2X = 2(1) = 2
+$$
+
+Multiplying by the volume factor $\frac{|W|\,|T|}{n(n-1)} = \frac{36 \times 10}{4 \times 3} = \frac{360}{12} = 30$:
+
+$$
+\hat{K}(1.5, 2) = 30 \times 2 = 60.0000
+$$
+
+Compare this against the homogeneous Poisson (CSR) benchmark at $(h = 1.5, u = 2)$:
+
+$$
+K_{\text{pois}}(1.5, 2) = 2\pi h^2 u = 2\pi (1.5)^2 (2) = 9\pi \approx 28.2743
+$$
+
+$$
+\hat{K}(1.5, 2) - K_{\text{pois}}(1.5, 2) = 60 - 9\pi \approx +31.7257
+$$
+
+Notice the instructive distinction between the two diagnostics: $\hat{K}(1.5, 2) > K_{\text{pois}}(1.5, 2)$ because events $(1,2)$ and $(3,4)$ create local spatial clustering relative to a sparse uniform Poisson baseline across the $6 \times 6 \times 10$ cube, whereas the Knox test ($X = \mathbb{E}[X] = 1$) conditions on the already-clustered marginal spatial and temporal layouts and confirms there is no extra coupling between space and time.
+
+---
+
+## Practical Implementation
+
+Below, we first verify the 4-event Knox test and $\hat{K}(1.5, 2)$ calculations programmatically, and then simulate a **Poisson (CSR)** process versus a **Clustered (Spatio-Temporal Thomas)** process on $W \times T = [0, 1]^2 \times [0, 1]$ to compare $\hat{K}(h, u) - 2\pi h^2 u$ using translation edge correction.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+#| message: false
+#| warning: false
+#| fig-width: 11.5
+#| fig-height: 4.0
+set.seed(123)
+
+# --- 1. Verify Manual 4-Event Knox Test and K-Function ---
+pts <- data.frame(
+  event = 1:4,
+  x = c(0, 1, 5, 5),
+  y = c(0, 0, 5, 6),
+  t = c(1, 2, 2, 8)
+)
+
+n <- nrow(pts)
+delta_s <- 1.5
+delta_t <- 2.0
+W_area <- 36
+T_len <- 10
+
+d_mat <- as.matrix(dist(pts[, c("x", "y")]))
+t_mat <- abs(outer(pts$t, pts$t, "-"))
+upper <- upper.tri(d_mat)
+pairs_idx <- which(upper, arr.ind = TRUE)
+
+pair_df <- data.frame(
+  i = pairs_idx[, 1],
+  j = pairs_idx[, 2],
+  d_ij = round(d_mat[upper], 4),
+  tau_ij = t_mat[upper],
+  close_space = d_mat[upper] <= delta_s,
+  close_time = t_mat[upper] <= delta_t,
+  close_both = (d_mat[upper] <= delta_s) & (t_mat[upper] <= delta_t)
+)
+print(pair_df)
+
+N_s <- sum(pair_df$close_space)
+N_t <- sum(pair_df$close_time)
+X_knox <- sum(pair_df$close_both)
+E_X <- (N_s * N_t) / choose(n, 2)
+
+K_hat_manual <- (W_area * T_len) / (n * (n - 1)) * (2 * X_knox)
+K_pois_manual <- 2 * pi * delta_s^2 * delta_t
+
+cat(sprintf(
+  "Knox Test -> N_s = %d, N_t = %d, X = %d, E[X] = %.4f\n",
+  N_s, N_t, X_knox, E_X
+))
+cat(sprintf(
+  "K_hat(1.5, 2) = %.4f | K_pois(1.5, 2) = %.4f | Diff = %.4f\n\n",
+  K_hat_manual, K_pois_manual, K_hat_manual - K_pois_manual
+))
+
+# --- 2. Simulate Poisson (CSR) vs. Clustered (Thomas) on [0,1]^3 ---
+# Homogeneous Poisson process (expected 150 events)
+n_pois <- rpois(1, 150)
+pois_df <- data.frame(
+  x = runif(n_pois),
+  y = runif(n_pois),
+  t = runif(n_pois)
+)
+
+# Guard-region Spatio-Temporal Thomas Cluster process (expected 150 events in [0,1]^3)
+buf <- 0.2
+kappa <- 15
+mu <- 10
+n_parents <- rpois(1, kappa * (1 + 2 * buf)^3)
+px <- runif(n_parents, -buf, 1 + buf)
+py <- runif(n_parents, -buf, 1 + buf)
+pt <- runif(n_parents, -buf, 1 + buf)
+off_counts <- rpois(n_parents, mu)
+
+cx_rep <- rep(px, off_counts)
+cy_rep <- rep(py, off_counts)
+ct_rep <- rep(pt, off_counts)
+n_off <- length(cx_rep)
+
+clust_raw <- data.frame(
+  x = cx_rep + rnorm(n_off, mean = 0, sd = 0.04),
+  y = cy_rep + rnorm(n_off, mean = 0, sd = 0.04),
+  t = ct_rep + rnorm(n_off, mean = 0, sd = 0.04)
+)
+clust_df <- clust_raw[
+  clust_raw$x >= 0 & clust_raw$x <= 1 &
+    clust_raw$y >= 0 & clust_raw$y <= 1 &
+    clust_raw$t >= 0 & clust_raw$t <= 1,
+]
+
+# Edge-corrected K(h, u) - 2*pi*h^2*u on unit cube [0,1]^3
+compute_k_diff <- function(df, h_vals, u_val) {
+  n_pts <- nrow(df)
+  dx <- abs(outer(df$x, df$x, "-"))
+  dy <- abs(outer(df$y, df$y, "-"))
+  dt_mat <- abs(outer(df$t, df$t, "-"))
+  d_sp <- sqrt(dx^2 + dy^2)
+
+  denom <- (1 - dx) * (1 - dy) * (1 - dt_mat)
+  w <- ifelse(denom > 0, 1 / denom, 0)
+  diag(w) <- 0
+
+  vapply(h_vals, function(h) {
+    ind <- (d_sp <= h) & (dt_mat <= u_val)
+    diag(ind) <- FALSE
+    k_est <- sum(w[ind]) / (n_pts * (n_pts - 1))
+    k_est - 2 * pi * h^2 * u_val
+  }, numeric(1))
+}
+
+h_grid <- seq(0.02, 0.24, by = 0.02)
+u_fixed <- 0.10
+
+kdiff_pois <- compute_k_diff(pois_df, h_grid, u_fixed)
+kdiff_clust <- compute_k_diff(clust_df, h_grid, u_fixed)
+
+sim_summary <- data.frame(
+  h = h_grid,
+  Kdiff_Poisson = round(kdiff_pois, 5),
+  Kdiff_Clustered = round(kdiff_clust, 5)
+)
+cat(sprintf("Simulated counts -> Poisson: %d | Clustered: %d\n", nrow(pois_df), nrow(clust_df)))
+print(sim_summary)
+
+# --- 3. Visualization ---
+pal_fn <- colorRampPalette(c("#2b5c8f", "#f0a202", "#c81d25"))
+cols_pois <- pal_fn(100)[pmax(1, ceiling(pois_df$t * 100))]
+cols_clust <- pal_fn(100)[pmax(1, ceiling(clust_df$t * 100))]
+
+op <- par(mfrow = c(1, 3), pty = "s", mar = c(4.2, 4.2, 3.0, 1.0))
+
+plot(pois_df$x, pois_df$y, col = cols_pois, pch = 19, cex = 0.85,
+     xlim = c(0, 1), ylim = c(0, 1),
+     main = "Poisson Process (CSR)", xlab = "x", ylab = "y")
+legend("topright", legend = c("Early (t=0)", "Late (t=1)"),
+       col = c("#2b5c8f", "#c81d25"), pch = 19, bg = "white", cex = 0.85)
+
+plot(clust_df$x, clust_df$y, col = cols_clust, pch = 19, cex = 0.85,
+     xlim = c(0, 1), ylim = c(0, 1),
+     main = "Clustered Process (Thomas)", xlab = "x", ylab = "y")
+
+y_rng <- c(min(-0.003, min(kdiff_pois)), max(kdiff_clust) * 1.30)
+plot(h_grid, kdiff_clust, type = "b", pch = 19, lwd = 2, col = "#c81d25",
+     ylim = y_rng, main = expression(hat(K)(h, u) - 2*pi*h^2*u ~ "(u = 0.10)"),
+     xlab = "Spatial Radius h", ylab = expression(hat(K)(h, u) - K[pois](h, u)))
+lines(h_grid, kdiff_pois, type = "b", pch = 17, lwd = 2, col = "#2b5c8f")
+abline(h = 0, lty = 2, col = "gray40")
+legend("topleft", legend = c("Clustered", "Poisson (CSR)"),
+       col = c("#c81d25", "#2b5c8f"), pch = c(19, 17), lwd = 2, bty = "n", cex = 0.85)
+
+par(op)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(123)
+
+# --- 1. Verify Manual 4-Event Knox Test and K-Function ---
+pts = np.array([
+    [0.0, 0.0, 1.0],
+    [1.0, 0.0, 2.0],
+    [5.0, 5.0, 2.0],
+    [5.0, 6.0, 8.0],
+])
+n = len(pts)
+delta_s, delta_t = 1.5, 2.0
+W_area, T_len = 36.0, 10.0
+
+diff_xy = pts[:, None, :2] - pts[None, :, :2]
+d_mat = np.sqrt(np.sum(diff_xy**2, axis=2))
+t_mat = np.abs(pts[:, None, 2] - pts[None, :, 2])
+iu_i, iu_j = np.triu_indices(n, k=1)
+
+pair_df = pd.DataFrame({
+    "i": iu_i + 1,
+    "j": iu_j + 1,
+    "d_ij": np.round(d_mat[iu_i, iu_j], 4),
+    "tau_ij": t_mat[iu_i, iu_j],
+    "close_space": d_mat[iu_i, iu_j] <= delta_s,
+    "close_time": t_mat[iu_i, iu_j] <= delta_t,
+    "close_both": (d_mat[iu_i, iu_j] <= delta_s) & (t_mat[iu_i, iu_j] <= delta_t),
+})
+print(pair_df.to_string(index=False))
+
+N_s = int(pair_df["close_space"].sum())
+N_t = int(pair_df["close_time"].sum())
+X_knox = int(pair_df["close_both"].sum())
+E_X = (N_s * N_t) / (n * (n - 1) / 2)
+
+K_hat_manual = (W_area * T_len) / (n * (n - 1)) * (2 * X_knox)
+K_pois_manual = 2.0 * np.pi * (delta_s**2) * delta_t
+
+print(f"Knox Test -> N_s = {N_s}, N_t = {N_t}, X = {X_knox}, E[X] = {E_X:.4f}")
+print(
+    f"K_hat(1.5, 2) = {K_hat_manual:.4f} | "
+    f"K_pois(1.5, 2) = {K_pois_manual:.4f} | "
+    f"Diff = {K_hat_manual - K_pois_manual:.4f}\n"
+)
+
+# --- 2. Simulate Poisson (CSR) vs. Clustered (Thomas) on [0,1]^3 ---
+n_pois = rng.poisson(150)
+pois_pts = rng.uniform(0.0, 1.0, size=(n_pois, 3))
+
+buf = 0.2
+kappa, mu = 15.0, 10.0
+n_parents = rng.poisson(kappa * (1.0 + 2.0 * buf) ** 3)
+parents = rng.uniform(-buf, 1.0 + buf, size=(n_parents, 3))
+off_counts = rng.poisson(mu, size=n_parents)
+centers = np.repeat(parents, off_counts, axis=0)
+offspring = centers + rng.normal(0.0, 0.04, size=centers.shape)
+in_win = np.all((offspring >= 0.0) & (offspring <= 1.0), axis=1)
+clust_pts = offspring[in_win]
+
+def compute_k_diff(data, h_vals, u_val):
+    n_pts = len(data)
+    dx = np.abs(data[:, 0:1] - data[:, 0:1].T)
+    dy = np.abs(data[:, 1:2] - data[:, 1:2].T)
+    dt_mat = np.abs(data[:, 2:3] - data[:, 2:3].T)
+    d_sp = np.sqrt(dx**2 + dy**2)
+
+    denom = (1.0 - dx) * (1.0 - dy) * (1.0 - dt_mat)
+    w = np.where(denom > 0.0, 1.0 / denom, 0.0)
+    np.fill_diagonal(w, 0.0)
+
+    diffs = []
+    for h in h_vals:
+        ind = (d_sp <= h) & (dt_mat <= u_val)
+        np.fill_diagonal(ind, False)
+        k_est = np.sum(w[ind]) / (n_pts * (n_pts - 1))
+        diffs.append(k_est - 2.0 * np.pi * (h**2) * u_val)
+    return np.array(diffs)
+
+h_grid = np.arange(0.02, 0.25, 0.02)
+u_fixed = 0.10
+
+kdiff_pois = compute_k_diff(pois_pts, h_grid, u_fixed)
+kdiff_clust = compute_k_diff(clust_pts, h_grid, u_fixed)
+
+sim_summary = pd.DataFrame({
+    "h": np.round(h_grid, 2),
+    "Kdiff_Poisson": np.round(kdiff_pois, 5),
+    "Kdiff_Clustered": np.round(kdiff_clust, 5),
+})
+print(f"Simulated counts -> Poisson: {len(pois_pts)} | Clustered: {len(clust_pts)}")
+print(sim_summary.to_string(index=False))
+
+# --- 3. Visualization ---
+fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.2))
+
+sc0 = axes[0].scatter(pois_pts[:, 0], pois_pts[:, 1], c=pois_pts[:, 2],
+                      cmap="coolwarm", s=24, vmin=0, vmax=1)
+axes[0].set_title("Poisson Process (CSR)")
+axes[0].set_xlabel("x")
+axes[0].set_ylabel("y")
+axes[0].set_aspect("equal")
+
+sc1 = axes[1].scatter(clust_pts[:, 0], clust_pts[:, 1], c=clust_pts[:, 2],
+                      cmap="coolwarm", s=24, vmin=0, vmax=1)
+axes[1].set_title("Clustered Process (Thomas)")
+axes[1].set_xlabel("x")
+axes[1].set_ylabel("y")
+axes[1].set_aspect("equal")
+fig.colorbar(sc1, ax=axes[1], fraction=0.046, pad=0.04, label="Time t")
+
+axes[2].plot(h_grid, kdiff_clust, "-o", color="#c81d25", lw=2, label="Clustered")
+axes[2].plot(h_grid, kdiff_pois, "-^", color="#2b5c8f", lw=2, label="Poisson (CSR)")
+axes[2].axhline(0.0, linestyle="--", color="gray", lw=1.2)
+axes[2].set_title(r"$\hat{K}(h, u) - 2\pi h^2 u$ ($u = 0.10$)")
+axes[2].set_xlabel("Spatial Radius h")
+axes[2].set_ylabel(r"$\hat{K}(h, u) - K_{\mathrm{pois}}(h, u)$")
+axes[2].legend(frameon=False)
+
+plt.tight_layout()
+plt.show()
+```
+:::
+
+## References
+
+- Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns: Methodology and Applications with R*.
+- Robert Haining. *Spatial Data Analysis: Theory and Practice*.
+- A. Stewart Fotheringham, Chris Brunsdon, Martin Charlton. *Geographically Weighted Regression*.

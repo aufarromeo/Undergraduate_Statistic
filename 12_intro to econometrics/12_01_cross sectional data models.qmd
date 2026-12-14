@@ -1,0 +1,194 @@
+# Cross Sectional Data Models
+
+## Theoretical Intuition
+Cross-sectional data consists of observations of many subjects (e.g., individuals, firms, countries) at a single point in time. In cross-sectional models, the primary focus is often on understanding the relationships between variables across these different subjects. 
+
+A common issue in cross-sectional data is heteroscedasticity, where the variance of the error term is not constant across observations. This violates the classical OLS assumption of homoscedasticity ($Var(\epsilon_i | x_i) = \sigma^2$), leading to inefficient estimates and biased standard errors. To address this, we can use:
+1. **Huber-White Robust Standard Errors**: Retains the OLS coefficients but adjusts the variance-covariance matrix to ensure valid inference.
+2. **Generalized Least Squares (GLS)**: Transforms the model so that the error terms in the transformed model are homoscedastic.
+3. **Instrumental Variables (IV) / Two-Stage Least Squares (2SLS)**: Addresses endogeneity ($Cov(X_i, \epsilon_i) \neq 0$), which causes OLS estimates to be biased and inconsistent.
+
+---
+
+## Mathematical Foundation
+
+### 1. Ordinary Least Squares (OLS) and Heteroscedasticity
+The general cross-sectional model is:
+$$ y = X\beta + \epsilon $$
+where $y$ is an $n \times 1$ vector, $X$ is an $n \times k$ matrix, $\beta$ is a $k \times 1$ vector of coefficients, and $\epsilon$ is an $n \times 1$ vector of errors.
+Under OLS, we assume $E[\epsilon|X] = 0$ and $Var(\epsilon|X) = \sigma^2 I_n$. The OLS estimator is:
+$$ \hat{\beta}_{OLS} = (X^T X)^{-1} X^T y $$
+
+If $Var(\epsilon|X) = \sigma^2 \Phi \neq \sigma^2 I_n$, we have heteroscedasticity (if $\Phi$ is diagonal with unequal elements) or autocorrelation (if $\Phi$ has non-zero off-diagonal elements).
+Huber-White sandwich estimator for the variance of $\hat{\beta}_{OLS}$ under heteroscedasticity is:
+$$ \hat{Var}(\hat{\beta}_{OLS}) = (X^T X)^{-1} (X^T \hat{\Omega} X) (X^T X)^{-1} $$
+where $\hat{\Omega} = \text{diag}(\hat{\epsilon}_1^2, \hat{\epsilon}_2^2, \dots, \hat{\epsilon}_n^2)$ is the diagonal matrix of squared OLS residuals.
+
+---
+
+### 2. Generalized Least Squares (GLS) Derivation
+If $\Phi$ is a known symmetric positive definite matrix, we can decompose its inverse using Cholesky decomposition or symmetric square root as:
+$$ \Phi^{-1} = P^T P $$
+Pre-multiplying the regression model by $P$:
+$$ P y = P X \beta + P \epsilon \implies y^* = X^* \beta + \epsilon^* $$
+where $y^* = P y$, $X^* = P X$, and $\epsilon^* = P \epsilon$.
+The variance of the transformed error term $\epsilon^*$ is:
+$$ Var(\epsilon^*) = Var(P \epsilon) = P Var(\epsilon) P^T = P (\sigma^2 \Phi) P^T = \sigma^2 P (P^T P)^{-1} P^T = \sigma^2 I_n $$
+Because $Var(\epsilon^*) = \sigma^2 I_n$, the Gauss-Markov assumptions are satisfied for the transformed model. The GLS estimator is the OLS estimator applied to the transformed variables:
+$$ \hat{\beta}_{GLS} = (X^{*T} X^*)^{-1} X^{*T} y^* = (X^T P^T P X)^{-1} X^T P^T P y = (X^T \Phi^{-1} X)^{-1} X^T \Phi^{-1} y $$
+
+**Proof of Variance of the GLS Estimator:**
+$$ Var(\hat{\beta}_{GLS}) = Var\left( (X^T \Phi^{-1} X)^{-1} X^T \Phi^{-1} y \right) $$
+$$ = (X^T \Phi^{-1} X)^{-1} X^T \Phi^{-1} Var(y) \Phi^{-1} X (X^T \Phi^{-1} X)^{-1} $$
+$$ = (X^T \Phi^{-1} X)^{-1} X^T \Phi^{-1} (\sigma^2 \Phi) \Phi^{-1} X (X^T \Phi^{-1} X)^{-1} $$
+$$ = \sigma^2 (X^T \Phi^{-1} X)^{-1} $$
+
+**Feasible GLS (FGLS):**
+Since $\Phi$ is typically unknown, we estimate it:
+1. Regress $y$ on $X$ via OLS and get residuals $\hat{\epsilon}$.
+2. Model the heteroscedastic structure, e.g., $\ln(\hat{\epsilon}_i^2) = \alpha_0 + \alpha_1 z_{1i} + \dots + u_i$.
+3. Compute the predicted values $\hat{\sigma}_i^2 = \exp(\hat{\ln(\hat{\epsilon}_i^2)})$.
+4. Construct $\hat{\Phi} = \text{diag}(\hat{\sigma}_1^2, \dots, \hat{\sigma}_n^2)$ and apply GLS.
+
+---
+
+### 3. Instrumental Variables (IV) and Two-Stage Least Squares (2SLS)
+When $Cov(X_j, \epsilon) \neq 0$ for some regressor $X_j$, $X_j$ is endogenous. OLS is biased and inconsistent:
+$$ p\lim \hat{\beta}_{OLS} = \beta + (p\lim \frac{1}{n} X^T X)^{-1} p\lim \frac{1}{n} X^T \epsilon \neq \beta $$
+We introduce an $n \times l$ matrix of instruments $Z$ ($l \ge k$) satisfying:
+1. **Instrument Relevance**: $Cov(Z, X) \neq 0$ (or $p\lim \frac{1}{n} Z^T X$ has rank $k$).
+2. **Instrument Exogeneity (Orthogonality)**: $Cov(Z, \epsilon) = 0$ (or $p\lim \frac{1}{n} Z^T \epsilon = 0$).
+
+**Derivation of 2SLS Estimator:**
+* **First Stage:** Project $X$ onto the column space of $Z$ via OLS:
+  $$ \hat{X} = Z (Z^T Z)^{-1} Z^T X = P_Z X $$
+  where $P_Z = Z (Z^T Z)^{-1} Z^T$ is the symmetric and idempotent projection matrix.
+* **Second Stage:** Regress $y$ on the predicted values $\hat{X}$ via OLS:
+  $$ \hat{\beta}_{2SLS} = (\hat{X}^T \hat{X})^{-1} \hat{X}^T y = (X^T P_Z^T P_Z X)^{-1} X^T P_Z^T y $$
+  Since $P_Z$ is symmetric and idempotent, $P_Z^T P_Z = P_Z^2 = P_Z$, yielding:
+  $$ \hat{\beta}_{2SLS} = (X^T P_Z X)^{-1} X^T P_Z y = \left[ X^T Z (Z^T Z)^{-1} Z^T X \right]^{-1} X^T Z (Z^T Z)^{-1} Z^T y $$
+
+**Variance of 2SLS Estimator:**
+$$ Var(\hat{\beta}_{2SLS}) = Var\left( (X^T P_Z X)^{-1} X^T P_Z y \right) $$
+$$ = (X^T P_Z X)^{-1} X^T P_Z Var(y) P_Z^T X (X^T P_Z X)^{-1} $$
+Since $Var(y) = \sigma^2 I_n$ (assuming structural homoscedasticity) and $P_Z P_Z^T = P_Z$:
+$$ Var(\hat{\beta}_{2SLS}) = \sigma^2 (X^T P_Z X)^{-1} = \sigma^2 \left[ X^T Z (Z^T Z)^{-1} Z^T X \right]^{-1} $$
+
+---
+
+## R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{r}
+library(lmtest)
+library(sandwich)
+library(ivreg)
+
+# 1. Simulate data with heteroscedasticity & endogeneity
+set.seed(42)
+n <- 300
+z <- rnorm(n, 0, 1)          # Instrument
+u <- rnorm(n, 0, 1)          # Unobserved confounder
+x <- 0.5 * z + 0.8 * u + rnorm(n, 0, 0.5) # Endogenous regressor (corr with u)
+# Heteroscedastic error term
+h <- exp(0.5 * x)
+epsilon <- u + rnorm(n, 0, h)
+y <- 2 + 1.5 * x + epsilon
+
+# 2. OLS with Robust Standard Errors
+model_ols <- lm(y ~ x)
+ols_robust <- coeftest(model_ols, vcov = vcovHC(model_ols, type = "HC1"))
+print("OLS with Robust Standard Errors:")
+print(ols_robust)
+
+# 3. Feasible GLS (FGLS)
+ols_resid <- residuals(model_ols)
+log_resid2 <- log(ols_resid^2)
+var_model <- lm(log_resid2 ~ x)
+weights <- 1 / exp(predict(var_model))
+model_fgls <- lm(y ~ x, weights = weights)
+print("FGLS Estimation Results:")
+print(summary(model_fgls))
+
+# 4. Manual 2SLS
+X <- cbind(1, x)
+Z <- cbind(1, z)
+# First stage: project X onto Z
+P_Z <- Z %*% solve(t(Z) %*% Z) %*% t(Z)
+X_hat <- P_Z %*% X
+# Second stage: regress y on X_hat
+beta_2sls_manual <- solve(t(X_hat) %*% X_hat) %*% t(X_hat) %*% y
+print("Manual 2SLS Beta Estimates:")
+print(beta_2sls_manual)
+
+# 5. Package-based 2SLS (ivreg)
+model_iv <- ivreg(y ~ x | z)
+print("Package-based 2SLS Summary:")
+print(summary(model_iv))
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.sandbox.regression.gmm import IV2SLS
+
+# 1. Simulate data with heteroscedasticity & endogeneity
+np.random.seed(42)
+n = 300
+z = np.random.normal(0, 1, n)
+u = np.random.normal(0, 1, n)
+x = 0.5 * z + 0.8 * u + np.random.normal(0, 0.5, n)
+# Heteroscedastic error term
+h = np.exp(0.5 * x)
+epsilon = u + np.random.normal(0, h, n)
+y = 2 + 1.5 * x + epsilon
+
+# Add constant to regressors
+X = sm.add_constant(x)
+Z = sm.add_constant(z)
+
+# 2. OLS with Robust Standard Errors
+model_ols = sm.OLS(y, X).fit()
+print("OLS with Robust Standard Errors (HC1):")
+print(model_ols.get_robustcov_results(cov_type='HC1').summary())
+
+# 3. Feasible GLS (FGLS)
+ols_resid = model_ols.resid
+log_resid2 = np.log(ols_resid**2)
+var_model = sm.OLS(log_resid2, X).fit()
+weights = 1.0 / np.exp(var_model.predict(X))
+model_fgls = sm.WLS(y, X, weights=weights).fit()
+print("\nFGLS Estimation Results:")
+print(model_fgls.summary())
+
+# 4. Manual 2SLS
+P_Z = Z.dot(np.linalg.inv(Z.T.dot(Z))).dot(Z.T)
+X_hat = P_Z.dot(X)
+beta_2sls_manual = np.linalg.inv(X_hat.T.dot(X_hat)).dot(X_hat.T).dot(y)
+print("\nManual 2SLS Beta Estimates:")
+print(beta_2sls_manual)
+
+# 5. Package-based 2SLS (statsmodels IV2SLS)
+model_iv = IV2SLS(y, X, instrument=Z).fit()
+print("\nPackage-based 2SLS Summary:")
+print(model_iv.summary())
+```
+:::
+
+---
+
+## References
+
+- William H. Greene. *Econometric Analysis (Fifth Edition)*.
+- Badi H. Baltagi. *Econometric Analysis of Panel Data (Third Edition)*.

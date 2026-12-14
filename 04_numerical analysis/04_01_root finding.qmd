@@ -1,0 +1,256 @@
+
+# Root Finding
+
+Root finding methods are used to solve non-linear equations of the form
+$f(x) = 0$. We will explore a bracketing method (Bisection) and an open
+method (Newton-Raphson).
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+from scipy import optimize
+```
+
+## Bisection Method (Metode Biseksi)
+
+The bisection method is a bracketing method rooted in the **Intermediate
+Value Theorem (IVT)**.
+
+### Mathematical Derivation and Convergence Analysis
+
+Let $f: [a, b] \to \mathbb{R}$ be a continuous function. If
+$f(a) \cdot f(b) < 0$, the IVT guarantees that there exists at least one
+root $r^* \in (a, b)$ such that $f(r^*) = 0$.
+
+The method proceeds by defining the midpoint:
+$$c_k = \frac{a_k + b_k}{2}$$
+
+At iteration $k$, the size of the search interval is:
+$$e_k = b_k - a_k = \frac{b_0 - a_0}{2^k}$$
+
+Let $r^*$ be the true root. Since the midpoint $c_k$ is the center of
+the interval $[a_k, b_k]$, the maximum possible error at step $k$ is:
+$$|c_k - r^*| \le \frac{b_k - a_k}{2} = \frac{b_0 - a_0}{2^{k+1}}$$
+
+To guarantee that the error is within a user-specified tolerance
+$\epsilon$, we solve for $k$:
+$$\frac{b_0 - a_0}{2^{k+1}} < \epsilon \implies 2^{k+1} > \frac{b_0 - a_0}{\epsilon} \implies k > \log_2\left(\frac{b_0 - a_0}{\epsilon}\right) - 1$$
+
+This shows that the bisection method converges linearly with a
+asymptotic convergence rate of $S = 0.5$.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Function: f(x) = x^3 - x - 2
+f <- function(x) { x^3 - x - 2 }
+
+# Manual Bisection Method
+bisection <- function(f, a, b, tol = 1e-6, max_iter = 100) {
+  if (f(a) * f(b) >= 0) stop("No root bracketed.")
+  for (i in 1:max_iter) {
+    c <- (a + b) / 2
+    if (abs(f(c)) < tol || (b - a) / 2 < tol) return(c)
+    if (f(c) * f(a) < 0) b <- c else a <- c
+  }
+  return(c)
+}
+
+root_bisection <- bisection(f, 1, 2)
+print(paste("Root via manual bisection:", root_bisection))
+
+# Using built-in function uniroot
+root_uniroot <- uniroot(f, c(1, 2))$root
+print(paste("Root via uniroot():", root_uniroot))
+```
+
+## Python
+
+```{python}
+from scipy import optimize
+
+# Function: f(x) = x^3 - x - 2
+def f(x):
+    return x**3 - x - 2
+
+# Manual Bisection Method
+def bisection(f, a, b, tol=1e-6, max_iter=100):
+    if f(a) * f(b) >= 0:
+        raise ValueError("No root bracketed.")
+    for _ in range(max_iter):
+        c = (a + b) / 2.0
+        if abs(f(c)) < tol or (b - a) / 2.0 < tol:
+            return c
+        if f(c) * f(a) < 0:
+            b = c
+        else:
+            a = c
+    return c
+
+print(f"Root via manual bisection: {bisection(f, 1, 2)}")
+
+# Using built-in function bisect
+root_scipy = optimize.bisect(f, 1, 2)
+print(f"Root via scipy.optimize.bisect: {root_scipy}")
+```
+:::
+
+## Newton-Raphson Method
+
+The Newton-Raphson method is an open method that converges quadratically
+under favorable conditions.
+
+### Mathematical Derivation
+
+Let $f(x)$ be twice continuously differentiable. Suppose we have an
+approximation $x_k$ to the root $r^*$. We expand $f(x)$ using a Taylor
+series around $x_k$:
+$$f(x) = f(x_k) + f'(x_k)(x - x_k) + \frac{f''(c)}{2!}(x - x_k)^2$$
+
+for some $c$ between $x$ and $x_k$. Setting $x = r^*$ (where
+$f(r^*) = 0$) and truncating the second-order term:
+$$0 \approx f(x_k) + f'(x_k)(r^* - x_k)$$
+
+Solving for $r^*$, we get the next approximation $x_{k+1}$:
+$$x_{k+1} = x_k - \frac{f(x_k)}{f'(x_k)}$$
+
+This is the Newton-Raphson iteration formula. It converges
+quadratically, i.e., $e_{k+1} \approx C e_k^2$, meaning the number of
+correct digits approximately doubles at each step.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Derivative: f'(x) = 3x^2 - 1
+df <- function(x) { 3 * x^2 - 1 }
+
+# Manual Newton-Raphson
+newton_raphson <- function(f, df, x0, tol = 1e-6, max_iter = 100) {
+  x <- x0
+  for (i in 1:max_iter) {
+    x_new <- x - f(x) / df(x)
+    if (abs(x_new - x) < tol) return(x_new)
+    x <- x_new
+  }
+  return(x)
+}
+
+root_nr <- newton_raphson(f, df, 1.5)
+print(paste("Root via manual Newton-Raphson:", root_nr))
+```
+
+## Python
+
+```{python}
+# Derivative: f'(x) = 3x^2 - 1
+def df(x):
+    return 3 * x**2 - 1
+
+# Manual Newton-Raphson
+def newton_raphson(f, df, x0, tol=1e-6, max_iter=100):
+    x = x0
+    for _ in range(max_iter):
+        x_new = x - f(x) / df(x)
+        if abs(x_new - x) < tol:
+            return x_new
+        x = x_new
+    return x
+
+print(f"Root via manual Newton-Raphson: {newton_raphson(f, df, 1.5)}")
+
+# Using built-in function newton
+root_scipy_newton = optimize.newton(f, 1.5, fprime=df)
+print(f"Root via scipy.optimize.newton: {root_scipy_newton}")
+```
+:::
+
+## Secant Method
+
+The Secant method is an open method that approximates the derivative
+$f'(x_k)$ in the Newton-Raphson method using finite differences,
+eliminating the need to compute analytical derivatives.
+
+### Mathematical Derivation
+
+If the derivative $f'(x_k)$ is difficult or costly to evaluate
+analytically, we can approximate it using the slope of the secant line
+passing through the two most recent points, $(x_{k-1}, f(x_{k-1}))$ and
+$(x_k, f(x_k))$:
+$$f'(x_k) \approx \frac{f(x_k) - f(x_{k-1})}{x_k - x_{k-1}}$$
+
+Substituting this approximation into the Newton-Raphson formula:
+$$x_{k+1} = x_k - f(x_k) \frac{x_k - x_{k-1}}{f(x_k) - f(x_{k-1})}$$
+
+This method requires two initial guesses, $x_0$ and $x_1$, and converges
+superlinearly with order $\alpha \approx 1.618$ (the golden ratio),
+which is faster than the bisection method but slightly slower than
+Newton-Raphson.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Manual Secant Method
+secant <- function(f, x0, x1, tol = 1e-6, max_iter = 100) {
+  for (i in 1:max_iter) {
+    fx0 <- f(x0)
+    fx1 <- f(x1)
+    if (abs(fx1 - fx0) < 1e-12) {
+      warning("Denominator close to zero.")
+      return(x1)
+    }
+    x_new <- x1 - fx1 * (x1 - x0) / (fx1 - fx0)
+    if (abs(x_new - x1) < tol) return(x_new)
+    x0 <- x1
+    x1 <- x_new
+  }
+  return(x_new)
+}
+
+root_secant <- secant(f, 1.0, 2.0)
+print(paste("Root via manual secant:", root_secant))
+```
+
+## Python
+
+```{python}
+# Manual Secant Method
+def secant(f, x0, x1, tol=1e-6, max_iter=100):
+    for _ in range(max_iter):
+        fx0 = f(x0)
+        fx1 = f(x1)
+        if abs(fx1 - fx0) < 1e-12:
+            print("Warning: Denominator close to zero.")
+            return x1
+        x_new = x1 - fx1 * (x1 - x0) / (fx1 - fx0)
+        if abs(x_new - x1) < tol:
+            return x_new
+        x0 = x1
+        x1 = x_new
+    return x_new
+
+root_secant_py = secant(f, 1.0, 2.0)
+print(f"Root via manual secant: {root_secant_py}")
+
+# Using built-in scipy.optimize.newton (without fprime, it defaults to Secant)
+root_scipy_secant = optimize.newton(f, 1.5)
+print(f"Root via scipy.optimize.newton (Secant): {root_scipy_secant}")
+```
+:::
+
+## References
+
+-   Marc Peter Deisenroth, A. Aldo Faisal, and Cheng Soon Ong.
+    *Mathematics for Machine Learning*.

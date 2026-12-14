@@ -1,0 +1,213 @@
+# Regularization in Deep Networks
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+Deep neural networks possess enormous representational capacity due to their large number of parameters. While this enables them to learn complex structures, it also makes them susceptible to **overfitting**, where the model fits the training noise instead of the general distribution.
+
+To mitigate this, regularization techniques are employed to constrain model capacity. Common strategies include parameter penalties ($L_1$ and $L_2$ weight decay), stochastic perturbations (Dropout), and feature standardization (Batch Normalization).
+
+---
+
+## Mathematical Foundation
+
+### 1. $L_1$ and $L_2$ Regularization (Weight Decay)
+Regularization adds a penalty term $\Omega(\mathbf{W})$ to the empirical objective function $L_0(\mathbf{W})$:
+$$ L(\mathbf{W}) = L_0(\mathbf{W}) + \lambda \Omega(\mathbf{W}) $$
+where $\lambda \ge 0$ is the regularization coefficient.
+
+- **$L_2$ Regularization (Ridge Penalty / Weight Decay):**
+  $$ \Omega(\mathbf{W}) = \frac{1}{2} \|\mathbf{W}\|_2^2 = \frac{1}{2} \sum_{i,j} W_{ij}^2 $$
+  Its gradient is $\nabla_{\mathbf{W}} \Omega(\mathbf{W}) = \mathbf{W}$. The gradient descent update is:
+  $$ \mathbf{W}_{t+1} = \mathbf{W}_t - \eta \left( \nabla_{\mathbf{W}} L_0(\mathbf{W}_t) + \lambda \mathbf{W}_t \right) = (1 - \eta \lambda) \mathbf{W}_t - \eta \nabla_{\mathbf{W}} L_0(\mathbf{W}_t) $$
+  This scales the weight by a factor $(1 - \eta \lambda) < 1$ before subtracting the data-driven gradient, exponentially decaying weights toward zero.
+
+- **$L_1$ Regularization (Lasso Penalty):**
+  $$ \Omega(\mathbf{W}) = \|\mathbf{W}\|_1 = \sum_{i,j} |W_{ij}| $$
+  Its gradient (or subgradient at $0$) is $\nabla_{\mathbf{W}} \Omega(\mathbf{W}) = \text{sign}(\mathbf{W})$. The update is:
+  $$ \mathbf{W}_{t+1} = \mathbf{W}_t - \eta \nabla_{\mathbf{W}} L_0(\mathbf{W}_t) - \eta \lambda \text{sign}(\mathbf{W}_t) $$
+  This applies a constant shrinkage force of magnitude $\eta \lambda$ toward zero, driving small weights to exactly zero and promoting sparsity.
+
+### 2. Dropout Expectation Representation
+Dropout zero out activations with probability $p$ during training. Let $\mathbf{h}$ be the activation vector of a layer. The dropout activation is:
+$$ \mathbf{h}_{\text{train}} = \mathbf{m} \odot \mathbf{h} $$
+where $m_i \sim \text{Bernoulli}(1 - p)$. 
+The expectation of the output is:
+$$ \mathbb{E}[\mathbf{h}_{\text{train}}] = \mathbb{E}[\mathbf{m}] \odot \mathbf{h} = (1 - p) \mathbf{h} $$
+
+To ensure consistency at test time (when all units are active), we must scale the weights by:
+$$ \mathbf{h}_{\text{test}} = (1 - p) \mathbf{h} $$
+
+Modern deep learning frameworks implement **Inverted Dropout** by scaling during the *training* phase:
+$$ \mathbf{h}_{\text{train}} = \frac{1}{1-p} \mathbf{m} \odot \mathbf{h} $$
+This ensures $\mathbb{E}[\mathbf{h}_{\text{train}}] = \mathbf{h}$, meaning no scaling is required during inference ($\mathbf{h}_{\text{test}} = \mathbf{h}$).
+
+### 3. Batch Normalization (BN)
+Batch Normalization normalizes the pre-activations of a mini-batch $\mathcal{B} = \{\mathbf{x}_1, \dots, \mathbf{x}_m\}$:
+$$ \boldsymbol{\mu}_{\mathcal{B}} = \frac{1}{m} \sum_{i=1}^m \mathbf{x}_i, \quad \boldsymbol{\sigma}_{\mathcal{B}}^2 = \frac{1}{m} \sum_{i=1}^m (\mathbf{x}_i - \boldsymbol{\mu}_{\mathcal{B}})^2 $$
+$$ \hat{\mathbf{x}}_i = \frac{\mathbf{x}_i - \boldsymbol{\mu}_{\mathcal{B}}}{\sqrt{\boldsymbol{\sigma}_{\mathcal{B}}^2 + \epsilon}} $$
+$$ \mathbf{y}_i = \boldsymbol{\gamma} \odot \hat{\mathbf{x}}_i + \boldsymbol{\beta} \equiv \text{BN}_{\boldsymbol{\gamma},\boldsymbol{\beta}}(\mathbf{x}_i) $$
+where $\boldsymbol{\gamma}$ (scale) and $\boldsymbol{\beta}$ (shift) are learnable parameters.
+
+#### BN Backpropagation Updates
+Given the incoming gradient $\frac{\partial L}{\partial \mathbf{y}_i}$, the gradients with respect to $\boldsymbol{\gamma}$ and $\boldsymbol{\beta}$ are:
+$$ \frac{\partial L}{\partial \boldsymbol{\gamma}} = \sum_{i=1}^m \frac{\partial L}{\partial \mathbf{y}_i} \odot \hat{\mathbf{x}}_i, \quad \frac{\partial L}{\partial \boldsymbol{\beta}} = \sum_{i=1}^m \frac{\partial L}{\partial \mathbf{y}_i} $$
+
+The gradient with respect to the input $\mathbf{x}_i$ is derived using the chain rule:
+$$ \frac{\partial L}{\partial \mathbf{x}_i} = \frac{1}{m \sqrt{\boldsymbol{\sigma}_{\mathcal{B}}^2 + \epsilon}} \left( m \frac{\partial L}{\partial \hat{\mathbf{x}}_i} - \sum_{j=1}^m \frac{\partial L}{\partial \hat{\mathbf{x}}_j} - \hat{\mathbf{x}}_i \odot \sum_{j=1}^m \frac{\partial L}{\partial \hat{\mathbf{x}}_j} \odot \hat{\mathbf{x}}_j \right) $$
+where $\frac{\partial L}{\partial \hat{\mathbf{x}}_i} = \frac{\partial L}{\partial \mathbf{y}_i} \odot \boldsymbol{\gamma}$.
+
+---
+
+## Manual Step-by-Step Optimization Trace
+
+Let's calculate $L_1$ and $L_2$ updates for a single weight parameter $w_t = 0.5$.
+Assume the data loss gradient is $g_t = -0.3$, learning rate $\eta = 0.1$, and regularization parameter $\lambda = 0.2$.
+
+- **$L_2$ Regularization:**
+  $$ w_{t+1} = (1 - \eta \lambda) w_t - \eta g_t = (1 - 0.1 \times 0.2)(0.5) - 0.1(-0.3) = (0.98)(0.5) + 0.03 = 0.49 + 0.03 = 0.52 $$
+- **$L_1$ Regularization:**
+  $$ w_{t+1} = w_t - \eta g_t - \eta \lambda \text{sign}(w_t) = 0.5 - 0.1(-0.3) - 0.1(0.2)(1) = 0.5 + 0.03 - 0.02 = 0.51 $$
+
+Now let's assume $w_t = -0.5$ and the data loss gradient is $g_t = 0.3$.
+- **$L_2$ Regularization:**
+  $$ w_{t+1} = (1 - 0.02)(-0.5) - 0.1(0.3) = -0.49 - 0.03 = -0.52 $$
+- **$L_1$ Regularization:**
+  $$ w_{t+1} = -0.5 - 0.03 - 0.02(-1) = -0.53 + 0.02 = -0.51 $$
+
+Notice that $L_1$ pushes the weights by a constant force of $0.02$ toward zero, whereas $L_2$ shrinks the weights proportionally by $2\%$.
+
+---
+
+## Side-by-Side Implementation
+
+We implement training of a feedforward network with both $L_1$ and $L_2$ regularization options from scratch.
+
+::: {.panel-tabset group="language"}
+
+## R
+```{r}
+# XOR training with L1/L2 regularization in R
+set.seed(42)
+X <- matrix(c(0,0, 0,1, 1,0, 1,1), ncol=2, byrow=TRUE)
+Y <- matrix(c(0, 1, 1, 0), ncol=1)
+
+# Initialize network parameters
+W1 <- matrix(rnorm(8), nrow=2, ncol=4)
+b1 <- matrix(0, nrow=1, ncol=4)
+W2 <- matrix(rnorm(4), nrow=4, ncol=1)
+b2 <- matrix(0, nrow=1, ncol=1)
+
+sigmoid <- function(x) 1 / (1 + exp(-x))
+
+# Hyperparameters
+lr <- 0.5
+lambda_l2 <- 0.01
+lambda_l1 <- 0.005
+epochs <- 2000
+
+for (epoch in 1:epochs) {
+  # Forward Pass
+  Z1 <- X %*% W1 + matrix(rep(b1, each=nrow(X)), ncol=4)
+  A1 <- sigmoid(Z1)
+  Z2 <- A1 %*% W2 + matrix(rep(b2, each=nrow(A1)), ncol=1)
+  A2 <- sigmoid(Z2)
+  
+  # Backward Pass
+  dA2 <- A2 - Y
+  dZ2 <- dA2 * (A2 * (1 - A2))
+  
+  # Apply L1 and L2 penalties to layer 2 weights
+  dW2 <- (t(A1) %*% dZ2 / nrow(X)) + (lambda_l2 * W2) + (lambda_l1 * sign(W2))
+  db2 <- colMeans(dZ2)
+  
+  dA1 <- dZ2 %*% t(W2)
+  dZ1 <- dA1 * (A1 * (1 - A1))
+  
+  # Apply L1 and L2 penalties to layer 1 weights
+  dW1 <- (t(X) %*% dZ1 / nrow(X)) + (lambda_l2 * W1) + (lambda_l1 * sign(W1))
+  db1 <- colMeans(dZ1)
+  
+  # Gradient Descent Updates
+  W1 <- W1 - lr * dW1
+  b1 <- b1 - lr * db1
+  W2 <- W2 - lr * dW2
+  b2 <- b2 - lr * db2
+}
+
+cat("Final W2 weights (regularized):\n")
+print(round(W2, 3))
+```
+
+## Python
+```{python}
+# XOR training with L1/L2 regularization in Python
+import numpy as np
+
+np.random.seed(42)
+X = np.array([[0,0], [0,1], [1,0], [1,1]])
+Y = np.array([[0], [1], [1], [0]])
+
+# Initialize network parameters
+W1 = np.random.randn(2, 4)
+b1 = np.zeros((1, 4))
+W2 = np.random.randn(4, 1)
+b2 = np.zeros((1, 1))
+
+def sigmoid(x):
+    return 1.0 / (1.0 + np.exp(-x))
+
+# Hyperparameters
+lr = 0.5
+lambda_l2 = 0.01
+lambda_l1 = 0.005
+epochs = 2000
+
+for epoch in range(epochs):
+    # Forward Pass
+    Z1 = np.dot(X, W1) + b1
+    A1 = sigmoid(Z1)
+    Z2 = np.dot(A1, W2) + b2
+    A2 = sigmoid(Z2)
+    
+    # Backward Pass
+    dA2 = A2 - Y
+    dZ2 = dA2 * (A2 * (1.0 - A2))
+    
+    # Apply L1 and L2 penalties to layer 2 weights
+    dW2 = (np.dot(A1.T, dZ2) / len(X)) + (lambda_l2 * W2) + (lambda_l1 * np.sign(W2))
+    db2 = np.mean(dZ2, axis=0, keepdims=True)
+    
+    dA1 = np.dot(dZ2, W2.T)
+    dZ1 = dA1 * (A1 * (1.0 - A1))
+    
+    # Apply L1 and L2 penalties to layer 1 weights
+    dW1 = (np.dot(X.T, dZ1) / len(X)) + (lambda_l2 * W1) + (lambda_l1 * np.sign(W1))
+    db1 = np.mean(dZ1, axis=0, keepdims=True)
+    
+    # Gradient Descent Updates
+    W1 -= lr * dW1
+    b1 -= lr * db1
+    W2 -= lr * dW2
+    b2 -= lr * db2
+
+print("Final W2 weights (regularized):")
+print(np.round(W2, 3))
+```
+
+:::
+
+## References
+
+- Ian Goodfellow, Yoshua Bengio, and Aaron Courville. *Deep Learning*. MIT Press, 2016.
+- Aston Zhang, Zachary C. Lipton, Mu Li, and Alexander J. Smola. *Dive into Deep Learning*. Cambridge University Press, 2023.
+- Nitish Srivastava, Geoffrey Hinton, Alex Krizhevsky, Ilya Sutskever, and Ruslan Salakhutdinov. *Dropout: A Simple Way to Prevent Neural Networks from Overfitting*. Journal of Machine Learning Research, 2014.
+- Sergey Ioffe and Christian Szegedy. *Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift*. International Conference on Machine Learning, 2015.
+

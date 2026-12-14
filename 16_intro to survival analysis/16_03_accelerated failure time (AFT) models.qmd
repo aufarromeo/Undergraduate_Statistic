@@ -1,0 +1,144 @@
+# Accelerated Failure Time (AFT) Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Accelerated Failure Time (AFT) models offer a parametric alternative to the Cox Proportional Hazards model. Instead of modeling the hazard directly, AFT models describe the direct effect of covariates on survival time.
+
+## Mathematical Foundation
+
+An Accelerated Failure Time (AFT) model assumes that covariates have a multiplicative effect on survival time, accelerating or decelerating the rate of time progression toward the event. Unlike the Cox Proportional Hazards model, which models the hazard ratio, AFT models are formulated on the log-time scale as a linear regression model:
+
+$$ \log(T) = \beta_0 + \mathbf{\beta}^T \mathbf{X} + \sigma \epsilon $$
+
+where:
+- $T$ is the random variable representing survival time.
+- $\mathbf{X} = (X_1, \dots, X_p)^T$ is a vector of covariates.
+- $\mathbf{\beta} = (\beta_1, \dots, \beta_p)^T$ is a vector of regression coefficients.
+- $\beta_0$ is the intercept.
+- $\sigma > 0$ is a scale parameter.
+- $\epsilon$ is a random error term representing the baseline noise.
+
+### The Acceleration Factor (AF)
+Under the AFT model, the survival function for a subject with covariates $\mathbf{X}$ is related to the baseline survival function $S_0(t)$ (when $\mathbf{X} = \mathbf{0}$) by:
+$$ S(t \mid \mathbf{X}) = S_0\left( t \exp(-\mathbf{\beta}^T \mathbf{X}) \right) $$
+
+The factor $\psi = \exp(-\mathbf{\beta}^T \mathbf{X})$ is the **acceleration factor**:
+- If $\beta_k > 0$, then $\exp(\beta_k) > 1$ represents a deceleration of event times (survival time is stretched, leading to longer survival).
+- If $\beta_k < 0$, then $\exp(\beta_k) < 1$ represents an acceleration of event times (survival time is compressed, leading to shorter survival).
+
+### Common Parametric Distributions
+
+The choice of distribution for the error term $\epsilon$ dictates the parametric distribution of $T$.
+
+#### 1. Weibull AFT Model
+If $\epsilon$ follows a standard extreme value (Gumbel) distribution with density $f(\epsilon) = \exp(\epsilon - \exp(\epsilon))$ and cumulative distribution function $F(\epsilon) = 1 - \exp(-\exp(\epsilon))$, then $T$ follows a Weibull distribution:
+- Shape parameter: $\gamma = 1/\sigma$
+- Scale parameter: $\lambda = \exp\left( - \frac{\beta_0 + \mathbf{\beta}^T \mathbf{X}}{\sigma} \right)$
+
+The Weibull survival function is:
+$$ S(t \mid \mathbf{X}) = \exp\left( - (t \lambda)^\gamma \right) = \exp\left( - \exp\left( \frac{\log t - (\beta_0 + \mathbf{\beta}^T \mathbf{X})}{\sigma} \right) \right) $$
+
+*Note:* The Weibull model is the only parametric distribution that is simultaneously a Proportional Hazards (PH) model and an AFT model. When $\sigma = 1$, the Weibull AFT model simplifies to the Exponential distribution.
+
+#### 2. Log-Normal AFT Model
+If $\epsilon \sim N(0, 1)$ (standard normal), then $T$ has a log-normal distribution.
+The survival function is:
+$$ S(t \mid \mathbf{X}) = 1 - \Phi\left( \frac{\log t - (\beta_0 + \mathbf{\beta}^T \mathbf{X})}{\sigma} \right) = \Phi\left( \frac{(\beta_0 + \mathbf{\beta}^T \mathbf{X}) - \log t}{\sigma} \right) $$
+where $\Phi(z)$ is the standard normal cumulative distribution function. The hazard function for a log-normal model is non-monotonic: it initially increases to a peak and then declines to zero as $t \to \infty$.
+
+## Manual Step-by-Step Calculations
+
+Let's compute survival metrics manually using a Weibull AFT model. Suppose we have a single binary treatment indicator $X \in \{0, 1\}$ (where $1 = \text{treatment}$, $0 = \text{control}$). 
+
+Let the estimated parameters be:
+- Intercept: $\beta_0 = 4.5$
+- Coefficient: $\beta_1 = 0.5$
+- Scale: $\sigma = 0.8$
+
+### 1. Compute the Acceleration Factor (AF)
+The acceleration factor for the treatment group ($X=1$) relative to the control group ($X=0$) is:
+$$ AF = e^{\beta_1} = e^{0.5} \approx 1.6487 $$
+This means subjects in the treatment group are expected to survive $\approx 1.65$ times longer than those in the control group.
+
+### 2. Compute Median Survival Time ($t_{50}$)
+For a Weibull AFT model, the median survival time occurs when $S(t) = 0.5$. Setting the survival function equal to $0.5$:
+$$ \exp\left( - \exp\left( \frac{\log t_{50} - (\beta_0 + \beta_1 X)}{\sigma} \right) \right) = 0.5 $$
+Taking the double natural logarithm of both sides:
+$$ \frac{\log t_{50} - (\beta_0 + \beta_1 X)}{\sigma} = \log(-\log(0.5)) \approx \log(0.6931) \approx -0.3665 $$
+$$ \log t_{50} = \beta_0 + \beta_1 X + \sigma(-0.3665) $$
+
+- **For the Control Group ($X=0$):**
+  $$ \log t_{50} = 4.5 + 0.5(0) + 0.8(-0.3665) = 4.5 - 0.2932 = 4.2068 $$
+  $$ t_{50,\text{control}} = e^{4.2068} \approx 67.14 \text{ months} $$
+
+- **For the Treatment Group ($X=1$):**
+  $$ \log t_{50} = 4.5 + 0.5(1) + 0.8(-0.3665) = 5.0 - 0.2932 = 4.7068 $$
+  $$ t_{50,\text{treatment}} = e^{4.7068} \approx 110.70 \text{ months} $$
+
+*Check:* $\frac{t_{50,\text{treatment}}}{t_{50,\text{control}}} = \frac{110.70}{67.14} \approx 1.6488$, which matches our AF of $1.6487$.
+
+### 3. Compute Survival Probabilities at $t = 50$ Months
+- **For the Control Group ($X=0$):**
+  $$ \text{Exponent term: } z = \frac{\log(50) - 4.5}{0.8} \approx \frac{3.9120 - 4.5}{0.8} = -0.7350 $$
+  $$ S(50 \mid X=0) = \exp(-e^{-0.7350}) = \exp(-0.4795) \approx 0.6191 \quad (61.9\%) $$
+
+- **For the Treatment Group ($X=1$):**
+  $$ \text{Exponent term: } z = \frac{\log(50) - 5.0}{0.8} \approx \frac{3.9120 - 5.0}{0.8} = -1.3600 $$
+  $$ S(50 \mid X=1) = \exp(-e^{-1.3600}) = \exp(-0.2567) \approx 0.7736 \quad (77.4\%) $$
+
+The treatment group has a higher probability of survival at $50$ months ($77.4\%$ vs $61.9\%$).
+
+## Common Distributions
+
+## Implementation
+
+We will fit a Weibull AFT model to the veteran dataset.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+library(survival)
+
+# Load dataset
+data(veteran)
+
+# Fit Weibull AFT model
+aft_fit <- survreg(Surv(time, status) ~ trt + karno + age, data = veteran, dist = "weibull")
+
+# Summary of the model
+summary(aft_fit)
+```
+
+## Python
+
+```{python}
+import pandas as pd
+from lifelines import WeibullAFTFitter
+from lifelines.datasets import load_veterans_disease
+
+# Load dataset
+df = load_veterans_disease()
+# Select a subset of columns to match R example
+df_subset = df[['time', 'status', 'trt', 'karno', 'age']]
+
+# Fit Weibull AFT model
+aft = WeibullAFTFitter()
+aft.fit(df_subset, duration_col='time', event_col='status')
+
+# Summary of the model
+aft.print_summary()
+```
+
+:::
+
+## References
+
+- David G. Kleinbaum, Mitchel Klein. *Survival Analysis: A Self-Learning Text, Third Edition*.

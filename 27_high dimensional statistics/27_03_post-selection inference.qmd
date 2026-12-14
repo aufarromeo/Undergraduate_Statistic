@@ -1,0 +1,157 @@
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Post-Selection Inference
+
+A common workflow in high-dimensional data analysis is to first use a variable selection method like Lasso to identify important predictors, and then fit a standard OLS model on the selected predictors to obtain $p$-values and confidence intervals. This naïve approach is severely flawed.
+
+## The Mathematical Problem
+
+Let $M$ be the true underlying model (the active set of variables). Let $\hat{M}$ be the model selected by a data-driven procedure (such as Lasso). Standard statistical inference assumes that the model $M$ is fixed *a priori*.
+
+When we calculate a $p$-value for a selected variable $\hat{\beta}_j$, we are testing the null hypothesis $H_0: \beta_j = 0$ conditional on the selection event $\{j \in \hat{M}\}$. The distribution of the test statistic is no longer Student's $t$ or Standard Normal because we have implicitly conditioned on the selection event:
+$$ P(T_j > c \mid j \in \hat{M}) \neq P(T_j > c) $$
+
+### 1. Truncated Normal Conditioning Model
+
+Suppose we select variable $j$ because its OLS estimate $\hat{\beta}_j$ exceeds a significance threshold $c$. Under the null hypothesis $H_0: \beta_j = 0$, the standard estimator satisfies $\hat{\beta}_j \sim N(0, \sigma_j^2)$.
+However, because we only observe $\hat{\beta}_j$ when it is selected, the conditional distribution becomes a truncated normal:
+$$ \hat{\beta}_j \mid \{|\hat{\beta}_j| \ge c\} \sim \text{Truncated Normal} $$
+
+If we compute a naïve $p$-value ignoring the selection event, we compute the tail probability:
+$$ p_{\text{naive}} = P(|Z| \ge t) \quad \text{where } Z \sim N(0, \sigma_j^2) $$
+The correct conditional $p$-value is:
+$$ p_{\text{selective}} = P(|Z| \ge t \mid |Z| \ge c) = \frac{P(|Z| \ge t)}{P(|Z| \ge c)} = \frac{p_{\text{naive}}}{P(|Z| \ge c)} > p_{\text{naive}} \quad \text{for } t \ge c $$
+Because $P(|Z| \ge c) < 1$, the selective $p$-value is always larger than the naïve one. Ignoring the conditioning causes "winner's curse" bias, inflating the Type I error rate.
+
+---
+
+### 2. The Polyhedral Lemma (Selective Inference)
+
+To perform valid post-selection inference without losing statistical power, Taylor et al. (2014) and Lee et al. (2016) developed **Selective Inference**.
+
+For a fixed regularization parameter $\lambda$, the event that Lasso selects a specific active set $\hat{M} = M$ and sign pattern $s = \text{sign}(\beta_M)$ can be written as a set of linear inequalities on the response vector $y$:
+$$ A y \le b $$
+where the matrix $A$ and vector $b$ depend on the design matrix $X$ and the selection parameters. Geometrically, this restricts $y$ to a polyhedron in $\mathbb{R}^n$.
+
+Conditional on $y$ falling inside this polyhedron:
+$$ \eta^T y \mid \{A y \le b\} \sim TN(\mu, \sigma^2 \eta^T\eta, V^-, V^+) $$
+where:
+* $\eta$ is a vector designed to isolate the $j$-th coefficient.
+* $TN(\mu, \sigma^2, V^-, V^+)$ is a normal distribution truncated to the interval $[V^-, V^+]$, where $V^-$ and $V^+$ are functions of the orthogonal complement of $\eta^T y$.
+
+Using this truncated normal distribution, we can calculate exact, conditional $p$-values and confidence intervals for Lasso-selected variables without sample splitting.
+
+---
+
+### 3. Data Splitting
+
+A simpler, model-free way to obtain valid inference is **Data Splitting**:
+1. Randomly partition the dataset into $D_{\text{select}}$ and $D_{\text{infer}}$.
+2. Perform variable selection (e.g., Lasso) on $D_{\text{select}}$ to determine $\hat{M}$.
+3. Fit an unpenalized OLS model using only variables in $\hat{M}$ on $D_{\text{infer}}$ to compute $p$-values.
+
+Since $D_{\text{select}}$ and $D_{\text{infer}}$ are independent, the selection event is independent of the data used for testing, restoring the standard OLS assumptions.
+
+## Implementation and Simulation
+
+We simulate a null model (all true coefficients are zero) to demonstrate how the naive approach inflates Type I error, and how data splitting corrects it.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+library(glmnet)
+
+set.seed(2023)
+n <- 200
+p <- 50
+X <- matrix(rnorm(n * p), n, p)
+# All true coefficients are ZERO (Null model)
+y <- rnorm(n)
+
+# --- Naive Approach (Same data for selection and inference) ---
+cv_lasso <- cv.glmnet(X, y)
+selected_vars <- coef(cv_lasso, s = "lambda.min") |>
+  as.matrix() |>
+  (\(m) which(m[-1, 1] != 0))()
+
+if (length(selected_vars) > 0) {
+  X_sel <- X[, selected_vars, drop = FALSE]
+  fit_naive <- lm(y ~ X_sel)
+  cat("Naive P-values (falsely significant due to selection bias):\n")
+  print(summary(fit_naive)$coefficients[-1, "Pr(>|t|)"])
+}
+
+# --- Data Splitting Approach ---
+idx_select <- 1:100
+idx_infer <- 101:200
+
+cv_lasso_split <- cv.glmnet(X[idx_select, ], y[idx_select])
+selected_vars_split <- coef(cv_lasso_split, s = "lambda.min") |>
+  as.matrix() |>
+  (\(m) which(m[-1, 1] != 0))()
+
+if (length(selected_vars_split) > 0) {
+  X_infer_sel <- X[idx_infer, selected_vars_split, drop = FALSE]
+  fit_split <- lm(y[idx_infer] ~ X_infer_sel)
+  cat("\nSplit-Sample P-values (properly controlled Type I error):\n")
+  print(summary(fit_split)$coefficients[-1, "Pr(>|t|)"])
+} else {
+  cat("\nLasso selected 0 variables in the split sample.\n")
+}
+```
+
+## Python
+
+```{python}
+import numpy as np
+from sklearn.linear_model import LassoCV
+import statsmodels.api as sm
+
+np.random.seed(2023)
+n, p = 200, 50
+X = np.random.randn(n, p)
+y = np.random.randn(n) # Null model
+
+# --- Naive Approach ---
+lasso = LassoCV(cv=5).fit(X, y)
+selected = np.where(lasso.coef_ != 0)[0]
+
+if len(selected) > 0:
+    X_sel = sm.add_constant(X[:, selected])
+    model_naive = sm.OLS(y, X_sel).fit()
+    print("Naive P-values (Note some may be falsely < 0.05):")
+    print(np.round(model_naive.pvalues[1:], 4))
+
+# --- Data Splitting ---
+X_sel_data = X[:100]
+y_sel_data = y[:100]
+X_inf_data = X[100:]
+y_inf_data = y[100:]
+
+lasso_split = LassoCV(cv=5).fit(X_sel_data, y_sel_data)
+selected_split = np.where(lasso_split.coef_ != 0)[0]
+
+if len(selected_split) > 0:
+    X_inf_sel = sm.add_constant(X_inf_data[:, selected_split])
+    model_split = sm.OLS(y_inf_data, X_inf_sel).fit()
+    print("\nSplit-Sample P-values (Properly controlling Type I error):")
+    print(np.round(model_split.pvalues[1:], 4))
+else:
+    print("\nLasso selected 0 variables in the split sample.")
+```
+
+:::
+
+## References
+
+- Christophe Giraud. *Introduction to High-Dimensional Statistics*.
+- Jason D. Lee, Dennis L. Sun, Yuekai Sun, Jonathan E. Taylor. *Exact post-selection inference, with application to the lasso*. The Annals of Statistics, 2016.
+- Jonathan Taylor, Robert Tibshirani. *Post-selection inference for l1-penalized likelihood models*. Canadian Journal of Statistics, 2018.

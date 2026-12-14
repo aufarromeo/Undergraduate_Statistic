@@ -1,0 +1,170 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Exponential Smoothing
+
+While ARIMA models are based on the autocorrelations in the data, exponential smoothing methods are based on a description of the trend and seasonality in the data. Forecasts are calculated using weighted averages, where the weights decrease exponentially as observations come from further in the past.
+
+## Mathematical Foundation
+
+Exponential smoothing methods construct forecasts using weighted averages of past observations, with the weights decreasing exponentially over time.
+
+### 1. Simple Exponential Smoothing (SES)
+Designed for series with no pronounced trend or seasonality:
+$$ \text{Forecast equation: } \hat{Y}_{t+h \mid t} = L_t $$
+$$ \text{Level equation: } L_t = \alpha Y_t + (1 - \alpha) L_{t-1} $$
+where $0 \le \alpha \le 1$ is the smoothing parameter.
+
+### 2. Holt's Linear Trend Method
+Extends SES to capture linear trends in the data:
+$$ \text{Level equation: } L_t = \alpha Y_t + (1 - \alpha)(L_{t-1} + b_{t-1}) $$
+$$ \text{Trend equation: } b_t = \beta^*(L_t - L_{t-1}) + (1 - \beta^*) b_{t-1} $$
+$$ \text{Forecast equation: } \hat{Y}_{t+h \mid t} = L_t + h b_t $$
+where $0 \le \beta^* \le 1$ is the trend smoothing parameter.
+
+### 3. Holt-Winters Seasonal Method
+Extends Holt's method to handle seasonality with a seasonal period $m$ (e.g., $m=4$ for quarterly data, $m=12$ for monthly data). There are two variations depending on the behavior of the seasonal component.
+
+##### A. Additive Seasonal Formulation
+Used when the seasonal variation is roughly constant throughout the series:
+- **Level Update:**
+  $$ L_t = \alpha(Y_t - S_{t-m}) + (1 - \alpha)(L_{t-1} + b_{t-1}) $$
+- **Trend Update:**
+  $$ b_t = \beta^*(L_t - L_{t-1}) + (1 - \beta^*) b_{t-1} $$
+- **Seasonal Update:**
+  $$ S_t = \gamma(Y_t - L_{t-1} - b_{t-1}) + (1 - \gamma) S_{t-m} $$
+- **Forecast:**
+  $$ \hat{Y}_{t+h \mid t} = L_t + h b_t + S_{t-m+h_m^+} $$
+where $\gamma$ is the seasonal smoothing parameter, and $h_m^+ = [(h-1) \bmod m] + 1$ maps the forecast horizon to the correct seasonal index.
+
+##### B. Multiplicative Seasonal Formulation
+Used when seasonal fluctuations scale proportionally with the level of the series:
+- **Level Update:**
+  $$ L_t = \alpha \left(\frac{Y_t}{S_{t-m}}\right) + (1 - \alpha)(L_{t-1} + b_{t-1}) $$
+- **Trend Update:**
+  $$ b_t = \beta^*(L_t - L_{t-1}) + (1 - \beta^*) b_{t-1} $$
+- **Seasonal Update:**
+  $$ S_t = \gamma \left(\frac{Y_t}{L_{t-1} + b_{t-1}}\right) + (1 - \gamma) S_{t-m} $$
+- **Forecast:**
+  $$ \hat{Y}_{t+h \mid t} = (L_t + h b_t) \times S_{t-m+h_m^+} $$
+
+---
+
+## Manual Step-by-Step Calculations
+
+Let's compute a single iteration of the **Additive Holt-Winters Seasonal Method** manually for quarterly data ($m = 4$).
+
+We define the smoothing parameters as:
+$$ \alpha = 0.20, \quad \beta^* = 0.10, \quad \gamma = 0.30 $$
+
+Suppose at time $t-1$, the estimated states are:
+- Level: $L_{t-1} = 100.00$
+- Trend: $b_{t-1} = 2.00$
+- Seasonal indices:
+  - Current quarter ($t$, which corresponds to $S_{t-4}$): $S_{t-4} = -5.00$
+  - Next quarter ($t+1$, which corresponds to $S_{t-3}$): $S_{t-3} = 3.00$
+  - Quarter $t+2$ ($S_{t-2}$): $S_{t-2} = 8.00$
+  - Quarter $t+3$ ($S_{t-1}$): $S_{t-1} = -6.00$
+
+At time $t$, we observe a new value:
+$$ Y_t = 110.00 $$
+
+We want to update the states ($L_t$, $b_t$, $S_t$) and forecast values for $\hat{y}_{t+1 \mid t}$ and $\hat{y}_{t+2 \mid t}$.
+
+## Step 1: Update the Level ($L_t$)
+$$ \begin{aligned}
+L_t &= \alpha(Y_t - S_{t-4}) + (1 - \alpha)(L_{t-1} + b_{t-1}) \\
+&= 0.20(110.00 - (-5.00)) + 0.80(100.00 + 2.00) \\
+&= 0.20(115.00) + 0.80(102.00) \\
+&= 23.00 + 81.60 = 104.60
+\end{aligned} $$
+
+## Step 2: Update the Trend ($b_t$)
+$$ \begin{aligned}
+b_t &= \beta^*(L_t - L_{t-1}) + (1 - \beta^*) b_{t-1} \\
+&= 0.10(104.60 - 100.00) + 0.90(2.00) \\
+&= 0.10(4.60) + 1.80 \\
+&= 0.46 + 1.80 = 2.26
+\end{aligned} $$
+
+## Step 3: Update the Seasonal Index ($S_t$)
+$$ \begin{aligned}
+S_t &= \gamma(Y_t - L_{t-1} - b_{t-1}) + (1 - \gamma) S_{t-m} \\
+&= 0.30(110.00 - 100.00 - 2.00) + 0.70(-5.00) \\
+&= 0.30(8.00) - 3.50 \\
+&= 2.40 - 3.50 = -1.10
+\end{aligned} $$
+
+## Step 4: Calculate Forecasts
+- **For $h=1$ (Forecast for $t+1$):**
+  The seasonal index corresponds to $S_{t-3}$:
+  $$ \hat{Y}_{t+1 \mid t} = L_t + 1(b_t) + S_{t-3} = 104.60 + 2.26 + 3.00 = 109.86 $$
+- **For $h=2$ (Forecast for $t+2$):**
+  The seasonal index corresponds to $S_{t-2}$:
+  $$ \hat{Y}_{t+2 \mid t} = L_t + 2(b_t) + S_{t-2} = 104.60 + 2(2.26) + 8.00 = 104.60 + 4.52 + 8.00 = 117.12 $$
+
+Summary: After observing $Y_t = 110.00$, the state updates to $L_t = 104.60$, $b_t = 2.26$, and $S_t = -1.10$. The forecasts are $\hat{Y}_{t+1 \mid t} = 109.86$ and $\hat{Y}_{t+2 \mid t} = 117.12$.
+
+
+
+## Why Use Exponential Smoothing?
+
+Exponential smoothing is often highly robust and requires less data history than ARIMA to estimate parameters. It directly models structural components like level, trend, and seasonality, making the models interpretable.
+
+## Practical Example: Forecasting with Holt-Winters
+
+Let's apply Holt-Winters to a seasonal time series.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Using the AirPassengers dataset
+data(AirPassengers)
+
+# Fit Holt-Winters model
+hw_model <- HoltWinters(AirPassengers)
+plot(hw_model, main="Holt-Winters Filtering on AirPassengers")
+
+# Forecast
+hw_forecast <- predict(hw_model, n.ahead = 24)
+ts.plot(AirPassengers, hw_forecast, lty=1:2, col=c("black", "red"),
+        main="Holt-Winters Forecast", ylab="Passengers")
+```
+
+## Python
+
+```{python}
+import pandas as pd
+import matplotlib.pyplot as plt
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
+from statsmodels.datasets import get_rdataset
+
+# Load dataset
+ap = get_rdataset('AirPassengers').data['value']
+ap.index = pd.date_range(start='1949-01', periods=len(ap), freq='M')
+
+# Fit Holt-Winters
+hw_model = ExponentialSmoothing(ap, trend='add', seasonal='mul', seasonal_periods=12).fit()
+hw_forecast = hw_model.forecast(24)
+
+# Plot
+plt.figure(figsize=(8, 4))
+plt.plot(ap.index, ap, label='Observed')
+plt.plot(hw_model.fittedvalues.index, hw_model.fittedvalues, label='Fitted', color='green', alpha=0.6)
+plt.plot(hw_forecast.index, hw_forecast, label='Forecast', color='red')
+plt.title('Holt-Winters Forecast')
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Robert H. Shumway and David S. Stoffer. *Time Series Analysis and Its Applications: With R Examples (Third Edition)*.

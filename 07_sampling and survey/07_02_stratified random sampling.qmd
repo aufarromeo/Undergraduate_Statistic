@@ -1,0 +1,219 @@
+# Stratified Random Sampling
+
+Simple Random Sampling guarantees every sample has an equal chance, but it might accidentally select a sample that doesn't properly represent certain demographic groups. 
+
+**Stratified Random Sampling** solves this by dividing the population of $N$ units into $L$ non-overlapping subpopulations, called **strata**, such that $N_1 + N_2 + \dots + N_L = N$. We then draw an independent Simple Random Sample from *each* stratum.
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+library(survey)
+reticulate::use_condaenv('andat')
+```
+
+```{python}
+#| echo: false
+#| warning: false
+#| output: false
+import numpy as np
+import pandas as pd
+```
+
+## Why Stratify?
+1. **Reduce Variance**: If the strata are homogeneous internally (low variance within strata) but heterogeneous between them (high variance between strata), the overall estimate will be much more precise than an SRS.
+2. **Subgroup Estimates**: It guarantees sufficient sample sizes to make estimates for specific subgroups (e.g., different states or age groups).
+
+## Theoretical Foundations of Stratified Random Sampling
+
+In stratified random sampling, the population of $N$ units is divided into $L$ mutually exclusive and exhaustive subpopulations (strata) of sizes $N_1, N_2, \dots, N_L$, such that:
+$$\sum_{h=1}^L N_h = N$$
+An independent simple random sample of size $n_h$ is drawn from each stratum $h$, so that the total sample size is:
+$$\sum_{h=1}^L n_h = n$$
+
+Let $W_h = \frac{N_h}{N}$ represent the stratum weight, and $f_h = \frac{n_h}{N_h}$ be the sampling fraction in stratum $h$.
+
+### Estimation of the Population Mean and Total
+Let $\bar{y}_h$ be the sample mean of stratum $h$, and $s_h^2$ be the sample variance within stratum $h$.
+The estimator for the overall population mean $\bar{Y}$ is:
+$$\bar{y}_{st} = \sum_{h=1}^L W_h \bar{y}_h$$
+
+The estimator for the population total $Y$ is:
+$$\hat{Y}_{st} = N \bar{y}_{st} = \sum_{h=1}^L N_h \bar{y}_h$$
+
+#### Theorem: Unbiasedness of $\bar{y}_{st}$
+Since sampling is independent across strata and the sample mean in each stratum $\bar{y}_h$ is unbiased for the stratum population mean $\bar{Y}_h$, we have:
+$$\mathbb{E}[\bar{y}_{st}] = \mathbb{E}\left[ \sum_{h=1}^L W_h \bar{y}_h \right] = \sum_{h=1}^L W_h \mathbb{E}[\bar{y}_h] = \sum_{h=1}^L W_h \bar{Y}_h = \bar{Y}$$
+
+#### Theorem: Variance of $\bar{y}_{st}$
+Because the selections within different strata are independent, the covariance between $\bar{y}_h$ and $\bar{y}_k$ is zero for $h \neq k$. Thus:
+$$\text{Var}(\bar{y}_{st}) = \text{Var}\left( \sum_{h=1}^L W_h \bar{y}_h \right) = \sum_{h=1}^L W_h^2 \text{Var}(\bar{y}_h)$$
+
+Using the variance formula for SRSWOR within each stratum:
+$$\text{Var}(\bar{y}_{st}) = \sum_{h=1}^L W_h^2 \left( 1 - f_h \right) \frac{S_h^2}{n_h} = \sum_{h=1}^L W_h^2 \left( 1 - \frac{n_h}{N_h} \right) \frac{S_h^2}{n_h}$$
+where $S_h^2$ is the true variance in stratum $h$.
+
+An unbiased estimator of the variance of $\bar{y}_{st}$ is:
+$$v(\bar{y}_{st}) = \sum_{h=1}^L W_h^2 \left( 1 - f_h \right) \frac{s_h^2}{n_h}$$
+
+---
+
+## Allocation of the Sample Size
+
+The researcher must decide how to distribute the total sample size $n$ across the $L$ strata.
+
+### 1. Proportional Allocation
+The sample size in each stratum is proportional to the size of the stratum in the population:
+$$n_h = n \left(\frac{N_h}{N}\right) = n W_h$$
+Substituting $n_h = n W_h$ into the variance formula yields:
+$$\text{Var}_{prop}(\bar{y}_{st}) = \sum_{h=1}^L W_h^2 \left( 1 - \frac{n W_h}{N_h} \right) \frac{S_h^2}{n W_h} = \frac{1 - f}{n} \sum_{h=1}^L W_h S_h^2$$
+where $f = n/N$.
+
+### 2. Optimal (Neyman) Allocation (Fixed $n$)
+If the cost of sampling is constant across all strata, we allocate sample size to minimize the variance $\text{Var}(\bar{y}_{st})$ for a fixed total sample size $n = \sum n_h$. Using Lagrange multipliers to minimize $\text{Var}(\bar{y}_{st}) + \lambda(\sum n_h - n)$ with respect to $n_h$, we obtain:
+$$n_h = n \frac{W_h S_h}{\sum_{k=1}^L W_k S_k} = n \frac{N_h S_h}{\sum_{k=1}^L N_k S_k}$$
+This is the **Neyman Allocation**. The minimum variance under Neyman Allocation is:
+$$\text{Var}_{opt}(\bar{y}_{st}) = \frac{1}{n} \left( \sum_{h=1}^L W_h S_h \right)^2 - \frac{1}{N} \sum_{h=1}^L W_h S_h^2$$
+
+### 3. Optimal Allocation under Linear Cost
+If the sampling cost varies across strata, we model the total cost as:
+$$C = C_0 + \sum_{h=1}^L c_h n_h$$
+where $c_h$ is the cost per unit in stratum $h$. Minimizing the product $V \cdot (C - C_0)$ using the Cauchy-Schwarz inequality leads to:
+$$n_h = n \frac{W_h S_h / \sqrt{c_h}}{\sum_{k=1}^L W_k S_k / \sqrt{c_k}} = n \frac{N_h S_h / \sqrt{c_h}}{\sum_{k=1}^L N_k S_k / \sqrt{c_k}}$$
+
+---
+
+## Comparison of Precision: SRS, Proportional, and Neyman Allocation
+
+#### Theorem (Cochran, Theorem 5.8)
+Assuming that terms in $1/N_h$ are negligible relative to unity, we have:
+$$\text{Var}_{opt}(\bar{y}_{st}) \le \text{Var}_{prop}(\bar{y}_{st}) \le \text{Var}_{ran}(\bar{y})$$
+Specifically:
+1. **SRS vs. Proportional**:
+   $$\text{Var}_{ran}(\bar{y}) \approx \text{Var}_{prop}(\bar{y}_{st}) + \frac{1-f}{n} \sum_{h=1}^L W_h (\bar{Y}_h - \bar{Y})^2$$
+   The gain from proportional allocation arises from eliminating differences between the stratum means $\bar{Y}_h$.
+2. **Proportional vs. Neyman (Optimum)**:
+   $$\text{Var}_{prop}(\bar{y}_{st}) = \text{Var}_{opt}(\bar{y}_{st}) + \frac{1}{n} \sum_{h=1}^L W_h (S_h - \bar{S})^2$$
+   where $\bar{S} = \sum W_h S_h$. The gain of Neyman allocation over proportional allocation arises from eliminating differences between the stratum standard deviations $S_h$.
+
+---
+
+## Manual Step-by-Step Calculation
+
+Consider a population of $N = 7$ units divided into $L = 2$ strata:
+* **Stratum 1**: $\mathcal{U}_1 = \{1, 2, 3\}$ ($N_1 = 3$)
+* **Stratum 2**: $\mathcal{U}_2 = \{6, 8, 10, 12\}$ ($N_2 = 4$)
+
+We draw a sample of size $n_1 = 2$ from Stratum 1 and $n_2 = 2$ from Stratum 2.
+Suppose the sample values are:
+* **Sample 1**: $\mathcal{S}_1 = \{1, 3\}$ ($\bar{y}_1 = 2$, $s_1^2 = 2$)
+* **Sample 2**: $\mathcal{S}_2 = \{6, 10\}$ ($\bar{y}_2 = 8$, $s_2^2 = 8$)
+
+1. **Stratum Weights**:
+   $$W_1 = \frac{3}{7}, \quad W_2 = \frac{4}{7}$$
+
+2. **Stratified Mean Estimate**:
+   $$\bar{y}_{st} = W_1 \bar{y}_1 + W_2 \bar{y}_2 = \frac{3}{7}(2) + \frac{4}{7}(8) = \frac{6 + 32}{7} = \frac{38}{7} \approx 5.43$$
+
+3. **Estimated Variance of the Mean**:
+   $$v(\bar{y}_{st}) = W_1^2 \left(1 - \frac{n_1}{N_1}\right)\frac{s_1^2}{n_1} + W_2^2 \left(1 - \frac{n_2}{N_2}\right)\frac{s_2^2}{n_2}$$
+   $$v(\bar{y}_{st}) = \left(\frac{3}{7}\right)^2 \left(1 - \frac{2}{3}\right)\frac{2}{2} + \left(\frac{4}{7}\right)^2 \left(1 - \frac{2}{4}\right)\frac{8}{2}$$
+   $$v(\bar{y}_{st}) = \left(\frac{9}{49}\right)\left(\frac{1}{3}\right)(1) + \left(\frac{16}{49}\right)\left(\frac{1}{2}\right)(4) = \frac{3}{49} + \frac{32}{49} = \frac{35}{49} = \frac{5}{7} \approx 0.714$$
+
+---
+
+## Interchangeable R and Python Implementations
+
+::: {.panel-tabset group="language"}
+## R
+```{r}
+library(survey)
+set.seed(123)
+
+# Define population parameters
+N_urban <- 700
+N_rural <- 300
+N_total <- N_urban + N_rural
+
+# Simulate Population
+pop_urban <- data.frame(id = 1:700, strata = "Urban", income = rnorm(700, 60000, 15000))
+pop_rural <- data.frame(id = 701:1000, strata = "Rural", income = rnorm(300, 40000, 5000))
+
+# Sample size allocation (Proportional): n_total = 100
+n_urban <- 70
+n_rural <- 30
+
+sample_urban <- pop_urban[sample(1:700, n_urban), ]
+sample_rural <- pop_rural[sample(1:300, n_rural), ]
+sample_strat <- rbind(sample_urban, sample_rural)
+
+# Add stratum weights for FPC calculation
+sample_strat$Nh <- ifelse(sample_strat$strata == "Urban", N_urban, N_rural)
+
+# Define design object
+strat_design <- svydesign(ids = ~1, strata = ~strata, data = sample_strat, fpc = ~Nh)
+
+# Estimate Mean
+est_mean_st <- svymean(~income, strat_design)
+
+cat("True Overall Mean:", (N_urban * mean(pop_urban$income) + N_rural * mean(pop_rural$income)) / N_total, "\n")
+cat("Stratified Mean Estimate:", coef(est_mean_st), " (SE:", SE(est_mean_st), ")\n")
+```
+
+## Python
+```{python}
+import numpy as np
+import pandas as pd
+
+np.random.seed(123)
+N_urban = 700
+N_rural = 300
+N_total = N_urban + N_rural
+
+# Simulate Population
+urban_pop = np.random.normal(loc=60000, scale=15000, size=N_urban)
+rural_pop = np.random.normal(loc=40000, scale=5000, size=N_rural)
+
+# Sample allocation
+n_urban = 70
+n_rural = 30
+
+# Draw sample
+urban_sample = np.random.choice(urban_pop, size=n_urban, replace=False)
+rural_sample = np.random.choice(rural_pop, size=n_rural, replace=False)
+
+# Strata weights
+W_u = N_urban / N_total
+W_r = N_rural / N_total
+
+# Estimate Stratified Mean
+y_bar_u = np.mean(urban_sample)
+y_bar_r = np.mean(rural_sample)
+y_bar_st = W_u * y_bar_u + W_r * y_bar_r
+
+# Estimate Strata Variances
+s2_u = np.var(urban_sample, ddof=1)
+s2_r = np.var(rural_sample, ddof=1)
+
+# FPC terms
+fpc_u = 1.0 - (n_urban / N_urban)
+fpc_r = 1.0 - (n_rural / N_rural)
+
+# Estimate Stratified Variance
+var_st = (W_u**2) * fpc_u * (s2_u / n_urban) + (W_r**2) * fpc_r * (s2_r / n_rural)
+se_st = np.sqrt(var_st)
+
+true_mean = (N_urban * np.mean(urban_pop) + N_rural * np.mean(rural_pop)) / N_total
+
+print(f"True Population Mean: {true_mean:.4f}")
+print(f"Stratified Mean Estimate: {y_bar_st:.4f} (SE: {se_st:.4f})")
+```
+:::
+
+## References
+
+- Cochran, W. G. (1977). *Sampling Techniques* (3rd ed.). John Wiley & Sons.
+- Scheaffer, R. L., Mendenhall, W., Ott, R. L., & Gerow, K. G. (2012). *Elementary Survey Sampling* (7th ed.). Cengage Learning.
+- Latpate, R., Kshirsagar, J., Gupta, V. K., & Chandra, G. (2020). *Advanced Sampling Methods*. Springer.
+

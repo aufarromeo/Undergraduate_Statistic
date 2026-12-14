@@ -1,8 +1,173 @@
-# Conditional Statement 
+# Conditional Statements
 
-## If
+Conditional statements form the backbone of decision-making in programming. They allow the code to evaluate whether a specific mathematical or logical condition is true or false, and then execute different blocks of code accordingly. In statistical programming, conditionals are essential for filtering datasets, recoding variables, and creating custom algorithms.
 
-## Else If
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
 
-## Else
+## If, Else If, and Else
+
+The fundamental structure of conditional logic involves three keywords:
+1. `If`: Evaluates a primary condition. If True, its block runs.
+2. `Else If` (or `elif`): Evaluates secondary conditions if the primary condition is False.
+3. `Else`: Executes a block of code if all preceding conditions are False.
+
+### Logical Operators
+
+To construct conditions, we use logical operators:
+- **Equality**: `==`
+- **Inequality**: `!=`
+- **Greater/Less than**: `>`, `<`, `>=`, `<=`
+- **Logical AND**: `&` (R), `and` (Python)
+- **Logical OR**: `|` (R), `or` (Python)
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, conditional statements use `if`, `else if`, and `else`. The condition must be placed inside parentheses `()`, and the code block is enclosed in curly braces `{}`.
+
+```{r}
+x <- 10
+
+if (x > 0) {
+  print("x is a positive number")
+} else if (x < 0) {
+  print("x is a negative number")
+} else {
+  print("x is exactly zero")
+}
+```
+
+## Python
+
+In Python, the syntax uses `if`, `elif`, and `else`. The condition is followed by a colon `:`, and the code block is indicated by **indentation** (usually 4 spaces).
+
+```{python}
+x = 10
+
+if x > 0:
+    print("x is a positive number")
+elif x < 0:
+    print("x is a negative number")
+else:
+    print("x is exactly zero")
+```
+:::
+
+## Vectorized Conditionals
+
+In data science, we rarely evaluate single variables. More often, we apply conditional logic to entire columns of a dataset. Vectorized conditionals allow us to evaluate conditions element-wise across a vector or array, which is computationally faster and cleaner.
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, the `ifelse()` function is built into base R and is heavily used. In the `dplyr` package, the `if_else()` and `case_when()` functions provide safer and more powerful alternatives for vectorized conditionals.
+
+```{r}
+library(dplyr)
+
+# A vector of test scores
+scores <- c(45, 85, 92, 60, 77)
+
+# Using base R ifelse
+pass_fail <- ifelse(scores >= 60, "Pass", "Fail")
+print(pass_fail)
+
+# Using dplyr case_when for multiple conditions
+grades <- case_when(
+  scores >= 90 ~ "A",
+  scores >= 80 ~ "B",
+  scores >= 70 ~ "C",
+  TRUE ~ "F"  # Equivalent to 'else'
+)
+print(grades)
+```
+
+## Python
+
+In Python, we use the `numpy` library's `where()` function or `select()` function for vectorized conditional logic on arrays and Pandas DataFrames.
+
+```{python}
+import numpy as np
+
+# An array of test scores
+scores_py = np.array([45, 85, 92, 60, 77])
+
+# Using numpy where for binary conditions
+pass_fail_py = np.where(scores_py >= 60, 'Pass', 'Fail')
+print(pass_fail_py)
+
+# Using numpy select for multiple conditions
+conditions = [
+    scores_py >= 90,
+    scores_py >= 80,
+    scores_py >= 70
+]
+choices = ['A', 'B', 'C']
+grades_py = np.select(conditions, choices, default='F')
+print(grades_py)
+```
+:::
+
+## Boolean Logic and Truth Tables
+
+In statistical conditions, complex decisions require combinations of multiple logical assertions. Let $P$ and $Q$ be two logical statements (which can be True ($T$) or False ($F$)):
+- **Conjunction (AND)**: $P \land Q$ is True only if both $P$ and $Q$ are True.
+- **Disjunction (OR)**: $P \lor Q$ is True if at least one of $P$ or $Q$ is True.
+- **Negation (NOT)**: $\neg P$ is True if $P$ is False.
+
+| $P$ | $Q$ | $P \land Q$ (AND) | $P \lor Q$ (OR) | $\neg P$ (NOT) |
+|:---:|:---:|:-----------------:|:---------------:|:--------------:|
+| $T$ | $T$ |        $T$        |       $T$       |      $F$       |
+| $T$ | $F$ |        $F$        |       $T$       |      $F$       |
+| $F$ | $T$ |        $F$        |       $T$       |      $T$       |
+| $F$ | $F$ |        $F$        |       $F$       |      $T$       |
+
+### Nested Conditional Logic
+
+Nested conditionals allow checking subordinate conditions only after a parent condition has been evaluated.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+age <- 20
+has_license <- TRUE
+
+if (age >= 18) {
+  if (has_license) {
+    print("Eligible to drive")
+  } else {
+    print("Underage or missing license")
+  }
+} else {
+  print("Underage to drive")
+}
+```
+
+## Python
+
+```{python}
+age = 20
+has_license = True
+
+if age >= 18:
+    if has_license:
+        print("Eligible to drive")
+    else:
+        print("Underage or missing license")
+else:
+    print("Underage to drive")
+```
+:::
+
+## References
+
+- R Core Team. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. URL: https://www.R-project.org/.
+- Van Rossum, G., & Drake, F. L. *Python 3 Reference Manual*. Python Software Foundation. URL: https://docs.python.org/3/.
 

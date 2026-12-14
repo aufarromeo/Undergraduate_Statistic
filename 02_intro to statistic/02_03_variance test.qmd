@@ -1,3 +1,7 @@
+# Variance Test (Hypothesis Testing for Variances)
+
+Testing the variance of a population is essential for validating statistical model assumptions (e.g., homoscedasticity in linear regression or ANOVA). This chapter details the mathematical derivations, manual calculations, and implementations of variance tests.
+
 ```{r}
 #| echo: false
 #| warning: false
@@ -7,55 +11,163 @@ library(tidyverse)
 reticulate::use_condaenv('andat')
 ```
 
-::: {.panel-tabset group = "language"}
+## Mathematical Derivations
 
-#### R
+### 1. One-Sample Variance Test (Chi-Square Test)
+
+Let $X_1, X_2, \ldots, X_n \sim N(\mu, \sigma^2)$ be an iid sample from a normal distribution with unknown mean $\mu$ and unknown variance $\sigma^2$. We test:
+$$H_0: \sigma^2 = \sigma_0^2 \quad \text{vs} \quad H_1: \sigma^2 \neq \sigma_0^2$$
+
+By Cochran's theorem, the sample variance $s^2 = \frac{1}{n-1}\sum (X_i - \bar{X})^2$ satisfies:
+$$\frac{(n-1)s^2}{\sigma^2} \sim \chi^2_{n-1}$$
+Under the null hypothesis $H_0$, we substitute $\sigma^2 = \sigma_0^2$ to obtain the test statistic:
+$$\chi^2_0 = \frac{(n-1)s^2}{\sigma_0^2} \sim \chi^2_{n-1}$$
+
+---
+
+### 2. Two-Sample Variance Test (F-Test)
+
+Let $X_1, \ldots, X_{n_1} \sim N(\mu_1, \sigma_1^2)$ and $Y_1, \ldots, Y_{n_2} \sim N(\mu_2, \sigma_2^2)$ be independent normal samples. We test:
+$$H_0: \sigma_1^2 = \sigma_2^2 \quad \text{vs} \quad H_1: \sigma_1^2 \neq \sigma_2^2$$
+
+By definition, an $F$-distributed variable is the ratio of two independent Chi-Square variables, each divided by its degrees of freedom:
+$$F = \frac{\chi^2_{k_1} / k_1}{\chi^2_{k_2} / k_2}$$
+Since $\frac{(n_1-1)s_1^2}{\sigma_1^2} \sim \chi^2_{n_1-1}$ and $\frac{(n_2-1)s_2^2}{\sigma_2^2} \sim \chi^2_{n_2-1}$ are independent:
+$$F = \frac{\frac{(n_1-1)s_1^2}{\sigma_1^2} \Big/ (n_1-1)}{\frac{(n_2-1)s_2^2}{\sigma_2^2} \Big/ (n_2-1)} = \frac{s_1^2 / \sigma_1^2}{s_2^2 / \sigma_2^2}$$
+Under the null hypothesis $H_0$, $\sigma_1^2 = \sigma_2^2$, simplifying the statistic to:
+$$F_0 = \frac{s_1^2}{s_2^2} \sim F_{n_1-1, n_2-1}$$
+
+---
+
+### 3. Bartlett's Test (Homogeneity of Variances)
+
+Bartlett's test is used to test if $k$ populations have equal variances. It is highly sensitive to departures from normality.
+$$H_0: \sigma_1^2 = \sigma_2^2 = \dots = \sigma_k^2 \quad \text{vs} \quad H_1: \text{at least one variance is different}$$
+The test statistic is:
+$$\chi^2 = \frac{(N-k)\ln(s_p^2) - \sum_{i=1}^k (n_i-1)\ln(s_i^2)}{C}$$
+where:
+*   $N = \sum_{i=1}^k n_i$ is the total sample size.
+*   $s_i^2$ is the sample variance of group $i$.
+*   $s_p^2$ is the pooled variance: $s_p^2 = \frac{1}{N-k}\sum_{i=1}^k (n_i-1)s_i^2$.
+*   $C$ is a correction factor: $C = 1 + \frac{1}{3(k-1)}\left(\sum_{i=1}^k \frac{1}{n_i-1} - \frac{1}{N-k}\right)$.
+
+Under $H_0$, the statistic is asymptotically distributed as $\chi^2_{k-1}$.
+
+---
+
+### 4. Levene's Test (Robust Homogeneity of Variances)
+
+Levene's test is robust to non-normality. It replaces the original observations $Y_{ij}$ with absolute deviations:
+$$Z_{ij} = |Y_{ij} - \bar{Y}_{i\cdot}|$$
+where $\bar{Y}_{i\cdot}$ is the mean of group $i$. In the Brown-Forsythe version, the group median $\tilde{Y}_{i\cdot}$ is used instead of the mean to provide even greater robustness:
+$$Z_{ij} = |Y_{ij} - \tilde{Y}_{i\cdot}|$$
+
+The test statistic $W$ is the standard ANOVA F-statistic computed on $Z_{ij}$:
+$$W = \frac{N-k}{k-1} \frac{\sum_{i=1}^k n_i (\bar{Z}_{i\cdot} - \bar{Z}_{\cdot\cdot})^2}{\sum_{i=1}^k \sum_{j=1}^{n_i} (Z_{ij} - \bar{Z}_{i\cdot})^2}$$
+where $\bar{Z}_{i\cdot}$ is the mean of $Z_{ij}$ for group $i$, and $\bar{Z}_{\cdot\cdot}$ is the grand mean of all $Z_{ij}$. Under $H_0$, $W \sim F_{k-1, N-k}$.
+
+---
+
+## Step-by-Step Manual Calculations
+
+Let's test the equality of variances for Group 1 ($x_1 = \{1, 3, 5\}$, $n_1=3$) and Group 2 ($x_2 = \{4, 6, 8\}$, $n_2=3$) ($k=2$, $N=6$).
+*   **Group Means**: $\bar{x}_1 = 3.0$, $\bar{x}_2 = 6.0$.
+*   **Group Variances**:
+    *   $s_1^2 = \frac{(1-3)^2 + (3-3)^2 + (5-3)^2}{3-1} = \frac{4 + 0 + 4}{2} = 4.0$.
+    *   $s_2^2 = \frac{(4-6)^2 + (6-6)^2 + (8-6)^2}{3-1} = \frac{4 + 0 + 4}{2} = 4.0$.
+
+### 1. F-Test
+$$F_0 = \frac{s_1^2}{s_2^2} = \frac{4.0}{4.0} = 1.0$$
+Degrees of freedom: $\text{df}_1 = 2$, $\text{df}_2 = 2$.
+
+### 2. Bartlett's Test
+*   **Pooled Variance**:
+    $$s_p^2 = \frac{(3-1)(4.0) + (3-1)(4.0)}{6-2} = \frac{8 + 8}{4} = 4.0$$
+*   **Numerator**:
+    $$(6-2)\ln(4.0) - \left((3-1)\ln(4.0) + (3-1)\ln(4.0)\right) = 4\ln(4.0) - 4\ln(4.0) = 0.0$$
+*   **Bartlett Statistic**: $\chi^2 = 0.0$.
+
+### 3. Levene's Test (Mean-Based)
+*   **Absolute Deviations $Z_{ij} = |Y_{ij} - \bar{Y}_{i\cdot}|$**:
+    *   Group 1: $Z_{1j} = \{|1-3|, |3-3|, |5-3|\} = \{2, 0, 2\}$.
+    *   Group 2: $Z_{2j} = \{|4-6|, |6-6|, |8-6|\} = \{2, 0, 2\}$.
+*   **Group Means of $Z$**: $\bar{Z}_{1\cdot} = \frac{2+0+2}{3} = 1.3333$, $\bar{Z}_{2\cdot} = 1.3333$.
+*   **Grand Mean of $Z$**: $\bar{Z}_{\cdot\cdot} = \frac{4/3 + 4/3}{2} = 1.3333$.
+*   **Sum of Squares Between ($\text{SSB}_Z$)**:
+    $$\text{SSB}_Z = 3(1.3333 - 1.3333)^2 + 3(1.3333 - 1.3333)^2 = 0.0$$
+*   **Sum of Squares Within ($\text{SSW}_Z$)**:
+    $$\text{SSW}_Z = 2 \times \left[(2 - 1.3333)^2 + (0 - 1.3333)^2 + (2 - 1.3333)^2\right] = 2 \times \left[0.4444 + 1.7778 + 0.4444\right] = 5.3333$$
+*   **Levene Statistic**:
+    $$W = \frac{6-2}{2-1} \frac{0.0}{5.3333} = 0.0$$
+
+---
+
+## Code Implementation
+
+::: {.panel-tabset group="language"}
+## R
+
+In R, Bartlett's test is available in base R as `bartlett.test()`. Levene's test can be loaded from the `car` package or implemented manually to avoid library issues.
+
 ```{r}
-df1 = c(1,1,1,1,3,3,3,3)
-df2 = c(4,4,4,4,6,6,6,6)
+# Data Setup
+x1 <- c(1, 3, 5)
+x2 <- c(4, 6, 8)
+scores <- c(x1, x2)
+groups <- factor(rep(c("G1", "G2"), each = 3))
+
+# 1. Standard F-Test
+f_res <- var.test(x1, x2)
+cat("F-Test statistic:", f_res$statistic, "p-value:", f_res$p.value, "\n")
+
+# 2. Bartlett's Test
+bartlett_res <- bartlett.test(scores ~ groups)
+cat("Bartlett's statistic:", bartlett_res$statistic, "p-value:", bartlett_res$p.value, "\n")
+
+# 3. Levene's Test (Manual Implementation for robustness)
+levene_manual <- function(y, group) {
+  g_means <- tapply(y, group, mean)
+  z <- abs(y - g_means[group])
+  anova_res <- aov(z ~ group)
+  return(summary(anova_res))
+}
+print(levene_manual(scores, groups))
 ```
 
+## Python
 
-#### Python
+In Python, Bartlett's and Levene's tests are provided by `scipy.stats`.
+
 ```{python}
+import numpy as np
 from scipy import stats
-df1 = [1,1,1,1,3,3,3,3]
-df2 = [4,4,4,4,6,6,6,6]
-```
 
-:::
+x1 = np.array([1, 3, 5])
+x2 = np.array([4, 6, 8])
 
+# 1. F-Test (Manual)
+var1 = np.var(x1, ddof=1)
+var2 = np.var(x2, ddof=1)
+f_stat = var1 / var2
+p_val_f = 2 * (1 - stats.f.cdf(f_stat, len(x1)-1, len(x2)-1))
+print(f"F-Test Statistic: {f_stat:.4f}, p-value: {p_val_f:.4f}")
 
-one sample variance
-::: {.panel-tabset group = "language"}
+# 2. Bartlett's Test
+bartlett_stat, bartlett_p = stats.bartlett(x1, x2)
+print(f"Bartlett's Statistic: {bartlett_stat:.4f}, p-value: {bartlett_p:.4f}")
 
-#### R
-```{r}
-library("EnvStats")
-test = varTest(df1,sigma.squared=2)
-print(test)
-```
+# 3. Levene's Test (Mean-based)
+levene_mean_stat, levene_mean_p = stats.levene(x1, x2, center='mean')
+print(f"Levene's (Mean) Statistic: {levene_mean_stat:.4f}, p-value: {levene_mean_p:.4f}")
 
-
-#### Python
-```{python}
-df1 = [1,1,1,1,3,3,3,3]
-df2 = [4,4,4,4,6,6,6,6]
-```
-:::
-
-two sample variance
-::: {.panel-tabset group = "language"}
-
-#### R
-```{r}
-test = var.test(df1,df2)
-print(test)
-```
-
-
-#### Python
-```{python}
-
+# 4. Levene's Test (Median-based / Brown-Forsythe)
+levene_med_stat, levene_med_p = stats.levene(x1, x2, center='median')
+print(f"Brown-Forsythe Statistic: {levene_med_stat:.4f}, p-value: {levene_med_p:.4f}")
 ```
 :::
+
+## References
+
+- Wasserman, L. *All of Statistics: A Concise Course in Statistical Inference*. Springer. (Chapter 10: Hypothesis Testing).
+- Snedecor, G. W., & Cochran, W. G. *Statistical Methods (Eighth Edition)*. Iowa State University Press.
+- Levene, H. *Robust Tests for Equality of Variances*. In Contributions to Probability and Statistics: Essays in Honor of Harold Hotelling. Stanford University Press.

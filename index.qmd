@@ -1,11 +1,14 @@
----
-output: html_document
-editor_options: 
-  chunk_output_type: inline
----
-
 # Welcome {.unnumbered}
 
-Welcome to R Book for Undergraduate Statistic, this book contains code and study material for undergraduate students who major in statistics. I created this book to aid the student in their study. Based on my experience, undergraduate students tend to have a hard time coding and applying statistics, so I hope this book will ease the burden of students that are learning statistics.
+Welcome to the **R and Python Coding Handbook for Statistics, Econometrics, and Machine Learning**.
 
-In this book you will find material and code for undergraduate statistic class in. This book is based of the Institute Technology Sepuluh Nopember Curriculum and my Experience studying there. You will learn how to use r for statistical analysis for many difference class.
+Originally inspired by the undergraduate and graduate curriculum at the Department of Statistics, **Institut Teknologi Sepuluh Nopember (ITS)**, this handbook has evolved into a comprehensive, 5-part, 35-chapter reference bridging foundational mathematical statistics, specialized statistical domains, machine learning, deep learning, and advanced Bayesian and spatio-temporal modeling.
+
+Many practitioners learn either the underlying mathematical theory in isolation or copy-paste software recipes without understanding *why* an estimator works, how assumptions fail, or how R and Python translate identical equations into working code. Every chapter in this book is designed to close that gap through four pillars:
+
+1. **Math-First Foundations:** Intuitive explanations paired with rigorous derivations, proofs, and clear LaTeX formulations before any code appears.
+2. **Step-by-Step Manual Calculations:** Worked numerical examples computed explicitly by hand so you can verify and internalize every formula.
+3. **Synchronized Dual-Language Implementations:** Side-by-side **R** (using modern base pipes `|>`) and **Python** tabsets solving the exact same problem or simulation for direct comparison.
+4. **Grounded Textbook References:** Each subchapter concludes with verified references drawn from canonical textbooks in statistics, econometrics, machine learning, and applied mathematics.
+
+Whether you are an undergraduate statistics student working through coursework, a graduate researcher brushing up on causal inference or Bayesian nonparametrics, or a data scientist migrating workflows between R and Python, this handbook is built to serve as your unified study and reference companion.

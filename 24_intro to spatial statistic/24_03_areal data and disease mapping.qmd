@@ -1,0 +1,186 @@
+# Areal Data and Disease Mapping
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematics
+
+Areal (or lattice) data consists of observations associated with discrete geographic zones $A_1, \dots, A_n$ (e.g., counties, zip codes, or grid squares). Unlike point patterns, areal data is characterized by fixed boundaries, where the primary objective is to analyze spatial dependence or smooth localized rates (such as disease incidence) by sharing statistical strength across adjacent zones.
+
+### Spatial Weight Matrix ($W$) and Contiguity
+
+To formalize spatial relationships, we construct a spatial weights matrix $\mathbf{W} \in \mathbb{R}^{n \times n}$, where $w_{ij}$ quantifies the spatial connection between area $i$ and area $j$, setting $w_{ii} = 0$.
+
+Two standard neighborhood definitions for geographic boundaries are:
+
+1. **Rook Contiguity:** Areas $i$ and $j$ are neighbors ($w_{ij} = 1$) if they share a common linear boundary of positive length.
+2. **Queen Contiguity:** Areas $i$ and $j$ are neighbors if they share either a common linear boundary or a single point vertex.
+
+#### Row-Standardized Weights
+
+To convert spatial sums into spatial averages, we row-standardize the weights matrix: $$
+w^*_{ij} = \frac{w_{ij}}{\sum_{k=1}^n w_{ik}}
+$$ This ensures that $\sum_{j=1}^n w^*_{ij} = 1$ for all rows $i$.
+
+------------------------------------------------------------------------
+
+### Global Spatial Autocorrelation
+
+#### 1. Moran's $I$
+
+Moran's $I$ is a product-moment coefficient that measures the linear association between a variable $y$ and its spatial lag (the weighted average of neighboring values): $$
+I = \frac{n}{S_0} \frac{\sum_{i=1}^n \sum_{j=1}^n w_{ij}(y_i - \bar{y})(y_j - \bar{y})}{\sum_{i=1}^n (y_i - \bar{y})^2}
+$$ where $S_0 = \sum_{i=1}^n \sum_{j=1}^n w_{ij}$ is the sum of all weights, and $\bar{y}$ is the sample mean. - The expected value under the null hypothesis of no spatial autocorrelation is $\mathbb{E}[I] = -\frac{1}{n - 1}$. - $I > \mathbb{E}[I]$ indicates **positive spatial autocorrelation** (clustering of similar values). - $I < \mathbb{E}[I]$ indicates **negative spatial autocorrelation** (adjacent cells have highly dissimilar values, e.g., checkerboard).
+
+#### 2. Geary's $C$
+
+While Moran's $I$ relies on products of deviations from the global mean, Geary's $C$ relies on local squared differences between neighboring pairs: $$
+C = \frac{(n-1)}{2 S_0} \frac{\sum_{i=1}^n \sum_{j=1}^n w_{ij}(y_i - y_j)^2}{\sum_{i=1}^n (y_i - \bar{y})^2}
+$$ - The expected value under the null hypothesis is $\mathbb{E}[C] = 1$. - $C < 1$ indicates **positive spatial autocorrelation** (neighbors are similar). - $C > 1$ indicates **negative spatial autocorrelation** (neighbors are dissimilar).
+
+------------------------------------------------------------------------
+
+### CAR and SAR Models
+
+#### 1. Conditional Autoregressive (CAR) Models
+
+The CAR model specifies spatial dependence conditionally. Let $\mathbf{y} = [y_1, \dots, y_n]^T$ be a Gaussian random vector. The conditional distribution of $y_i$ given all other values $y_{-i}$ is: $$
+y_i \mid y_{-i} \sim \mathcal{N}\left( \mu_i + \rho \sum_{j=1}^n w^*_{ij} (y_j - \mu_j), \tau_i^2 \right)
+$$ where $\tau_i^2 = \sigma^2 / D_{ii}$, and $D = \text{diag}(\sum_j w_{1j}, \dots, \sum_j w_{nj})$ is the diagonal degree matrix. The implied joint distribution is: $$
+\mathbf{y} \sim \mathcal{N}\left(\boldsymbol{\mu}, \sigma^2 (\mathbf{D} - \rho \mathbf{W})^{-1}\right)
+$$ where symmetry of the covariance matrix requires $w_{ij} D_{ii} = w_{ji} D_{jj}$.
+
+#### 2. Simultaneous Autoregressive (SAR) Models
+
+SAR models specify spatial dependency simultaneously using an equation system: $$
+\mathbf{y} = \boldsymbol{\mu} + \rho \mathbf{W}^* (\mathbf{y} - \boldsymbol{\mu}) + \boldsymbol{\epsilon}, \quad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2 \mathbf{I})
+$$ Solving for $\mathbf{y}$ yields: $$
+\mathbf{y} - \boldsymbol{\mu} = (\mathbf{I} - \rho \mathbf{W}^*)^{-1} \boldsymbol{\epsilon}
+$$ The joint distribution is: $$
+\mathbf{y} \sim \mathcal{N}\left(\boldsymbol{\mu}, \sigma^2 \left[(\mathbf{I} - \rho \mathbf{W}^*)(\mathbf{I} - \rho \mathbf{W}^*)^T\right]^{-1}\right)
+$$
+
+------------------------------------------------------------------------
+
+### Step-by-Step Manual Calculation of Moran's $I$ and Geary's $C$
+
+Let's calculate Moran's $I$ and Geary's $C$ manually for three regions in a line ($n = 3$):
+
+- **Observations:** $y_1 = 3, y_2 = 5, y_3 = 4$.
+- **Mean (**$\bar{y}$): $\bar{y} = \frac{3+5+4}{3} = 4$.
+- **Deviations (**$y_i - \bar{y}$): $y_1 - \bar{y} = -1$, $y_2 - \bar{y} = 1$, $y_3 - \bar{y} = 0$.
+- **Sum of squared deviations:** $\sum_{i=1}^3 (y_i - \bar{y})^2 = (-1)^2 + 1^2 + 0^2 = 2$.
+
+The adjacency matrix $\mathbf{W}$ ( Rook contiguity, $w_{ii} = 0$) is: $$
+\mathbf{W} = \begin{bmatrix}
+0 & 1 & 0 \\
+1 & 0 & 1 \\
+0 & 1 & 0
+\end{bmatrix}
+$$ The sum of all spatial weights is $S_0 = w_{12} + w_{21} + w_{23} + w_{32} = 1 + 1 + 1 + 1 = 4$.
+
+#### 1. Moran's $I$ Calculation
+
+Numerator: $$
+\text{Num}_I = \sum_{i=1}^3 \sum_{j=1}^3 w_{ij} (y_i - \bar{y})(y_j - \bar{y}) = w_{12}(y_1-\bar{y})(y_2-\bar{y}) + w_{21}(y_2-\bar{y})(y_1-\bar{y}) + w_{23}(y_2-\bar{y})(y_3-\bar{y}) + w_{32}(y_3-\bar{y})(y_2-\bar{y})
+$$ $$
+\text{Num}_I = 1 \cdot (-1) \cdot 1 + 1 \cdot 1 \cdot (-1) + 1 \cdot 1 \cdot 0 + 1 \cdot 0 \cdot 1 = -1 - 1 + 0 + 0 = -2
+$$ Moran's $I$: $$
+I = \frac{n}{S_0} \cdot \frac{\text{Num}_I}{\sum (y_i - \bar{y})^2} = \frac{3}{4} \cdot \frac{-2}{2} = -0.75
+$$ The expected value is $\mathbb{E}[I] = -1 / (3-1) = -0.5$. Since $I = -0.75 < -0.5$, we observe negative spatial autocorrelation.
+
+#### 2. Geary's $C$ Calculation
+
+Numerator: $$
+\text{Num}_C = \sum_{i=1}^3 \sum_{j=1}^3 w_{ij} (y_i - y_j)^2 = w_{12}(y_1-y_2)^2 + w_{21}(y_2-y_1)^2 + w_{23}(y_2-y_3)^2 + w_{32}(y_3-y_2)^2
+$$ $$
+\text{Num}_C = 1 \cdot (3 - 5)^2 + 1 \cdot (5 - 3)^2 + 1 \cdot (5 - 4)^2 + 1 \cdot (4 - 5)^2 = 4 + 4 + 1 + 1 = 10
+$$ Geary's $C$: $$
+C = \frac{(n-1)}{2 S_0} \cdot \frac{\text{Num}_C}{\sum (y_i - \bar{y})^2} = \frac{2}{2 \cdot 4} \cdot \frac{10}{2} = \frac{1}{4} \cdot 5 = 1.25
+$$ Since $C = 1.25 > 1.0$, this confirms negative spatial autocorrelation (neighboring regions are more dissimilar than average).
+
+------------------------------------------------------------------------
+
+## Implementation
+
+Below is the simulation of a spatial process, calculation of Moran's $I$, and SAR/CAR model fitting in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(spdep)
+library(spatialreg)
+
+# Simulate 100 areas (10x10 grid)
+set.seed(123)
+n <- 100
+coords <- expand.grid(1:10, 1:10)
+nb <- dnearneigh(as.matrix(coords), 0, 1.5) # Rook-like contiguity
+listw <- nb2listw(nb, style = "W")
+
+# Simulate a SAR process: Y = 0.6 * W * Y + eps
+eps <- rnorm(n, mean = 0, sd = 1)
+I_mat <- diag(n)
+W_mat <- listw2mat(listw)
+Y_val <- solve(I_mat - 0.6 * W_mat) %*% eps
+
+# 1. Compute Global Moran's I and Geary's C
+moran_res <- moran.test(Y_val, listw)
+geary_res <- geary.test(Y_val, listw)
+print(moran_res)
+print(geary_res)
+
+# 2. Fit a Simultaneous Autoregressive (SAR) error model
+sar_fit <- spautolm(Y_val ~ 1, listw = listw, family = "SAR")
+summary(sar_fit)
+
+# 3. Fit a Conditional Autoregressive (CAR) model
+car_fit <- spautolm(Y_val ~ 1, listw = listw, family = "CAR")
+summary(car_fit)
+```
+
+## Python
+
+```{python}
+import numpy as np
+import libpysal
+from esda.moran import Moran
+from esda.geary import Geary
+from spreg import ML_Error
+
+np.random.seed(123)
+n = 100
+# 10x10 grid
+coords = np.array([(i, j) for i in range(10) for j in range(10)])
+w = libpysal.weights.DistanceBand(coords, threshold=1.5, binary=True)
+w.transform = 'r'
+
+# Simulate SAR process
+eps = np.random.normal(0, 1, n).reshape(-1, 1)
+I_mat = np.eye(n)
+W_mat = w.full()[0]
+Y_val = np.linalg.inv(I_mat - 0.6 * W_mat).dot(eps)
+
+# 1. Compute Global Moran's I and Geary's C
+mi = Moran(Y_val, w)
+gc = Geary(Y_val, w)
+print(f"Moran's I: {mi.I:.4f} (p-value: {mi.p_sim:.4e})")
+print(f"Geary's C: {gc.C:.4f} (p-value: {gc.p_sim:.4e})")
+
+# 2. Fit SAR error model (Maximum Likelihood Spatial Error)
+X = np.ones((n, 1))
+sar_fit = ML_Error(Y_val, X, w, name_y='Y', name_x=['Intercept'])
+print(sar_fit.summary)
+```
+:::
+
+## References
+
+-   Robert Haining. *Spatial Data Analysis: Theory and Practice*.
+-   Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns: Methodology and Applications with R*.

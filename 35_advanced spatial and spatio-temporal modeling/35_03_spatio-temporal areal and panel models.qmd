@@ -1,0 +1,172 @@
+# Spatio-Temporal Areal and Panel Models
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+Areal (or lattice) data refers to observations aggregated over distinct geographical regions, such as counties, states, or census tracts. When these regions are observed over multiple time periods, we have spatial panel data.
+
+---
+
+## Spatial Panel Models
+
+Let $Y_{it}$ be the observation in region $i$ at time $t$, for $i = 1, \dots, N$ regions and $t = 1, \dots, T$ time periods. Let $\mathbf{W}$ be an $N \times N$ spatial weight matrix representing the neighborhood structure, where $w_{ij} > 0$ if regions $i$ and $j$ are neighbors, and $w_{ii} = 0$. Often, $\mathbf{W}$ is row-standardized so that $\sum_{j} w_{ij} = 1$.
+
+A dynamic spatial panel model with spatial and temporal dependencies is written as:
+$$ Y_{it} = \tau Y_{i,t-1} + \rho \sum_{j=1}^N w_{ij} Y_{jt} + \sum_{k=1}^K X_{it}^{(k)} \beta_k + \mu_i + \gamma_t + \epsilon_{it} $$
+where:
+- $\tau$ is the temporal autoregressive parameter (representing time lag effects).
+- $\rho$ is the spatial autoregressive parameter (representing spatial lag spillover).
+- $\mu_i$ represents spatial fixed effects, and $\gamma_t$ represents temporal fixed effects.
+- $\epsilon_{it}$ is the error term.
+
+In vector form for a single time period $t$, ignoring covariates and fixed effects, this can be written as:
+$$ \mathbf{Y}_t = \tau \mathbf{Y}_{t-1} + \rho \mathbf{W} \mathbf{Y}_t + \boldsymbol{\epsilon}_t $$
+Rearranging to solve for $\mathbf{Y}_t$:
+$$ (\mathbf{I}_N - \rho \mathbf{W}) \mathbf{Y}_t = \tau \mathbf{Y}_{t-1} + \boldsymbol{\epsilon}_t \implies \mathbf{Y}_t = (\mathbf{I}_N - \rho \mathbf{W})^{-1} (\tau \mathbf{Y}_{t-1} + \boldsymbol{\epsilon}_t) $$
+The spatial multiplier matrix $(\mathbf{I}_N - \rho \mathbf{W})^{-1}$ models global spillovers, showing how shocks in one region propagate across the entire connected network.
+
+---
+
+## Dynamic Spatio-Temporal Models (DSTMs)
+
+Dynamic Spatio-Temporal Models (DSTMs) model the spatial process as it evolves over time using a state-space framework.
+
+### 1. State-Space Representation
+Let $\mathbf{y}_t = (y(\mathbf{s}_1, t), \dots, y(\mathbf{s}_N, t))^T$ be the $N \times 1$ observation vector at $N$ spatial locations at time $t$. Let $\mathbf{x}_t$ be a $K \times 1$ latent state vector. The DSTM is formulated as:
+
+1.  **Observation Equation (Measurement Model):**
+    $$ \mathbf{y}_t = \mathbf{A}_t \mathbf{x}_t + \mathbf{v}_t, \quad \mathbf{v}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{R}_t) $$
+    where $\mathbf{A}_t$ is an $N \times K$ design matrix (mapping the latent state to observations, e.g., using spatial basis functions like splines or empirical orthogonal functions), and $\mathbf{R}_t$ is the measurement noise covariance.
+    
+2.  **State Equation (Transition Model):**
+    $$ \mathbf{x}_t = \mathbf{\Phi}_t \mathbf{x}_{t-1} + \mathbf{w}_t, \quad \mathbf{w}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{Q}_t) $$
+    where $\mathbf{\Phi}_t$ is the $K \times K$ transition matrix (describing the physical dynamics, e.g., diffusion or advection), and $\mathbf{Q}_t$ is the state noise covariance.
+
+### 2. Kalman Filter Estimation
+For known parameters, the latent states are estimated recursively via the Kalman Filter:
+
+*   **Prediction Step:**
+    $$ \mathbf{x}_t^{t-1} = \mathbf{\Phi}_t \mathbf{x}_{t-1}^{t-1} $$
+    $$ \mathbf{P}_t^{t-1} = \mathbf{\Phi}_t \mathbf{P}_{t-1}^{t-1} \mathbf{\Phi}_t^T + \mathbf{Q}_t $$
+*   **Update Step:**
+    $$ \mathbf{K}_t = \mathbf{P}_t^{t-1} \mathbf{A}_t^T (\mathbf{A}_t \mathbf{P}_t^{t-1} \mathbf{A}_t^T + \mathbf{R}_t)^{-1} $$
+    $$ \mathbf{x}_t^t = \mathbf{x}_t^{t-1} + \mathbf{K}_t (\mathbf{y}_t - \mathbf{A}_t \mathbf{x}_t^{t-1}) $$
+    $$ \mathbf{P}_t^t = (\mathbf{I}_K - \mathbf{K}_t \mathbf{A}_t) \mathbf{P}_t^{t-1} $$
+
+---
+
+## Step-by-Step DSTM Kalman Filter Calculation
+
+Suppose we have $N = 2$ spatial locations. The state vector is the true spatial field $\mathbf{x}_t = (x_1, x_2)^T$. The transition is governed by a spatial weight matrix $\mathbf{W} = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix}$ with spatial autoregressive parameter $\rho = 0.5$:
+$$ \mathbf{\Phi} = \rho \mathbf{W} = \begin{pmatrix} 0 & 0.5 \\ 0.5 & 0 \end{pmatrix} $$
+We observe both locations directly: $\mathbf{A} = \mathbf{I}_2$. The noise covariances are:
+$$ \mathbf{Q} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}, \quad \mathbf{R} = \begin{pmatrix} 0.5 & 0 \\ 0 & 0.5 \end{pmatrix} $$
+
+Suppose at $t-1$, we have:
+$$ \mathbf{x}_{t-1}^{t-1} = \begin{pmatrix} 4.0 \\ 2.0 \end{pmatrix}, \quad \mathbf{P}_{t-1}^{t-1} = \begin{pmatrix} 0.2 & 0 \\ 0 & 0.2 \end{pmatrix} $$
+At time $t$, we observe: $\mathbf{y}_t = (1.2, 3.2)^T$.
+
+1.  **Predict Step:**
+    - Prior state estimate:
+      $$ \mathbf{x}_t^{t-1} = \mathbf{\Phi} \mathbf{x}_{t-1}^{t-1} = \begin{pmatrix} 0 & 0.5 \\ 0.5 & 0 \end{pmatrix} \begin{pmatrix} 4.0 \\ 2.0 \end{pmatrix} = \begin{pmatrix} 1.0 \\ 2.0 \end{pmatrix} $$
+    - Prior covariance:
+      $$ \mathbf{\Phi} \mathbf{P}_{t-1}^{t-1} \mathbf{\Phi}^T = \begin{pmatrix} 0 & 0.5 \\ 0.5 & 0 \end{pmatrix} \begin{pmatrix} 0.2 & 0 \\ 0 & 0.2 \end{pmatrix} \begin{pmatrix} 0 & 0.5 \\ 0.5 & 0 \end{pmatrix} = \begin{pmatrix} 0.05 & 0 \\ 0 & 0.05 \end{pmatrix} $$
+      $$ \mathbf{P}_t^{t-1} = \mathbf{\Phi} \mathbf{P}_{t-1}^{t-1} \mathbf{\Phi}^T + \mathbf{Q} = \begin{pmatrix} 0.05 & 0 \\ 0 & 0.05 \end{pmatrix} + \begin{pmatrix} 1.0 & 0 \\ 0 & 1.0 \end{pmatrix} = \begin{pmatrix} 1.05 & 0 \\ 0 & 1.05 \end{pmatrix} $$
+
+2.  **Update Step:**
+    - Innovation variance:
+      $$ \mathbf{\Sigma}_t = \mathbf{P}_t^{t-1} + \mathbf{R} = \begin{pmatrix} 1.05 & 0 \\ 0 & 1.05 \end{pmatrix} + \begin{pmatrix} 0.5 & 0 \\ 0 & 0.5 \end{pmatrix} = \begin{pmatrix} 1.55 & 0 \\ 0 & 1.55 \end{pmatrix} $$
+    - Kalman Gain:
+      $$ \mathbf{K}_t = \mathbf{P}_t^{t-1} \mathbf{\Sigma}_t^{-1} = \begin{pmatrix} 1.05 & 0 \\ 0 & 1.05 \end{pmatrix} \begin{pmatrix} 1/1.55 & 0 \\ 0 & 1/1.55 \end{pmatrix} \approx \begin{pmatrix} 0.6774 & 0 \\ 0 & 0.6774 \end{pmatrix} $$
+    - Updated State Estimate $\mathbf{x}_t^t$:
+      $$ \mathbf{x}_t^t = \begin{pmatrix} 1.0 \\ 2.0 \end{pmatrix} + \begin{pmatrix} 0.6774 & 0 \\ 0 & 0.6774 \end{pmatrix} \left( \begin{pmatrix} 1.2 \\ 3.2 \end{pmatrix} - \begin{pmatrix} 1.0 \\ 2.0 \end{pmatrix} \right) = \begin{pmatrix} 1.1355 \\ 2.8129 \end{pmatrix} $$
+    - Updated Covariance $\mathbf{P}_t^t$:
+      $$ \mathbf{P}_t^t = (\mathbf{I}_2 - \mathbf{K}_t) \mathbf{P}_t^{t-1} = \begin{pmatrix} 0.3226 & 0 \\ 0 & 0.3226 \end{pmatrix} \begin{pmatrix} 1.05 & 0 \\ 0 & 1.05 \end{pmatrix} \approx \begin{pmatrix} 0.3387 & 0 \\ 0 & 0.3387 \end{pmatrix} $$
+
+---
+
+## Practical Implementation
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Define parameters
+Phi <- matrix(c(0, 0.5, 0.5, 0), nrow = 2, byrow = TRUE)
+Q <- diag(1.0, 2)
+R <- diag(0.5, 2)
+A <- diag(1.0, 2)
+
+# Prior state and covariance from t-1
+x_last <- c(4.0, 2.0)
+P_last <- diag(0.2, 2)
+
+# Observation at time t
+y_t <- c(1.2, 3.2)
+
+# 1. Predict Step
+x_pred <- Phi %*% x_last
+P_pred <- Phi %*% P_last %*% t(Phi) + Q
+
+# 2. Update Step
+Sigma_t <- A %*% P_pred %*% t(A) + R
+K_t <- P_pred %*% t(A) %*% solve(Sigma_t)
+x_update <- x_pred + K_t %*% (y_t - A %*% x_pred)
+P_update <- (diag(1.0, 2) - K_t %*% A) %*% P_pred
+
+cat("Predicted State:\n")
+print(as.vector(x_pred))
+cat("Updated State:\n")
+print(as.vector(x_update))
+cat("Updated Covariance:\n")
+print(P_update)
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Define parameters
+Phi = np.array([[0, 0.5], [0.5, 0]])
+Q = np.eye(2) * 1.0
+R = np.eye(2) * 0.5
+A = np.eye(2)
+
+# Prior state and covariance from t-1
+x_last = np.array([4.0, 2.0])
+P_last = np.eye(2) * 0.2
+
+# Observation at time t
+y_t = np.array([1.2, 3.2])
+
+# 1. Predict Step
+x_pred = Phi @ x_last
+P_pred = Phi @ P_last @ Phi.T + Q
+
+# 2. Update Step
+Sigma_t = A @ P_pred @ A.T + R
+K_t = P_pred @ A.T @ np.linalg.inv(Sigma_t)
+x_update = x_pred + K_t @ (y_t - A @ x_pred)
+P_update = (np.eye(2) - K_t @ A) @ P_pred
+
+print("Predicted State:")
+print(x_pred)
+print("Updated State:")
+print(x_update)
+print("Updated Covariance:")
+print(P_update)
+```
+:::
+
+## References
+
+- Cressie, N., & Wikle, C. K. (2011). *Statistics for Spatio-Temporal Data*. John Wiley & Sons.
+- Elhorst, J. P. (2014). *Spatial Econometrics: From Cross-Sectional Data to Spatial Panels*. Springer.
+- Wikle, C. K., Zammit-Mangion, A., & Cressie, N. (2019). *Spatio-Temporal Statistics with R*. Chapman and Hall/CRC.
+

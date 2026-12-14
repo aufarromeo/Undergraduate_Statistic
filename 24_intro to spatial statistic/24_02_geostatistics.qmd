@@ -1,0 +1,279 @@
+# Geostatistics
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition and Mathematics
+
+Geostatistics focuses on continuous spatial phenomena $Z(s)$ indexed over a continuous spatial domain $D \subset \mathbb{R}^2$. Given observations $Z(s_1), \dots, Z(s_n)$ at a set of distinct locations $s_i$, the goal is to predict the value $Z(s_0)$ at an unobserved location $s_0 \in D$.
+
+### Spatial Stationarity and the Semivariogram
+
+To make inference possible from a single realization, geostatistical theory relies on stationarity assumptions:
+1. **Weak (Second-Order) Stationarity:**
+   - The mean is constant: $\mathbb{E}[Z(s)] = \mu$ for all $s \in D$.
+   - The covariance between any two points depends only on their spatial separation vector $h = s_1 - s_2$:
+     $$
+     C(h) = \text{Cov}\left(Z(s), Z(s+h)\right) = \mathbb{E}\left[(Z(s) - \mu)(Z(s+h) - \mu)\right]
+     $$
+2. **Intrinsic Stationarity:**
+   - The mean of the differences is zero: $\mathbb{E}[Z(s+h) - Z(s)] = 0$.
+   - The variance of the difference depends only on $h$:
+     $$
+     \text{Var}\left(Z(s+h) - Z(s)\right) = 2\gamma(h)
+     $$
+     where $\gamma(h)$ is the **semivariogram** (often loosely called the variogram):
+     $$
+     \gamma(h) = \frac{1}{2} \mathbb{E}\left[(Z(s+h) - Z(s))^2\right]
+     $$
+
+#### Matheron's Empirical Semivariogram Estimator
+Given observations at locations $s_i$, the empirical semivariogram for a distance bin $h$ is:
+$$
+\hat{\gamma}(h) = \frac{1}{2|N(h)|} \sum_{(i, j) \in N(h)} \left(Z(s_i) - Z(s_j)\right)^2
+$$
+where $N(h) = \{(i, j) : \|s_i - s_j\| \approx h\}$ and $|N(h)|$ is the number of pairs in that bin.
+
+#### Parametric Semivariogram Models
+Empirical semivariograms cannot be directly used in kriging because they do not guarantee positive semi-definiteness of the covariance matrix. We fit parametric models:
+
+1. **Spherical Model:**
+   $$
+   \gamma(h) = \begin{cases}
+   \tau^2 + \sigma^2 \left( \frac{3h}{2R} - \frac{h^3}{2R^3} \right) & \text{if } 0 < h \leq R \\
+   \tau^2 + \sigma^2 & \text{if } h > R \\
+   0 & \text{if } h = 0
+   \end{cases}
+   $$
+   where $\tau^2$ is the **nugget**, $\tau^2 + \sigma^2$ is the **sill**, and $R$ is the **range**.
+
+2. **Exponential Model:**
+   $$
+   \gamma(h) = \tau^2 + \sigma^2 \left( 1 - \exp\left(-\frac{h}{R}\right) \right) \quad \text{for } h > 0
+   $$
+
+3. **Gaussian Model:**
+   $$
+   \gamma(h) = \tau^2 + \sigma^2 \left( 1 - \exp\left(-\frac{h^2}{R^2}\right) \right) \quad \text{for } h > 0
+   $$
+
+---
+
+### Kriging Equations
+
+Kriging is a Best Linear Unbiased Predictor (BLUP). The general predictor at location $s_0$ is:
+$$
+\hat{Z}(s_0) = \sum_{i=1}^n \lambda_i Z(s_i)
+$$
+
+#### 1. Simple Kriging
+Simple Kriging assumes the mean $\mathbb{E}[Z(s)] = \mu$ is known. The predictor is:
+$$
+\hat{Z}_{\text{SK}}(s_0) = \mu + \sum_{i=1}^n \lambda_i \left(Z(s_i) - \mu\right)
+$$
+Minimizing the mean squared prediction error $\mathbb{E}\left[(Z(s_0) - \hat{Z}(s_0))^2\right]$ yields the Simple Kriging system:
+$$
+\mathbf{C} \boldsymbol{\lambda} = \mathbf{c}_0
+$$
+where:
+- $\mathbf{C}$ is the $n \times n$ covariance matrix with entries $C_{ij} = C(s_i - s_j)$.
+- $\mathbf{c}_0$ is the $n \times 1$ covariance vector with entries $C_{i0} = C(s_i - s_0)$.
+- $\boldsymbol{\lambda} = [\lambda_1, \dots, \lambda_n]^T$ are the weights.
+
+The Simple Kriging variance is:
+$$
+\sigma^2_{\text{SK}}(s_0) = C(0) - \boldsymbol{\lambda}^T \mathbf{c}_0
+$$
+
+#### 2. Ordinary Kriging
+Ordinary Kriging assumes the mean $\mu$ is constant but *unknown*. Unbiasedness requires:
+$$
+\mathbb{E}\left[\hat{Z}_{\text{OK}}(s_0)\right] = \mathbb{E}[Z(s_0)] \implies \sum_{i=1}^n \lambda_i = 1
+$$
+Minimizing prediction error variance subject to $\sum \lambda_i = 1$ using Lagrange multiplier $m$:
+$$
+\begin{bmatrix}
+\gamma(s_1, s_1) & \dots & \gamma(s_1, s_n) & 1 \\
+\vdots & \ddots & \vdots & \vdots \\
+\gamma(s_n, s_1) & \dots & \gamma(s_n, s_n) & 1 \\
+1 & \dots & 1 & 0
+\end{bmatrix}
+\begin{bmatrix}
+\lambda_1 \\
+\vdots \\
+\lambda_n \\
+m
+\end{bmatrix} =
+\begin{bmatrix}
+\gamma(s_1, s_0) \\
+\vdots \\
+\gamma(s_n, s_0) \\
+1
+\end{bmatrix}
+$$
+The Ordinary Kriging variance is:
+$$
+\sigma^2_{\text{OK}}(s_0) = \sum_{i=1}^n \lambda_i \gamma(s_i, s_0) + m
+$$
+
+---
+
+### Step-by-Step Manual Calculation of Ordinary Kriging
+
+Suppose we have two sample locations on a 1D transect:
+- $s_1 = 1$, with observed value $Z(s_1) = 12$
+- $s_2 = 3$, with observed value $Z(s_2) = 18$
+
+We want to predict the value $Z(s_0)$ at $s_0 = 2$. Assume the semivariogram model is linear: $\gamma(h) = 2h$.
+
+1. **Calculate the semivariogram values between all points:**
+   - $\gamma(s_1, s_1) = \gamma(0) = 0$
+   - $\gamma(s_2, s_2) = \gamma(0) = 0$
+   - $\gamma(s_1, s_2) = \gamma(|1 - 3|) = \gamma(2) = 2 \cdot 2 = 4$
+   - $\gamma(s_1, s_0) = \gamma(|1 - 2|) = \gamma(1) = 2 \cdot 1 = 2$
+   - $\gamma(s_2, s_0) = \gamma(|3 - 2|) = \gamma(1) = 2 \cdot 1 = 2$
+
+2. **Set up the Ordinary Kriging system matrix equation:**
+   $$
+   \begin{bmatrix}
+   0 & 4 & 1 \\
+   4 & 0 & 1 \\
+   1 & 1 & 0
+   \end{bmatrix}
+   \begin{bmatrix}
+   \lambda_1 \\
+   \lambda_2 \\
+   m
+   \end{bmatrix} =
+   \begin{bmatrix}
+   2 \\
+   2 \\
+   1
+   \end{bmatrix}
+   $$
+
+3. **Solve the linear system of equations:**
+   - Equation 1: $4\lambda_2 + m = 2 \implies m = 2 - 4\lambda_2$
+   - Equation 2: $4\lambda_1 + m = 2$
+   - Equation 3: $\lambda_1 + \lambda_2 = 1 \implies \lambda_2 = 1 - \lambda_1$
+
+   Substitute Equation 3 and Equation 1 into Equation 2:
+   $$
+   4\lambda_1 + (2 - 4(1 - \lambda_1)) = 2 \implies 4\lambda_1 + 2 - 4 + 4\lambda_1 = 2
+   $$
+   $$
+   8\lambda_1 - 2 = 2 \implies 8\lambda_1 = 4 \implies \lambda_1 = 0.5
+   $$
+   Since $\lambda_1 = 0.5$:
+   $$
+   \lambda_2 = 1 - 0.5 = 0.5
+   $$
+   Solve for $m$:
+   $$
+   m = 2 - 4(0.5) = 2 - 2 = 0
+   $$
+
+4. **Compute the Ordinary Kriging prediction $\hat{Z}_{\text{OK}}(s_0)$:**
+   $$
+   \hat{Z}_{\text{OK}}(2) = 0.5 \cdot Z(s_1) + 0.5 \cdot Z(s_2) = 0.5 \cdot 12 + 0.5 \cdot 18 = 6 + 9 = 15
+   $$
+
+5. **Compute the Ordinary Kriging prediction variance $\sigma^2_{\text{OK}}(s_0)$:**
+   $$
+   \sigma^2_{\text{OK}}(2) = \lambda_1 \gamma(s_1, s_0) + \lambda_2 \gamma(s_2, s_0) + m = 0.5 \cdot 2 + 0.5 \cdot 2 + 0 = 2.0
+   $$
+
+---
+
+## Implementation
+
+Below is the implementation of empirical variogram modeling, fitting, and Ordinary Kriging in R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+library(sp)
+library(gstat)
+
+# Set seed for reproducibility
+set.seed(42)
+
+# Generate synthetic spatial coordinates and data
+coords <- cbind(runif(50, 0, 10), runif(50, 0, 10))
+z_val <- 5 + 0.5 * coords[,1] + rnorm(50, mean = 0, sd = 0.5)
+df <- data.frame(X = coords[,1], Y = coords[,2], Z = z_val)
+
+# Convert to SpatialPointsDataFrame
+coordinates(df) <- ~X+Y
+
+# 1. Compute empirical variogram
+ev <- variogram(Z ~ 1, df)
+
+# 2. Fit a Spherical semivariogram model
+v_model <- fit.variogram(ev, model = vgm(psill = 1, model = "Sph", range = 4, nugget = 0.2))
+print(v_model)
+
+# 3. Create a grid for spatial interpolation
+prediction_grid <- expand.grid(X = seq(0, 10, by = 0.5), Y = seq(0, 10, by = 0.5))
+coordinates(prediction_grid) <- ~X+Y
+
+# 4. Perform Ordinary Kriging
+kriging_output <- krige(Z ~ 1, df, prediction_grid, model = v_model)
+
+# Plot kriging predictions
+spplot(kriging_output, "var1.pred", main = "Ordinary Kriging Predictions")
+```
+
+## Python
+
+```{python}
+import numpy as np
+import matplotlib.pyplot as plt
+from pykrige.ok import OrdinaryKriging
+
+# Set seed for reproducibility
+np.random.seed(42)
+
+# Generate synthetic spatial coordinates and data
+x = np.random.uniform(0, 10, 50)
+y = np.random.uniform(0, 10, 50)
+z = 5 + 0.5 * x + np.random.normal(0, 0.5, 50)
+
+# 1. Define Ordinary Kriging with a spherical semivariogram model
+OK = OrdinaryKriging(
+    x, y, z,
+    variogram_model='spherical',
+    verbose=False,
+    enable_plotting=False
+)
+
+# 2. Define interpolation grid
+grid_x = np.arange(0.0, 10.0, 0.5)
+grid_y = np.arange(0.0, 10.0, 0.5)
+
+# 3. Execute Kriging interpolation
+z_pred, z_variance = OK.execute('grid', grid_x, grid_y)
+
+# 4. Plot predictions
+plt.figure(figsize=(8, 6))
+plt.imshow(z_pred, origin='lower', extent=[0, 10, 0, 10], cmap='viridis')
+plt.colorbar(label='Interpolated Z')
+plt.scatter(x, y, c='red', edgecolor='black', s=25, label='Sample Points')
+plt.title("Ordinary Kriging Predictions (Python)")
+plt.xlabel("X Coordinate")
+plt.ylabel("Y Coordinate")
+plt.legend()
+plt.show()
+```
+:::
+
+## References
+
+- Robert Haining. *Spatial Data Analysis: Theory and Practice*.
+- Adrian Baddeley, Ege Rubak, Rolf Turner. *Spatial Point Patterns: Methodology and Applications with R*.

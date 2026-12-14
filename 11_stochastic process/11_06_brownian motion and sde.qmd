@@ -1,0 +1,167 @@
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+#| message: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+# Brownian Motion and Stochastic Differential Equations
+
+**Brownian Motion** (also known as the Wiener process) is a continuous-time stochastic process that serves as the foundation of continuous-time stochastic calculus. Because its paths are continuous but nowhere differentiable, classical calculus is inapplicable, necessitating the introduction of **Ito Calculus**.
+
+---
+
+## Mathematical Foundations of Ito Calculus
+
+Let $(\Omega, \mathcal{F}, P)$ be a probability space with a filtration $\{\mathcal{F}_t, t \ge 0\}$. A standard Brownian motion $W(t)$ is adapted to $\{\mathcal{F}_t\}$ and satisfies:
+1. $W(0) = 0$ almost surely.
+2. Independent increments: $W(t) - W(s)$ is independent of $\mathcal{F}_s$ for all $t > s \ge 0$.
+3. Stationary normal increments: $W(t) - W(s) \sim N(0, t-s)$.
+4. Continuous paths: $t \mapsto W(t)$ is continuous almost surely.
+
+### 1. Ito's Lemma (Univariate)
+Let $X(t)$ be an Ito process satisfying the Stochastic Differential Equation (SDE):
+$$ dX(t) = \mu(t, X(t)) \, dt + \sigma(t, X(t)) \, dW(t) $$
+where $\mu$ is the drift and $\sigma$ is the diffusion coefficient. Let $g(t, x)$ be a twice continuously differentiable function. The stochastic differential of $Y(t) = g(t, X(t))$ is given by:
+$$ dY(t) = \frac{\partial g}{\partial t}(t, X(t)) \, dt + \frac{\partial g}{\partial x}(t, X(t)) \, dX(t) + \frac{1}{2} \frac{\partial^2 g}{\partial x^2}(t, X(t)) \, (dX(t))^2 $$
+where $(dX(t))^2$ is evaluated using the informal multiplication rules:
+- $(dt)^2 = 0$
+- $dt \cdot dW(t) = 0$
+- $(dW(t))^2 = dt$
+
+Substituting $dX(t)$ and simplifying:
+$$ dY(t) = \left( \frac{\partial g}{\partial t} + \mu \frac{\partial g}{\partial x} + \frac{1}{2} \sigma^2 \frac{\partial^2 g}{\partial x^2} \right) dt + \sigma \frac{\partial g}{\partial x} \, dW(t) $$
+
+### 2. Derivation of the Geometric Brownian Motion (GBM) Solution
+GBM is widely used in financial mathematics to model asset prices, governed by the SDE:
+$$ dS(t) = \mu S(t) \, dt + \sigma S(t) \, dW(t) $$
+We solve this SDE by applying Ito's Lemma to $g(S(t)) = \ln(S(t))$:
+- $\frac{\partial g}{\partial t} = 0$, $\frac{\partial g}{\partial s} = \frac{1}{s}$, $\frac{\partial^2 g}{\partial s^2} = -\frac{1}{s^2}$
+
+Applying Ito's differential:
+$$ d\ln(S(t)) = \left( 0 + (\mu S(t)) \frac{1}{S(t)} + \frac{1}{2} (\sigma S(t))^2 \left( -\frac{1}{S(t)^2} \right) \right) dt + (\sigma S(t)) \frac{1}{S(t)} \, dW(t) $$
+$$ d\ln(S(t)) = \left( \mu - \frac{1}{2} \sigma^2 \right) dt + \sigma \, dW(t) $$
+Integrating both sides from $0$ to $t$:
+$$ \ln(S(t)) - \ln(S(0)) = \left( \mu - \frac{1}{2} \sigma^2 \right) t + \sigma W(t) $$
+Exponentiating both sides yields the analytical solution:
+$$ S(t) = S(0) \exp\left( \left(\mu - \frac{1}{2} \sigma^2\right) t + \sigma W(t) \right) \quad \blacksquare $$
+
+### 3. Derivation of Expectation and Variance of GBM
+Since $W(t) \sim N(0, t)$, the term $\sigma W(t)$ is normally distributed with variance $\sigma^2 t$. The moment generating function of $Z \sim N(0, \sigma^2 t)$ is $\mathbb{E}[e^Z] = e^{\frac{1}{2}\sigma^2 t}$.
+
+- **Expectation:**
+  $$ \mathbb{E}[S(t)] = S(0) e^{\left(\mu - \frac{1}{2} \sigma^2\right) t} \mathbb{E}\left[ e^{\sigma W(t)} \right] = S(0) e^{\left(\mu - \frac{1}{2} \sigma^2\right) t} e^{\frac{1}{2}\sigma^2 t} = S(0) e^{\mu t} $$
+- **Variance:**
+  First, compute the second moment:
+  $$ S(t)^2 = S(0)^2 \exp\left( (2\mu - \sigma^2) t + 2\sigma W(t) \right) $$
+  Since $2\sigma W(t) \sim N(0, 4\sigma^2 t)$, its expectation is $\mathbb{E}[e^{2\sigma W(t)}] = e^{2\sigma^2 t}$:
+  $$ \mathbb{E}[S(t)^2] = S(0)^2 e^{(2\mu - \sigma^2) t} e^{2\sigma^2 t} = S(0)^2 e^{(2\mu + \sigma^2) t} $$
+  Now, compute the variance:
+  $$ \text{Var}(S(t)) = \mathbb{E}[S(t)^2] - (\mathbb{E}[S(t)])^2 = S(0)^2 e^{2\mu t} \left( e^{\sigma^2 t} - 1 \right) $$
+
+---
+
+## Step-by-Step Manual Calculations
+
+Suppose a stock price follows a GBM SDE with $S(0) = 100$, drift $\mu = 0.10$, and volatility $\sigma = 0.20$. We calculate the statistical properties of the stock price at $t = 2$ years.
+
+### 1. Expected Stock Price
+$$ \mathbb{E}[S(2)] = 100 \times e^{0.10 \times 2} = 100 \times e^{0.20} \approx 100 \times 1.2214 = \$122.14 $$
+
+### 2. Variance of Stock Price
+$$ \text{Var}(S(2)) = 100^2 \times e^{2 \times 0.10 \times 2} \times \left( e^{0.20^2 \times 2} - 1 \right) $$
+$$ = 10,000 \times e^{0.40} \times \left( e^{0.08} - 1 \right) \approx 10,000 \times 1.49182 \times (1.08329 - 1) $$
+$$ \text{Var}(S(2)) \approx 14,918.2 \times 0.08329 \approx 1242.54 \, (\text{dollars}^2) $$
+
+---
+
+## Implementation in R and Python
+
+The following side-by-side codes simulate multiple paths of GBM and compare empirical statistics with their analytical counterparts.
+
+::: {.panel-tabset group="language"}
+
+## R
+
+```{r}
+#| warning: false
+#| message: false
+library(dplyr)
+
+set.seed(123)
+S0 <- 100
+mu <- 0.10
+sigma <- 0.20
+T_time <- 2
+N <- 252
+dt <- T_time / N
+n_paths <- 500
+
+# Function to simulate one path
+simulate_path <- function() {
+  Z <- rnorm(N)
+  log_returns <- (mu - 0.5 * sigma^2) * dt + sigma * sqrt(dt) * Z
+  c(S0, S0 * exp(cumsum(log_returns)))
+}
+
+# Run simulations
+paths <- replicate(n_paths, simulate_path())
+final_prices <- paths[N + 1, ]
+
+# Calculate statistics
+empirical_mean <- mean(final_prices)
+empirical_var <- var(final_prices)
+
+# Analytical values
+analytical_mean <- S0 * exp(mu * T_time)
+analytical_var <- S0^2 * exp(2 * mu * T_time) * (exp(sigma^2 * T_time) - 1)
+
+cat("At t =", T_time, "years:\n")
+cat("Empirical Mean:  ", round(empirical_mean, 2), " | Analytical Mean:  ", round(analytical_mean, 2), "\n")
+cat("Empirical Var:   ", round(empirical_var, 2), " | Analytical Var:   ", round(analytical_var, 2), "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+np.random.seed(123)
+S0 = 100
+mu = 0.10
+sigma = 0.20
+T_time = 2.0
+N = 252
+dt = T_time / N
+n_paths = 500
+
+# Generate paths
+Z = np.random.standard_normal((n_paths, N))
+log_returns = (mu - 0.5 * sigma**2) * dt + sigma * np.sqrt(dt) * Z
+accumulated_returns = np.exp(np.cumsum(log_returns, axis=1))
+final_prices = S0 * accumulated_returns[:, -1]
+
+# Calculate statistics
+empirical_mean = np.mean(final_prices)
+empirical_var = np.var(final_prices, ddof=1)
+
+# Analytical values
+analytical_mean = S0 * np.exp(mu * T_time)
+analytical_var = S0**2 * np.exp(2 * mu * T_time) * (np.exp(sigma**2 * T_time) - 1)
+
+print(f"At t = {T_time} years:")
+print(f"Empirical Mean:   {empirical_mean:.2f}  | Analytical Mean:   {analytical_mean:.2f}")
+print(f"Empirical Var:    {empirical_var:.2f}  | Analytical Var:    {analytical_var:.2f}")
+```
+
+:::
+
+---
+
+## References
+
+- Pierre Del Moral, Spiridon Penev. *Stochastic Processes: From Applications to Theory*.
+- Larry Wasserman. *All of Statistics (A Concise Course in Statistical Inference)*.

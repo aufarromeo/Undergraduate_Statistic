@@ -1,0 +1,299 @@
+# Object Detection
+
+```{r}
+#| echo: false
+#| warning: false
+#| output: false
+library(reticulate)
+reticulate::use_condaenv('andat')
+```
+
+## Theoretical Intuition
+
+Object detection identifies the locations of objects within an image and classifies them. The output consists of a set of bounding boxes, each paired with a class label and a confidence score.
+
+A bounding box can be parameterized as:
+1. Corner coordinates: $(x_{\min}, y_{\min}, x_{\max}, y_{\max})$
+2. Center-size coordinates: $(x_c, y_c, w, h)$
+
+### Anchor Boxes
+
+To handle objects of different shapes and scales, detectors use pre-defined **anchor boxes** (or default boxes) at each grid cell location. The network predicts regression offsets $\delta_x, \delta_y, \delta_w, \delta_h$ relative to these anchor shapes. Given an anchor box $(x_a, y_a, w_a, h_a)$, the decoded predicted coordinates $(x_c, y_c, w, h)$ are:
+$$ x_c = x_a + w_a \delta_x $$
+$$ y_c = y_a + h_a \delta_y $$
+$$ w = w_a \exp(\delta_w) $$
+$$ h = h_a \exp(\delta_h) $$
+
+### Intersection over Union (IoU)
+
+To evaluate how well a predicted bounding box $\mathcal{B}_p$ matches a ground truth bounding box $\mathcal{B}_{gt}$, we use the **Intersection over Union (IoU)** metric (Jaccard Index):
+$$ \text{IoU} = \frac{\text{Area}(\mathcal{B}_p \cap \mathcal{B}_{gt})}{\text{Area}(\mathcal{B}_p \cup \mathcal{B}_{gt})} $$
+where:
+$$ \text{Area}(\mathcal{B}_p \cup \mathcal{B}_{gt}) = \text{Area}(\mathcal{B}_p) + \text{Area}(\mathcal{B}_{gt}) - \text{Area}(\mathcal{B}_p \cap \mathcal{B}_{gt}) $$
+
+### Non-Maximum Suppression (NMS)
+
+Object detectors often generate multiple highly overlapping predictions for the same object. **Non-Maximum Suppression (NMS)** is a post-processing algorithm that retains only the best prediction.
+**The NMS Algorithm**:
+- **Input**: A list of candidate boxes $B$, their confidence scores $S$, and an IoU threshold $\tau_{\text{NMS}}$.
+- **Output**: A list of kept detections $D$.
+1. Initialize $D = \emptyset$.
+2. While $B$ is not empty:
+   a. Select the box $b \in B$ with the highest confidence score.
+   b. Remove $b$ from $B$ and add it to $D$.
+   c. For every other box $b' \in B$:
+      - Compute $\text{IoU}(b, b')$.
+      - If $\text{IoU}(b, b') > \tau_{\text{NMS}}$, remove $b'$ from $B$ (suppress redundant detections).
+
+**Manual Step-by-Step NMS Trace**:
+Suppose we have three boxes for an object:
+- Box A: score $= 0.9$, coordinates $= (2, 2, 6, 6)$
+- Box B: score $= 0.75$, coordinates $= (2.5, 2.5, 6, 6)$ (overlapping)
+- Box C: score $= 0.4$, coordinates $= (7, 7, 9, 9)$ (non-overlapping background detection)
+- Set NMS threshold $\tau_{\text{NMS}} = 0.5$.
+
+1. **Iteration 1**:
+   - Select Box A (highest score $= 0.9$).
+   - Move A to output: $D = \{A\}$, candidate set $B = \{B, C\}$.
+   - Compute overlap:
+     - $\text{Area}(A) = (6 - 2) \times (6 - 2) = 16$
+     - $\text{Area}(B) = (6 - 2.5) \times (6 - 2.5) = 12.25$
+     - Intersection box of A and B is $(2.5, 2.5, 6, 6) \implies \text{Area}_{\text{inter}} = 12.25$.
+     - $\text{Area}_{\text{union}} = 16 + 12.25 - 12.25 = 16$
+     - $\text{IoU}(B, A) = 12.25 / 16 = 0.7656$
+   - Since $\text{IoU}(B, A) = 0.7656 > 0.5$, Box B is suppressed (removed from $B$).
+   - $\text{IoU}(C, A) = 0$ (no overlap). Box C remains in $B$.
+   - $B$ is now $\{C\}$.
+2. **Iteration 2**:
+   - Select Box C (highest score $= 0.4$).
+   - Move C to output: $D = \{A, C\}$, candidates $B = \emptyset$.
+3. **Result**: Kept boxes are $\{A, C\}$. Box B was successfully suppressed.
+
+### One-Stage Detectors: YOLO Loss
+
+YOLO (You Only Look Once) divides the image into an $S \times S$ grid. If an object's center falls into a grid cell, that cell is responsible for detecting it. The multi-part loss function $\mathcal{L}_{\text{YOLO}}$ is optimized end-to-end:
+$$ \mathcal{L}_{\text{YOLO}} = \lambda_{\text{coord}} \sum_{i=0}^{S^2} \sum_{j=0}^{B} \mathbb{I}_{ij}^{\text{obj}} \left[ (x_i - \hat{x}_i)^2 + (y_i - \hat{y}_i)^2 \right] $$
+$$ + \lambda_{\text{coord}} \sum_{i=0}^{S^2} \sum_{j=0}^{B} \mathbb{I}_{ij}^{\text{obj}} \left[ (\sqrt{w_i} - \sqrt{\hat{w}_i})^2 + (\sqrt{h_i} - \sqrt{\hat{h}_i})^2 \right] $$
+$$ + \sum_{i=0}^{S^2} \sum_{j=0}^{B} \mathbb{I}_{ij}^{\text{obj}} (C_i - \hat{C}_i)^2 + \lambda_{\text{noobj}} \sum_{i=0}^{S^2} \sum_{j=0}^{B} \mathbb{I}_{ij}^{\text{noobj}} (C_i - \hat{C}_i)^2 $$
+$$ + \sum_{i=0}^{S^2} \mathbb{I}_{i}^{\text{obj}} \sum_{c \in \text{classes}} (p_i(c) - \hat{p}_i(c))^2 $$
+where:
+- $\mathbb{I}_{ij}^{\text{obj}}$ indicates if box predictor $j$ in cell $i$ is responsible for the ground truth.
+- $C_i$ is the predicted confidence score ($\text{IoU}_{\text{pred}}^{\text{truth}}$).
+- $\lambda_{\text{coord}}$ balances regression and classification losses (usually $\lambda_{\text{coord}} = 5$).
+- $\lambda_{\text{noobj}}$ penalizes false positive background bounding box detections (usually $\lambda_{\text{noobj}} = 0.5$).
+
+### Two-Stage Detectors: Faster R-CNN and the RPN
+
+Faster R-CNN uses a **Region Proposal Network (RPN)** to generate proposals. The RPN slides a small network over a feature map and projects $k$ anchor boxes of varying ratios and scales at each sliding position. RPN learns:
+1. Bounding box regression offsets $t_i$.
+2. Class probabilities $p_i$ (foreground vs. background).
+
+The joint loss is:
+$$ L(\{p_i\}, \{t_i\}) = \frac{1}{N_{\text{cls}}} \sum_{i} L_{\text{cls}}(p_i, p_i^*) + \lambda \frac{1}{N_{\text{reg}}} \sum_{i} p_i^* L_{\text{reg}}(t_i, t_i^*) $$
+where:
+- $L_{\text{cls}}$ is log loss over two classes (object vs. not object).
+- $L_{\text{reg}}(t_i, t_i^*) = \text{Smooth}_{L1}(t_i - t_i^*)$ is a smooth L1 regression loss:
+  $$ \text{Smooth}_{L1}(x) = \begin{cases} 0.5 x^2 & \text{if } |x| < 1 \\ |x| - 0.5 & \text{otherwise} \end{cases} $$
+- $p_i^*$ is 1 if the anchor is positive (IoU with ground truth $> 0.7$), and 0 otherwise.
+
+## Implementation: IoU and Non-Maximum Suppression
+
+Suppose we have two bounding boxes defined by $(x_{min}, y_{min}, x_{max}, y_{max})$:
+Ground Truth $\mathcal{B}_{gt} = (2, 2, 6, 6)$
+Prediction $\mathcal{B}_p = (4, 4, 8, 8)$
+
+Step 1: Calculate the area of both boxes.
+$$
+\text{Area}(\mathcal{B}_{gt}) = (6 - 2) \times (6 - 2) = 4 \times 4 = 16 \\
+\text{Area}(\mathcal{B}_p) = (8 - 4) \times (8 - 4) = 4 \times 4 = 16
+$$
+
+Step 2: Find the coordinates of the intersection.
+$$
+x_{inter\_min} = \max(2, 4) = 4 \\
+y_{inter\_min} = \max(2, 4) = 4 \\
+x_{inter\_max} = \min(6, 8) = 6 \\
+y_{inter\_max} = \min(6, 8) = 6
+$$
+
+Step 3: Calculate the area of intersection.
+$$
+\text{Width}_{inter} = \max(0, 6 - 4) = 2 \\
+\text{Height}_{inter} = \max(0, 6 - 4) = 2 \\
+\text{Area}_{inter} = 2 \times 2 = 4
+$$
+
+Step 4: Calculate IoU.
+$$
+\text{Area}_{union} = 16 + 16 - 4 = 28 \\
+\text{IoU} = \frac{4}{28} = \frac{1}{7} \approx 0.1428
+$$
+
+Since the IoU is low ($< 0.5$), this prediction would likely be classified as a False Positive depending on the evaluation threshold.
+
+## Implementation
+
+Here we implement the IoU calculation and the Non-Maximum Suppression (NMS) algorithms in both R and Python.
+
+::: {.panel-tabset group="language"}
+## R
+
+```{r}
+# Define bounding boxes as c(xmin, ymin, xmax, ymax)
+box_gt <- c(2, 2, 6, 6)
+box_pred <- c(4, 4, 8, 8)
+
+calculate_iou <- function(b1, b2) {
+  # Intersection coordinates
+  x_left <- max(b1[1], b2[1])
+  y_top <- max(b1[2], b2[2])
+  x_right <- min(b1[3], b2[3])
+  y_bottom <- min(b1[4], b2[4])
+  
+  # Intersection area
+  if (x_right < x_left || y_bottom < y_top) {
+    return(0.0)
+  }
+  intersection_area <- (x_right - x_left) * (y_bottom - y_top)
+  
+  # Union area
+  b1_area <- (b1[3] - b1[1]) * (b1[4] - b1[2])
+  b2_area <- (b2[3] - b2[1]) * (b2[4] - b2[2])
+  union_area <- b1_area + b2_area - intersection_area
+  
+  return(intersection_area / union_area)
+}
+
+iou_val <- calculate_iou(box_gt, box_pred)
+cat(sprintf("IoU: %.4f\n", iou_val))
+
+# Non-Maximum Suppression (NMS)
+nms <- function(boxes, scores, threshold = 0.5) {
+  # boxes: N x 4 matrix (xmin, ymin, xmax, ymax)
+  # scores: numeric vector of length N
+  order <- order(scores, decreasing = TRUE)
+  keep <- c()
+  
+  while (length(order) > 0) {
+    i <- order[1]
+    keep <- c(keep, i)
+    if (length(order) == 1) break
+    
+    # Compute intersection coordinates with all other boxes in order
+    xx1 <- pmax(boxes[i, 1], boxes[order[-1], 1])
+    yy1 <- pmax(boxes[i, 2], boxes[order[-1], 2])
+    xx2 <- pmin(boxes[i, 3], boxes[order[-1], 3])
+    yy2 <- pmin(boxes[i, 4], boxes[order[-1], 4])
+    
+    w <- pmax(0, xx2 - xx1)
+    h <- pmax(0, yy2 - yy1)
+    inter <- w * h
+    
+    # Areas
+    area_i <- (boxes[i, 3] - boxes[i, 1]) * (boxes[i, 4] - boxes[i, 2])
+    area_others <- (boxes[order[-1], 3] - boxes[order[-1], 1]) * (boxes[order[-1], 4] - boxes[order[-1], 2])
+    union <- area_i + area_others - inter
+    
+    iou <- inter / union
+    inds <- which(iou <= threshold)
+    order <- order[inds + 1] # Offset by 1 because we compared order[-1]
+  }
+  return(keep)
+}
+
+# Test NMS
+test_boxes <- matrix(c(
+  2, 2, 6, 6,     # Box A
+  2.5, 2.5, 6, 6, # Box B (overlapping Box A)
+  7, 7, 9, 9      # Box C (non-overlapping)
+), nrow = 3, byrow = TRUE)
+test_scores <- c(0.9, 0.75, 0.4)
+
+kept_indices <- nms(test_boxes, test_scores, threshold = 0.5)
+cat("Kept indices (R):", kept_indices, "\n")
+```
+
+## Python
+
+```{python}
+import numpy as np
+
+# Define bounding boxes as (xmin, ymin, xmax, ymax)
+box_gt = (2, 2, 6, 6)
+box_pred = (4, 4, 8, 8)
+
+def calculate_iou(b1, b2):
+    # Intersection coordinates
+    x_left = max(b1[0], b2[0])
+    y_top = max(b1[1], b2[1])
+    x_right = min(b1[2], b2[2])
+    y_bottom = min(b1[3], b2[3])
+    
+    # Intersection area
+    if x_right < x_left or y_bottom < y_top:
+        return 0.0
+    
+    intersection_area = (x_right - x_left) * (y_bottom - y_top)
+    
+    # Union area
+    b1_area = (b1[2] - b1[0]) * (b1[3] - b1[1])
+    b2_area = (b2[2] - b2[0]) * (b2[3] - b2[1])
+    union_area = b1_area + b2_area - intersection_area
+    
+    return intersection_area / union_area
+
+iou_val = calculate_iou(box_gt, box_pred)
+print(f"IoU: {iou_val:.4f}")
+
+# Non-Maximum Suppression (NMS)
+def nms(boxes, scores, threshold=0.5):
+    # boxes: numpy array of shape (N, 4)
+    # scores: numpy array of shape (N,)
+    x1 = boxes[:, 0]
+    y1 = boxes[:, 1]
+    x2 = boxes[:, 2]
+    y2 = boxes[:, 3]
+    
+    areas = (x2 - x1) * (y2 - y1)
+    order = scores.argsort()[::-1]
+    
+    keep = []
+    while order.size > 0:
+        i = order[0]
+        keep.append(i)
+        if order.size == 1:
+            break
+            
+        xx1 = np.maximum(x1[i], x1[order[1:]])
+        yy1 = np.maximum(y1[i], y1[order[1:]])
+        xx2 = np.minimum(x2[i], x2[order[1:]])
+        yy2 = np.minimum(y2[i], y2[order[1:]])
+        
+        w = np.maximum(0.0, xx2 - xx1)
+        h = np.maximum(0.0, yy2 - yy1)
+        inter = w * h
+        
+        union = areas[i] + areas[order[1:]] - inter
+        iou = inter / union
+        
+        inds = np.where(iou <= threshold)[0]
+        order = order[inds + 1] # Offset by 1
+        
+    return keep
+
+# Test NMS
+test_boxes = np.array([
+    [2, 2, 6, 6],
+    [2.5, 2.5, 6, 6],
+    [7, 7, 9, 9]
+], dtype=float)
+test_scores = np.array([0.9, 0.75, 0.4])
+
+kept_indices = nms(test_boxes, test_scores, threshold=0.5)
+print(f"Kept indices (Python): {kept_indices}")
+```
+:::
+
+## References
+
+- Simon J.D. Prince. *Computer vision: models, learning and inference*.
